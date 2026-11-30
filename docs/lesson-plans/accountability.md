@@ -3,7 +3,7 @@
 Every tutoring system that works has a person who notices when the kid skips.
 At Kumon it is the parent with the record sheet and the instructor who reviews it.
 At a center it is the teacher and the monthly bill.
-meeto has no center, so the app recruits the parent into that role and does the labor for them.
+meadow has no center, so the app recruits the parent into that role and does the labor for them.
 
 This is the moat.
 The session content can be copied.

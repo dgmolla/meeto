@@ -31,7 +31,7 @@ Plot every product by price and by how much structure and accountability it prov
 - **Expensive, high structure:** tutoring centers (Kumon, Mathnasium, Varsity Tutors).
 - **Cheap, low structure:** apps and games (Prodigy, Khan Academy Kids, Duolingo Math).
 - **Cheap, high structure:** the open gap.
-  This is where meeto aims.
+  This is where meadow aims.
 - **Expensive, low structure:** rare.
 
 The scored comparison table is in [competitors.md](competitors.md#price-vs-accountability-scores).

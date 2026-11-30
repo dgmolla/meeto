@@ -146,9 +146,9 @@ Validate it in the parent interviews.
 
 How each need maps to an app mechanic is in [accountability](../lesson-plans/accountability.md#needs-mapped-to-mechanics).
 
-## What meeto takes from each
+## What meadow takes from each
 
-| From | What meeto borrows | Where it shows up |
+| From | What meadow borrows | Where it shows up |
 | --- | --- | --- |
 | Kumon | Daily dose, tiny steps, accuracy then speed, self-correction, the record sheet (automated) | [Session structure](../lesson-plans/session-structure.md) |
 | Mathnasium | Diagnose then prescribe, and the rule that a skill does not count until the kid does it alone | [Placement](../lesson-plans/placement.md), [session structure](../lesson-plans/session-structure.md) |

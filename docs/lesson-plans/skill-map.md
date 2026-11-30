@@ -1,11 +1,11 @@
 # Skill map
 
-meeto does not have a grade-level curriculum.
+meadow does not have a grade-level curriculum.
 It has a skill map: a dependency graph where every skill lists what the kid must already have.
 
 ## Why not age or grade
 
-- The kids meeto serves are behind or barely on track.
+- The kids meadow serves are behind or barely on track.
   A behind kid almost always has an earlier hole.
 - A grade-level textbook assumes last year's skills are in place.
   For these kids they are not, and practicing on top of a hole produces guessing and shame.

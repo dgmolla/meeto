@@ -44,7 +44,7 @@ Where the Source column says "none listed", the research page gave no link for t
 
 | Product | Price | Ages | Model and scale | Core mechanic | Edge | Weakness | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Synthesis Tutor | $29 a month or $119 a year for up to 7 kids; Pro $239 a year; Live $480 a month | 5-11 | Consumer. 35,000+ families | AI tutor teaches through interactive manipulatives | Closest to the meeto thesis. Strong brand with tech parents. | Progress emails only in Pro. Light on daily discipline. | [Synthesis Tutor][synthesis] |
+| Synthesis Tutor | $29 a month or $119 a year for up to 7 kids; Pro $239 a year; Live $480 a month | 5-11 | Consumer. 35,000+ families | AI tutor teaches through interactive manipulatives | Closest to the meadow thesis. Strong brand with tech parents. | Progress emails only in Pro. Light on daily discipline. | [Synthesis Tutor][synthesis] |
 | Khanmigo | $4 a month or $44 a year, up to 10 kids | Mostly grades 3+ | Nonprofit; schools and consumer. Backed by Khan Academy | Socratic chat tutor on Khan content | Cheap, trusted, Socratic by design | Text chat. Not built for 5-8 year olds. | [Khanmigo pricing][khanmigo] |
 | Vimi | Free plan; paid about $20 a month | Elementary | Consumer. $12M raised; hundreds of thousands of downloads | An AI octopus runs few-minute games tuned to each kid | Moovit founders; consumer growth DNA | Early. Accuracy and retention unproven. | [Vimi launch][vimi] |
 | Math Academy | $49 a month per student | Grade 4+ | Consumer. Cult following with serious learners | Mastery graph and spaced repetition, no fluff | Most rigorous mastery system | Not fun. Skips early arithmetic. | [Math Academy][mathacademy] |
@@ -54,11 +54,11 @@ Where the Source column says "none listed", the research page gave no link for t
 ## Price vs accountability scores
 
 The scores below are 1-5 estimates from product design and reviews, not measured data.
-The meeto row is a target, not a result.
+The meadow row is a target, not a result.
 
 | Product | $ per month (entry) | Structure | Personalization | Engagement |
 | --- | --- | --- | --- | --- |
-| **meeto (target)** | **$15** | **5** | **4** | **4** |
+| **meadow (target)** | **$15** | **5** | **4** | **4** |
 | Mathnasium | $449 | 5 | 4 | 3 |
 | Kumon | $170 | 5 | 2 | 2 |
 | Varsity Tutors | $349 | 4 | 5 | 3 |
@@ -76,7 +76,7 @@ The meeto row is a target, not a result.
 No product is both cheap and high on structure.
 That empty corner is where the wedge lives.
 
-## Where meeto is ahead and where it is exposed
+## Where meadow is ahead and where it is exposed
 
 **Ahead:**
 
@@ -98,7 +98,7 @@ That empty corner is where the wedge lives.
   Prodigy wins engagement and loses the math.
 - Compete on the thing nobody cheap does: a daily session that gets finished, a mastery record, and a parent who knows without asking.
 - Math Academy shows a mastery graph with spaced repetition works for older, motivated learners.
-  It starts at grade 4 and skips early arithmetic, which is exactly where meeto starts.
+  It starts at grade 4 and skips early arithmetic, which is exactly where meadow starts.
 
 [kumon-cost]: https://www.ruvimo.com/blog/kumon-cost-price-guide
 [kumon-fdd]: https://cdn.franvetted.com/fdd/kumon-2026.pdf

@@ -1,6 +1,6 @@
-# meeto
+# meadow
 
-meeto is a gamified math tutoring app for iPhone and iPad, built for elementary school kids.
+meadow is a gamified math tutoring app for iPhone and iPad, built for elementary school kids.
 It covers arithmetic fundamentals through basic algebra.
 It is for families who cannot afford Kumon, Mathnasium or Russian School of Math.
 Most of the kids it serves are behind or barely on track.
@@ -69,7 +69,7 @@ What they do not have is the daily discipline and the parent loop.
 | [Market gap and buyers](docs/research/market-gap.md) | Evidence that the gap is real, and who buys. |
 | [Tutoring practices](docs/research/tutoring-practices.md) | How Kumon, juku, hagwon, RSM, Mathnasium, Chinese weekend school and Indian American tuition and contest practice work, and what to borrow. |
 | [Competitors](docs/research/competitors.md) | Centers, live online tutoring, apps and games, and AI tutors, with prices and sources. |
-| [Success metrics](docs/research/success-metrics.md) | How existing programs measure success, and what meeto will measure. |
+| [Success metrics](docs/research/success-metrics.md) | How existing programs measure success, and what meadow will measure. |
 | [Sources](docs/research/sources.md) | Every source link behind the research. |
 
 ### Lesson plans

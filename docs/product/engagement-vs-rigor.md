@@ -4,7 +4,7 @@ The parent buys rigor.
 The kid votes daily on whether it is fun.
 Most products pick one: Prodigy is loved and the game overwhelms the math, and Kumon is rigorous and dull.
 
-meeto's answer is to put each in a different place.
+meadow's answer is to put each in a different place.
 
 **Rigor goes inside the math.
 The game goes around finishing the session.**

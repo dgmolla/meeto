@@ -69,7 +69,7 @@ The hint ladder runs instead:
 4. Then the kid retries the same item.
 
 Self-correction is the learning.
-Kumon has the child correct their own errors until the page reaches 100, and meeto does the same thing one item at a time.
+Kumon has the child correct their own errors until the page reaches 100, and meadow does the same thing one item at a time.
 
 ### 5. Do-it-alone check
 

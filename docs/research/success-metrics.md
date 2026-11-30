@@ -1,6 +1,6 @@
 # Success metrics
 
-How existing programs decide a kid is succeeding, what the research says actually drives results, and what meeto will measure.
+How existing programs decide a kid is succeeding, what the research says actually drives results, and what meadow will measure.
 Source links are in [sources.md](sources.md).
 
 ## How existing programs measure success
@@ -32,12 +32,12 @@ So the primary thing to measure is dosage: did the kid do the work, on most days
 Learning gain is the proof.
 Parent engagement is the mechanism.
 
-## The baseline meeto has to beat
+## The baseline meadow has to beat
 
 Education apps keep about 2% of users at day 30 ([Business of Apps][boa]).
 An app that only matches the category will not form a habit, no matter how good the math is.
 
-## What meeto measures
+## What meadow measures
 
 The north star is time on real math, in sessions that get finished.
 
@@ -72,7 +72,7 @@ Supporting measures worth tracking from day one:
 No targets are set for the supporting measures yet.
 Set them after the concierge pilot produces real numbers.
 
-## What meeto does not optimize
+## What meadow does not optimize
 
 - **Total time in app.**
   Time in a store or mini-game is not learning.
