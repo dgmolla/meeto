@@ -13,9 +13,9 @@ There is no app code yet.
 Structured math help works, and it is priced out of reach for most families.
 
 - Kumon costs $120-$210 per subject per month, and Mathnasium costs $350-$560 per month ([competitors](docs/research/competitors.md)).
-- Top-decile households spent $7,655 per child on developmental spending in 2024, against $575 in the bottom quarter ([market gap](docs/research/market-gap.md)).
-- 24% of US 4th graders scored below NAEP Basic in math in 2024.
-- Tutoring has a pooled math effect of about 0.27 SD, larger at 3 or more sessions a week.
+- Top-decile households spent $7,655 per child on developmental spending in 2024, against $575 in the bottom quarter ([market gap](https://journals.sagepub.com/doi/10.3102/00028312231208687)).
+- 24% of US 4th graders scored below NAEP Basic in math in 2024 ([NAEP 2024](https://www.nationsreportcard.gov/reports/mathematics/2024/g4_8/?grade=4)).
+- Tutoring has a pooled math effect of about 0.27 SD, larger at 3 or more sessions a week ([Nickow, Oreopoulos & Quan, 2024](https://journals.sagepub.com/doi/10.3102/00028312231208687)).
   Dosage and consistency are the active ingredients.
 
 Cheap apps are fun, but kids drift.
@@ -24,7 +24,7 @@ The gap is accountability, not content.
 
 ## Strategy
 
-**Positioning:** Kumon-grade daily practice and a patient tutor, for under $15 a month, with progress the parent can see every day.
+**Positioning:** Kumon-grade daily practice and a patient tutor, for a target price under $15 a month (an untested hypothesis, see [validation](docs/validation-and-go-to-market.md)), with progress the parent can see every day.
 
 1. **Start narrow.**
    The first version targets ages 6-8: math facts through multi-digit addition and subtraction.

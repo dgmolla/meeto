@@ -28,6 +28,12 @@ Per the research, it requires:
 
 What this means for the design:
 
+- **Verifiable parental consent comes first.**
+  No practice data is collected from a child until a parent has given verifiable consent through a COPPA-accepted method.
+  A parent-owned account alone is not that consent.
+  The method (for example a small card transaction, or a signed form) is an open question for counsel.
+  See the [FTC COPPA FAQ](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions).
+  Get a legal review before launch.
 - The parent owns the account.
   The child has a profile, not an account.
 - Collect the minimum about the child.
@@ -76,7 +82,7 @@ The target buyer is the least able to pay, and free options anchor the price at 
 The $5-$15 a month range for the budget-conscious parent is an estimate.
 
 - All pricing is a hypothesis until the fake-door test and the paid pilot.
-- The parent of a struggling kid has the highest urgency and will pay for proof of progress, so the 4-week retest matters commercially as well as educationally.
+- The parent of a struggling kid has the highest urgency and will pay for proof of progress, so the 4-week re-check matters commercially as well as educationally.
 - Selling annual on the web where possible matters: Prodigy's App Store prices run about 27% above its web price.
 
 See [validation and go-to-market](validation-and-go-to-market.md).

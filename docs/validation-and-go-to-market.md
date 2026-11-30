@@ -35,7 +35,9 @@ Not in v1:
 - Multiplication and division, fractions, pre-algebra.
 - A human coach add-on.
 - Contests, leaderboards, pods.
-- The screen-time lock, which is an open decision.
+- The screen-time lock.
+  The ship decision is still open, so v1 is scoped to work without it and does not depend on it.
+  If Dawit decides to ship it, the scope is revisited.
   See [iOS parent app and screen-time lock](product/ios-parent-app-and-screen-time.md).
 
 ## Pricing hypotheses
@@ -44,7 +46,7 @@ All prices are hypotheses to test, not recommendations.
 
 | Plan | Price | What to test |
 | --- | --- | --- |
-| Free | $0 | Placement, 3 sessions a week, basic report |
+| Free | $0 | Placement, a daily session for the first 14 days, then 1 session a week for the same skill track, basic report |
 | Family | $12.99 a month or $89 a year | Unlimited sessions, full parent loop, up to 3 kids |
 | Family + Coach (later) | $49-$79 a month | A weekly 10-minute human check-in. Still under half of Kumon. |
 
@@ -52,8 +54,10 @@ Notes:
 
 - Sell annual on the web where possible.
   Prodigy's App Store prices run about 27% above its web price ([source][prodigy-price]).
-- One tension to resolve in testing: the product is built on a daily habit, and the free tier caps at 3 sessions a week.
-  Check whether the cap breaks the habit before the family ever sees it work.
+- The free tier must not break the daily habit before the family sees it work.
+  So the free tier keeps the daily session for a trial window (14 days is a placeholder to test), and limits other things after it, such as a single kid and the weekly report.
+  The cap applies after the habit is formed, never before.
+  Test the trial length and what to limit in the pilot.
 
 ## Go-to-market channels
 
@@ -81,7 +85,7 @@ Ask about it in the interviews.
 | Weeks 1-2 | 15-20 parent interviews | Spread across the four personas. Ask what they pay for now, what made them quit, and who enforces practice. | n/a |
 | Weeks 1-2 | Fake-door landing page | The same page at $9.99, $14.99 and $24.99 a month. Small ad spend. Measure waitlist rate by price. | n/a |
 | Weeks 2-4 | Concierge pilot with 8-10 kids | Daily 10-minute sets by text or Google Form, with a person as the coach messaging parents. | 5 days a week for 3 weeks |
-| Weeks 3-6 | TestFlight prototype | A facts-to-20 module with hint trees, mastery gates and the parent digest, for 20-30 families. Watch sessions per week and the retest. | See metrics below |
+| Weeks 3-6 | TestFlight prototype | A facts-to-20 module with hint trees, mastery gates and the parent digest, for 20-30 families. Watch sessions per week and the re-check. | See metrics below |
 | Weeks 6-8 | Paid pilot | Ask pilot families to prepay a discounted annual plan. | 20%+ pay |
 
 If the paid pilot fails, rework the price or the wedge before building more.
@@ -114,7 +118,7 @@ Targets are estimates for a first pilot, not industry benchmarks.
 | Sessions per kid per week | Dosage is the product | 5+ |
 | Week-4 kid retention | Habit formed or not | 40%+ |
 | Parent weekly report open rate | Is the accountability loop alive | 60%+ |
-| Fluency gain after 4 weeks | Proof it works | Measurable on a placement retest |
+| Fluency gain after 4 weeks | Proof it works | Measurable on a placement re-check |
 | Trial to paid | Willingness to pay | 10%+ |
 
 More in [success metrics](research/success-metrics.md).

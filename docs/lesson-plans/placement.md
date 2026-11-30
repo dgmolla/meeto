@@ -1,6 +1,6 @@
 # Placement: "let's see where you are"
 
-Placement finds the highest skill the kid can do alone, with accuracy.
+Placement finds the frontier of skills the kid can do alone, with accuracy, on each branch of the [skill map](skill-map.md).
 It is short, and it is never called a test or an exam.
 
 ## Why it is short and friendly
@@ -32,13 +32,21 @@ It is short, and it is never called a test or an exam.
 
 ## What it produces
 
-The result is one line on the skill map: the highest skill the kid can do alone with accuracy.
+The skill map branches, so one "highest skill" line cannot describe it.
+Passing a skill proves only that skill and the skills it requires.
+It says nothing about a sibling branch the kid was never asked about.
 
-| Position | State after placement |
+The result is a status per skill, set from what was actually observed:
+
+| Status | How a skill gets it |
 | --- | --- |
-| Below the line | Review. These skills go on the spaced review queue. |
-| At the line | The first current skill. |
-| Above the line | Locked until prerequisites are solid. |
+| Shown | The kid did it alone with accuracy, or it is a prerequisite (an ancestor on the map) of a skill the kid did alone. |
+| Unverified | On a branch placement did not reach. It is not assumed passed. It is probed lightly in the first sessions, as a short check inside review. |
+| Current | A skill whose prerequisites are all Shown and which the kid did not yet do alone. The first one on the plan is the starting skill. |
+| Locked | Some prerequisite is not Shown yet. |
+
+Shown skills go on the spaced review queue.
+Unverified skills are never counted as mastered in the parent summary or in progress numbers.
 
 ## Place low on purpose
 
@@ -65,10 +73,11 @@ Every daily session is more evidence.
 So the first-day check only needs to be roughly right.
 That is why it can be short.
 
-## Retest
+## Re-check
 
-The same check, run again after 4 weeks, is the proof of progress shown to the parent.
-"Fluency gain after 4 weeks, measurable on a placement retest" is one of the pilot metrics in [success metrics](../research/success-metrics.md).
+The same "let's see where you are" check, run again after 4 weeks, is the proof of progress shown to the parent.
+It is called a re-check or "let's see how far you've come", never a retest.
+"Fluency gain after 4 weeks, measurable on a placement re-check" is one of the pilot metrics in [success metrics](../research/success-metrics.md).
 
 ## What the parent sees
 

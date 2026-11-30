@@ -15,14 +15,14 @@ Where the Source column says "none listed", the research page gave no link for t
 | Kumon | $120-$210 per subject per month (median $170), plus $60-$80 signup | Pre-K-12 | Franchise. 3.55M students worldwide; 1,705 US centers (Dec 2025) | Daily worksheets, 2 center visits a week, tiny incremental levels | Daily habit, mastery by speed and accuracy, brand trust | Rote, dull, little concept teaching. The parent does nightly enforcement. | [Price guide][kumon-cost], [FDD 2026][kumon-fdd], [cost comparison][bgs] |
 | Mathnasium | $350-$560 a month, most $429-$499 (2x a week), plus up to $199 | Pre-K-12 | Franchise. 1,300+ centers, 120K+ enrolled students (2026) | Assessment, custom plan, instructor-led sessions | Conceptual teaching, a human tutor, progress reports | Most expensive. Needs driving to a center. No daily practice. | [Cost comparison][bgs], [H1 2026 growth][mn-growth] |
 | Russian School of Math | From $28 an hour; up to about $4,000 a year | K-12 | Classes. Concentrated in affluent suburbs (for example the Boston ring) | Weekly grade-level classes, 3 levels per grade, homework | Rigor and acceleration. Prestige with high-achiever parents. | Group pace, limited locations, high cost | [The Crimson][rsm-crimson], [cost comparison][bgs] |
-| Sylvan / Huntington | Sylvan from $50 a session; Huntington average $61 an hour plus about $195 evaluation | K-12 | Franchise. National networks | Diagnostic test, then small-group or 1:1 sessions | Remediation for kids who are behind; test prep | Hourly cost adds up fast. 50+ hour programs. | [Sylvan pricing][sylvan]; Huntington: none listed |
+| Sylvan / Huntington | Sylvan from $50 a session; Huntington price not verified | K-12 | Franchise. National networks | Diagnostic test, then small-group or 1:1 sessions | Remediation for kids who are behind; test prep | Hourly cost adds up fast. 50+ hour programs. | [Sylvan pricing][sylvan]; Huntington: none listed |
 
 ## Live online tutoring
 
 | Product | Price | Ages | Model and scale | Core mechanic | Edge | Weakness | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Varsity Tutors | $349 a month (4 hours) or $639 a month (8 hours) | K-adult | Consumer and schools. Large national marketplace | 1:1 live online tutoring | Any subject, matched human tutor | $80+ an hour. Quality varies by tutor. | [Cost 2026][varsity] |
-| Outschool | About $10-$12 per group class | 3-18 | Marketplace. Large catalog of teacher-run classes | Live small-group classes | Cheap live teaching, huge choice | No continuity or mastery tracking across classes | None listed |
+| Outschool | Price not verified | 3-18 | Marketplace. Large catalog of teacher-run classes | Live small-group classes | Cheap live teaching, huge choice | No continuity or mastery tracking across classes | None listed |
 | Thinkster | $22.50-$45 a session; plans from $116 a month | K-12 | Consumer | Worksheets on iPad, and a tutor reviews the work | Kumon-like structure with a human coach | Still $100+ a month. The app feels like worksheets. | [Thinkster][thinkster] |
 | Brighterly | $17.70-$21.40 per 45-minute lesson (2 a week) | K-8 | Consumer | 1:1 online lessons, gamified | Cheapest 1:1 human option | Contracts. Still about $140+ a month (estimate). | [Brighterly pricing][brighterly] |
 
@@ -31,14 +31,14 @@ Where the Source column says "none listed", the research page gave no link for t
 | Product | Price | Ages | Model and scale | Core mechanic | Edge | Weakness | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Prodigy Math | Free; Core $9.95 a month or $58.95 a year | Grades 1-8 | Free for schools, paid by parents. 20M+ students a year | Fantasy RPG; answer questions to battle | Kids love it. Teacher distribution. | The game overwhelms the math. Upsell pressure. Weak accountability. | [Prices][prodigy-price], [20M students][prodigy-scale] |
-| Khan Academy Kids | Free, no ads | 2-8 | Nonprofit. Widely used | Character-led activities, books, games | Free, safe, polished for pre-K | Not a mastery or accountability program | None listed |
+| Khan Academy Kids | Price not verified | 2-8 | Nonprofit. Widely used | Character-led activities, books, games | Free, safe, polished for pre-K | Not a mastery or accountability program | None listed |
 | DreamBox | $12.95 a month or $99.95 a year; family $19.95 a month | K-8 | Mostly schools. Large district footprint | Adaptive virtual manipulatives | Research-backed adaptivity, conceptual | Feels like school. Little home accountability. | [DreamBox pricing][dreambox] |
 | IXL | $9.95 a month or $79 a year; plus $4 a month per extra kid | Pre-K-12 | Schools and consumer. Very large school footprint | Skill drills with SmartScore | Huge skill coverage, standards aligned | Punishing score drops. Kids dislike it. | [IXL pricing][ixl] |
 | SplashLearn | $89.99 a year for one child; $149 a year for up to 3 | Pre-K-5 | Consumer; free for teachers | Mini games per skill | Cheap, cute, broad K-5 | Shallow. Little mastery proof. | [SplashLearn cost][splash] |
-| Beast Academy | $15.99 a month or $99.99 a year | 2-13 (as listed on the research page) | Consumer. Strong with gifted and homeschool families | Comic lessons and hard puzzles | Deep problem solving. High-achiever favorite. | Too hard for strugglers. Parent support needed. | [Beast Academy][beast] |
-| Zearn | Free for families | K-8 | Nonprofit, schools. Common in US classrooms | Video lessons and practice tied to curricula | Free, curriculum aligned | School-shaped. Not engaging at home. | None listed |
+| Beast Academy | $15.99 a month or $99.99 a year | 6-13 ([Beast Academy FAQ](https://beastacademy.com/faq)) | Consumer. Strong with gifted and homeschool families | Comic lessons and hard puzzles | Deep problem solving. High-achiever favorite. | Too hard for strugglers. Parent support needed. | [Beast Academy][beast] |
+| Zearn | Price not verified | K-8 | Nonprofit, schools. Common in US classrooms | Video lessons and practice tied to curricula | Free, curriculum aligned | School-shaped. Not engaging at home. | None listed |
 | Duolingo Math | Free with ads and energy; Super optional | Grades 2-12 | Freemium. Inside the Duolingo app | Bite-size lessons, streaks | Best-in-class streak and habit design | Shallow math. Not built for young kids or parents. | [Duolingo Math][duolingo] |
-| Todo Math / Matific / Moose Math | Todo $49.99+ a year; Matific $19.99 a month; Moose free | Pre-K-6 | Consumer and schools | Game-based activities | Fun for young kids | No structure, plan or parent loop | None listed |
+| Todo Math / Matific / Moose Math | Prices not verified | Pre-K-6 | Consumer and schools | Game-based activities | Fun for young kids | No structure, plan or parent loop | None listed |
 
 ## AI tutors
 

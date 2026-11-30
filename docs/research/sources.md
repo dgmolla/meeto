@@ -84,4 +84,11 @@ Check the source before quoting a number externally.
 ## Not sourced
 
 These rows on the research page had no link: Huntington, Outschool, Khan Academy Kids, Zearn, Todo Math, Matific, Moose Math, and TimeSchool.
-Verify them before relying on them.
+Their prices are removed from the competitor table until verified.
+Beast Academy's age range was corrected to 6-13 from its [FAQ](https://beastacademy.com/faq).
+
+## Added in review round 1
+
+- [FTC COPPA FAQ](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions) (ftc.gov)
+- [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) (developer.apple.com)
+- [Beast Academy FAQ](https://beastacademy.com/faq) (beastacademy.com)
