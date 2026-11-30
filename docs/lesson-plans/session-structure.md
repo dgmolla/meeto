@@ -1,0 +1,144 @@
+# Session structure
+
+One session a day.
+It has a clear start, a known length, and an end.
+Finishing the session is the habit.
+
+## Length
+
+| Kid | Target length |
+| --- | --- |
+| K-2 | 10-15 minutes |
+| 3rd-5th grade | Up to about 20-25 minutes |
+
+The outer range is 15-30 minutes, which is what Kumon asks for daily.
+For young kids and kids who are behind, shorter is better.
+A behind kid who never finishes a 30-minute session learns to quit.
+
+The session is sized in problems, not minutes.
+The kid is told how many problems there are, and it ends when they are done.
+
+## The six parts
+
+| # | Part | Time | What happens |
+| --- | --- | --- | --- |
+| 1 | Open | About 30 seconds | Audio and a picture. Today's skill in kid words, how many problems, and that it ends when they are done. No menu to wander in. |
+| 2 | Warm-up from yesterday | 2-3 minutes | Due spaced-review items. If the kid is shaky, shrink today's new work so the session still finishes. |
+| 3 | Teach | 2-4 minutes, most days skipped | Only if the skill is new or was shaky. One worked example, then a near-copy with Socratic questions. |
+| 4 | Practice | About 8-15 minutes, the bulk | Short tap and drag items. Audio for anything the kid would have to read. Accuracy first, then speed. |
+| 5 | Do-it-alone check | 1-2 minutes | A few items with no hints. This decides whether the skill counts. |
+| 6 | Close | About 30 seconds | "Done", a sticker or streak, and one plain sentence for the parent. |
+
+### 1. Open
+
+The kid should know three things within 30 seconds: what today is about, how much there is, and that it ends.
+Everything is spoken and shown, because kids cannot read well before about age 7.
+
+### 2. Warm-up from yesterday
+
+The warm-up is spaced review: skills already passed that are due again.
+It also acts as a check on yesterday.
+If the kid is shaky here, today's new work shrinks.
+The session finishing matters more than covering the planned material.
+
+### 3. Teach, only when needed
+
+Most days there is no teaching step, and the kid goes straight to practice.
+When the skill is new or was shaky yesterday:
+
+1. One worked example.
+2. A near-copy of that example, done with Socratic questions, one at a time.
+
+### 4. Practice
+
+This is where the learning happens.
+
+- Items are short, and answered by tapping or dragging.
+- Anything the kid would have to read is also spoken.
+- Accuracy comes first.
+  Speed matters only after accuracy is solid.
+  This is the Kumon rule.
+- Most items should be ones the kid can get right.
+
+**A wrong answer does not show the solution.**
+The hint ladder runs instead:
+
+1. One narrower hint.
+2. Then another, narrower still.
+3. Then a worked example.
+4. Then the kid retries the same item.
+
+Self-correction is the learning.
+Kumon has the child correct their own errors until the page reaches 100, and meeto does the same thing one item at a time.
+
+### 5. Do-it-alone check
+
+A few items, with no hints.
+
+- This is the Mathnasium rule: a skill does not count as mastered until the kid can do it without help.
+- Pass: the plan can add a tiny next step tomorrow.
+- Miss: stay on this skill tomorrow.
+  No penalty, no lost streak.
+  The session still counts as done.
+
+### 6. Close
+
+- "Done."
+- The sticker or streak for finishing.
+- One parent-plain sentence, for example: "10 of 12, still working on making 10."
+
+That sentence is what feeds the parent's summary.
+See [accountability](accountability.md).
+
+## The hint style
+
+The tutor style is adapted from a Socratic coaching method used for adult interview practice, simplified for young kids.
+
+- One question at a time.
+- A narrower question after a wrong answer.
+- After 2-3 misses, explain the method, then re-test.
+- Mastery levels are granted only after independent checks, including cold recall.
+
+Hints never shame.
+Kumon tells parents never to scold errors, and supportive monitoring outperforms harsh control (Kim 2013).
+
+## How it adapts for a kid who is behind
+
+- Placement is below grade, so the first week is mostly success.
+- Steps are tiny.
+- Review of gaps takes more of the session than new material.
+- No contests or leaderboards until the kid is solid.
+- If the day is going badly, the session gets shorter, not longer.
+
+## The screen
+
+Three zones only:
+
+1. The problem.
+2. The hint button.
+3. Progress toward "done".
+
+There is no store and no extra game inside the session.
+Inside the session the only path is problem, hint, retry, next.
+The reward is finishing, plus whatever the parent set.
+
+More on why is in [engagement vs rigor](../product/engagement-vs-rigor.md).
+
+## Example: a 12-minute K-2 session
+
+This is an illustration of the shape, not a spec.
+
+| Minute | Part | Example |
+| --- | --- | --- |
+| 0:00 | Open | "Today is making 10. Twelve problems, then you're done." |
+| 0:30 | Warm-up | A few review items from skills passed earlier. |
+| 3:00 | Teach | Skipped. The skill is not new and yesterday was fine. |
+| 3:00 | Practice | Making-10 items. Two wrong answers, each fixed after one hint. |
+| 10:30 | Do-it-alone | A few items, no hint button. |
+| 11:30 | Close | "Done." Streak advances. Parent sentence: "10 of 12, still working on making 10." |
+
+## Open questions
+
+- How many items are in the do-it-alone check, and what counts as a pass.
+- When speed starts to be measured for a skill, and how it is shown without becoming a pressure timer.
+- What happens when a kid quits mid-session: resume later the same day, or shrink and close.
