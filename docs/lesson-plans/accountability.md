@@ -22,7 +22,7 @@ The loop that gets a kid to show up every day for months is harder.
   The app marks, times and logs every problem.
   That is the Kumon record sheet, done for them.
 - **Warm, never shaming.**
-  Supportive monitoring beat harsh control on grades and wellbeing (Kim 2013).
+  Supportive monitoring beat harsh control on grades and wellbeing ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## The daily loop
 

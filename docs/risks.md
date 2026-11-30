@@ -83,7 +83,7 @@ The $5-$15 a month range for the budget-conscious parent is an estimate.
 
 - All pricing is a hypothesis until the fake-door test and the paid pilot.
 - The parent of a struggling kid has the highest urgency and will pay for proof of progress, so the 4-week re-check matters commercially as well as educationally.
-- Selling annual on the web where possible matters: Prodigy's App Store prices run about 27% above its web price.
+- Selling annual on the web where possible matters: Prodigy's App Store prices run about 27% above its web price ([source](https://www.thepricer.org/how-much-does-prodigy-membership-cost/)).
 
 See [validation and go-to-market](validation-and-go-to-market.md).
 

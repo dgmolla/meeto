@@ -89,7 +89,7 @@ Design constraints that follow from who the user is:
 - Parent-facing wording is supportive too.
   Alerts suggest what to say.
 
-This follows Kumon's guidance that parents never scold errors, and the finding that supportive monitoring beats harsh control (Kim 2013).
+This follows Kumon's guidance that parents never scold errors, and the finding that supportive monitoring beats harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## Competition and social features
 
