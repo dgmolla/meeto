@@ -118,6 +118,9 @@ struct ParentKidView: View {
                 Button(suggestion.options[1]) { editingPlan = true }
                     .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy)
                     .accessibilityIdentifier("adjustTime")
+                if profile.smallerGoalActive(now: now) {
+                    Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
+                }
                 Text("You could say").roundedFont(13, .bold).foregroundColor(Theme.muted)
                 Text("\"\(suggestion.script)\"").roundedFont(16, .semibold).accessibilityIdentifier("adjustScript")
             }

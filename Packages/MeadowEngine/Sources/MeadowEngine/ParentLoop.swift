@@ -242,13 +242,17 @@ public extension ChildProfile {
         return loop.plan.outOfQuiet(loop.plan.reminder.on(day))
     }
 
+    /// True through the seventh day after "Make the goal smaller for a week".
+    func smallerGoalActive(now: Date) -> Bool {
+        guard let through = loop.smallerGoalThrough.flatMap({ Rewards.date(fromDayKey: $0) }) else { return false }
+        return Calendar.current.startOfDay(for: through) >= Calendar.current.startOfDay(for: now)
+    }
+
     /// The session size for today: shorter after "Shorter today" or during a smaller-goal week.
     func sessionConfig(now: Date) -> SessionConfig {
         var config = SessionConfig()
         let today = key(now)
-        let through = loop.smallerGoalThrough.flatMap { Rewards.date(fromDayKey: $0) }
-        let smallerWeek = through.map { Calendar.current.startOfDay(for: $0) >= Calendar.current.startOfDay(for: now) } ?? false
-        let shrunk = loop.resolutions[today] == .shorterToday || smallerWeek
+        let shrunk = loop.resolutions[today] == .shorterToday || smallerGoalActive(now: now)
         if shrunk { config.practiceItems = config.shrunkPracticeItems }
         return config
     }

@@ -34,8 +34,12 @@ enum Reminders {
     /// The quiet note when the day is done: local to this device, once a day, never inside quiet hours.
     static func noteDoneIfNeeded(_ profile: inout ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
         guard let text = profile.takeDoneNote(now: now) else { return }
+        notifier.cancel(ids: ["nudge-\(profile.id)"])   // a nudge sent earlier no longer makes sense once the day is done
         notifier.schedule(id: "done-note-\(profile.id)", at: profile.loop.plan.outOfQuiet(now.addingTimeInterval(2)), title: "meadow", body: text)
     }
+
+    /// How many days of kid reminders are planned ahead.
+    static let daysAhead = 3
 
     static func ids(for profile: ChildProfile) -> (kid: String, parent: String) { ("kid-reminder-\(profile.id)", "parent-alert-\(profile.id)") }
 
@@ -43,14 +47,22 @@ enum Reminders {
     /// (never in quiet hours), and the single alert for the grown-up at the deadline if the day is still open.
     static func sync(_ profile: ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
         let id = ids(for: profile)
-        notifier.cancel(ids: [id.kid, id.parent])
+        let kidIds = (0..<daysAhead).map { "\(id.kid)-\($0)" }
+        notifier.cancel(ids: kidIds + [id.parent])
         guard profile.loop.setUp else { return }
-        if let when = profile.nextKidReminder(now: now) {
-            notifier.schedule(id: id.kid, at: when, title: "meadow", body: profile.kidReminderText)
+        // Local notifications fire only if scheduled, so the next few days are scheduled at once and re-planned each
+        // time the app opens. If the app is not opened for longer than that, the reminders stop. That is the limit of
+        // doing this on the device; real push needs the backend decision (issue #39).
+        if let first = profile.nextKidReminder(now: now) {
+            for offset in 0..<daysAhead {
+                guard let day = Calendar.current.date(byAdding: .day, value: offset, to: first) else { continue }
+                let when = profile.loop.plan.outOfQuiet(day)   // `first` is already out of quiet hours; later days keep the same time
+                notifier.schedule(id: kidIds[offset], at: when, title: "meadow", body: profile.kidReminderText)
+            }
         }
-        if case .waiting(let deadline) = profile.loopStatus(now: now), !profile.loop.plan.isQuiet(deadline) {
-            notifier.schedule(id: id.parent, at: deadline, title: "meadow",
-                              body: profile.parentAlertText(now: now))
+        if case .waiting(let deadline) = profile.loopStatus(now: now) {
+            // A deadline inside quiet hours is held until quiet hours end, never dropped.
+            notifier.schedule(id: id.parent, at: profile.loop.plan.outOfQuiet(deadline), title: "meadow", body: profile.parentAlertText(now: now))
         }
     }
 }
