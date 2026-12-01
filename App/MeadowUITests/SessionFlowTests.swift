@@ -1,0 +1,146 @@
+import XCTest
+
+/// The first UI flows from the architecture doc, run on the iOS Simulator.
+/// Launch arguments make runs repeatable: a reset profile, a fixed seed, and no speech.
+final class SessionFlowTests: XCTestCase {
+    var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
+        app.launch()
+    }
+
+    // MARK: Helpers (the tests read the screen; they never know the engine's internals)
+
+    func startSession() {
+        let home = app.buttons["homeStart"]
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        app.buttons["startButton"].tap()
+    }
+
+    /// The correct answer, read from the equation shown on screen.
+    func correctAnswer() -> Int? {
+        let text = app.staticTexts["equation"].label
+        let numbers = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        if text.contains("?"), numbers.count == 2 { return numbers[1] - numbers[0] }   // "f + ? = total"
+        if numbers.count == 1 { return numbers[0] }                                    // "Tap n"
+        return nil
+    }
+
+    func answerCorrectly() {
+        guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
+        if app.staticTexts["equation"].label.contains("+") {
+            let tile = app.buttons["\(answer)"]
+            XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
+            tile.tap()
+        } else {
+            for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+            app.buttons["checkTapped"].tap()
+        }
+    }
+
+    func answerWrong() {
+        guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
+        for index in 0..<4 {
+            let tile = app.buttons["choice-\(index)"]
+            if tile.exists, tile.label != "\(answer)" { tile.tap(); return }
+        }
+        XCTFail("no wrong choice found")
+    }
+
+    func progress() -> String { (app.otherElements["progressBar"].value as? String) ?? "" }
+
+    /// Answers correctly through warm-up and the teach step until practice begins.
+    func reachPractice() {
+        while !app.buttons["hintButton"].exists || app.staticTexts["From yesterday"].exists {
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].exists { answerCorrectly() } else { _ = app.staticTexts["equation"].waitForExistence(timeout: 2) }
+        }
+    }
+
+    // MARK: Flows
+
+    func testCorrectPathSessionReachesDone() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["parentSentence"].label.contains("passed Parts of 5"), app.staticTexts["parentSentence"].label)
+        XCTAssertTrue(app.staticTexts["streakLabel"].label.contains("1 day"))
+    }
+
+    func testWrongAnswerThenTalkThroughThenWorkedExampleThenRetrySameItem() {
+        startSession()
+        reachPractice()
+        let equation = app.staticTexts["equation"].label
+        let answer = correctAnswer()!
+        answerWrong()
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3), "the talk-through opens inside the session")
+        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"), "never states the answer")
+        XCTAssertEqual(app.staticTexts["equation"].label, equation, "same item")
+        // A reply moves to the next, narrower question.
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"))
+        // Then the worked example, which offers "Try again".
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertTrue(app.buttons["tutorReply-0"].label == "Try again" || app.staticTexts["tutorText"].label.contains("example"))
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertFalse(app.otherElements["tutorSheet"].exists, "back to retrying the same item")
+        XCTAssertEqual(app.staticTexts["equation"].label, equation, "retry the same item")
+        let before = progress()
+        answerCorrectly()
+        XCTAssertNotEqual(progress(), before, "progress moves when the kid fixes it")
+    }
+
+    func testDoItAloneHasNoHintButton() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["Show me you can do it"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        XCTAssertTrue(app.staticTexts["Show me you can do it"].exists)
+        XCTAssertFalse(app.buttons["hintButton"].exists)
+        answerWrong()
+        XCTAssertFalse(app.otherElements["tutorSheet"].exists, "no talk-through in the do-it-alone check")
+    }
+
+    /// Writes screenshots of the main screens for design review. Skipped unless MEADOW_SCREENSHOT_DIR is set
+    /// (pass it as TEST_RUNNER_MEADOW_SCREENSHOT_DIR to xcodebuild).
+    func testCaptureScreensForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        func shot(_ name: String) {
+            let png = app.screenshot().pngRepresentation
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+        }
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5)); shot("01-home")
+        app.buttons["homeStart"].tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5)); shot("02-open")
+        app.buttons["startButton"].tap()
+        // warm-up item
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3)); shot("03-warmup")
+        answerCorrectly()
+        XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3)); shot("04-teach")
+        app.buttons["teachDone"].tap()
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3)); shot("05-practice")
+        answerWrong()
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3)); shot("06-talk-through")
+        app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap(); shot("07-worked-example")
+        app.buttons["tutorReply-0"].tap()
+        var count = 0
+        while !app.staticTexts["Show me you can do it"].exists && count < 20 { count += 1; answerCorrectly() }
+        shot("08-do-it-alone")
+        while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 3)); shot("09-close")
+    }
+}
