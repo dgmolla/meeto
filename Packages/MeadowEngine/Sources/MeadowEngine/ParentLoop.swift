@@ -97,6 +97,8 @@ public struct LoopState: Codable, Equatable {
     public var lastDoneSentence: String?
     /// "Make the goal smaller for a week": shorter sessions through this day.
     public var smallerGoalThrough: String?
+    /// The day the quiet "finished" note was sent, so it goes out once.
+    public var doneNotedDay: String?
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -110,6 +112,7 @@ public struct LoopState: Codable, Equatable {
         lastDoneDay = try c.decodeIfPresent(String.self, forKey: .lastDoneDay)
         lastDoneSentence = try c.decodeIfPresent(String.self, forKey: .lastDoneSentence)
         smallerGoalThrough = try c.decodeIfPresent(String.self, forKey: .smallerGoalThrough)
+        doneNotedDay = try c.decodeIfPresent(String.self, forKey: .doneNotedDay)
     }
 }
 
@@ -148,7 +151,7 @@ public extension ChildProfile {
     }
 
     /// Misses in a row ending yesterday.
-    private func missesEndingYesterday(now: Date) -> Int {
+    fileprivate func missesEndingYesterday(now: Date) -> Int {
         let missed = Set(loop.missedDays)
         var n = 0, d = addDays(-1, now)
         while missed.contains(key(d)), n < 60 { n += 1; d = addDays(-1, d) }
@@ -207,6 +210,24 @@ public extension ChildProfile {
         default: return false
         }
     }
+
+    /// The words of the one alert for the grown-up. After a second miss in a row it is the gentler adjustment
+    /// wording, never a third "not done" that reads like the first two.
+    func parentAlertText(now: Date) -> String {
+        if missesEndingYesterday(now: now) >= 1 { return "\(nickname) has missed two days in a row. Open Grown-ups for a gentler plan." }
+        return "\(nickname) hasn't done today's session yet. Open Grown-ups for what you can do."
+    }
+
+    /// The quiet "finished" note, once per day, when the plan is set up and today is done. Nil otherwise.
+    mutating func takeDoneNote(now: Date) -> String? {
+        let today = key(now)
+        guard loop.setUp, loop.lastDoneDay == today, loop.doneNotedDay != today else { return nil }
+        loop.doneNotedDay = today
+        return doneNoteText
+    }
+
+    /// The quiet note for the grown-up when the day is done, from the session's one-sentence close.
+    var doneNoteText: String { "\(nickname) finished today. \(loop.lastDoneSentence ?? "")".trimmingCharacters(in: .whitespaces) }
 
     var kidReminderText: String { "\(nickname), your meadow is ready. A short session, then you're done." }
 

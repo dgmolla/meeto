@@ -84,6 +84,8 @@ struct RootView: View {
     }
 
     private func persist(_ profile: ChildProfile) {
+        var profile = profile
+        Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)
         store.save(book)
         Reminders.sync(profile, notifier: notifier, now: AppClock.now)   // a finished day cancels today's reminder and alert

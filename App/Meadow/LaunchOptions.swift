@@ -18,7 +18,16 @@ struct LaunchOptions {
     /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
     var report = false
 
+    /// Test hooks exist only in debug builds: a release build ignores every `-uitest-*` argument.
     static var current: LaunchOptions {
+        #if DEBUG
+        return parsed
+        #else
+        return LaunchOptions()
+        #endif
+    }
+
+    private static var parsed: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
         var o = LaunchOptions()
         o.resetProfile = args.contains("-uitest-reset")
