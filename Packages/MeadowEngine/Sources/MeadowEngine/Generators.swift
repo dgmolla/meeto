@@ -61,10 +61,10 @@ public enum ItemGenerators {
     static func twoDigitAdd(regroup: Bool, skillId: String, index: Int, rng: inout SeededGenerator, avoiding: Set<Int>) -> Item {
         var a: Int, b: Int
         repeat {
-            let aT = Int.random(in: 1...8, using: &rng), bT = Int.random(in: 1...8 - 0, using: &rng)
+            let aT = Int.random(in: 1...8, using: &rng), bT = Int.random(in: 1...8, using: &rng)
             let aO = Int.random(in: 0...9, using: &rng), bO = Int.random(in: 0...9, using: &rng)
             a = aT * 10 + aO; b = bT * 10 + bO
-        } while (aTensOnes(a, b, regroup)) || a + b > 99 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
+        } while (carryMismatch(a, b, regroup)) || a + b > 99 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
         let answer = a + b
         let o = plausible(answer: answer, rng: &rng)
         return Item(
@@ -74,7 +74,7 @@ public enum ItemGenerators {
             choices: o.choices, correctChoice: o.correct, target: answer)
     }
 
-    private static func aTensOnes(_ a: Int, _ b: Int, _ regroup: Bool) -> Bool {
+    private static func carryMismatch(_ a: Int, _ b: Int, _ regroup: Bool) -> Bool {
         let carries = a % 10 + b % 10 >= 10
         return regroup ? !carries : carries
     }

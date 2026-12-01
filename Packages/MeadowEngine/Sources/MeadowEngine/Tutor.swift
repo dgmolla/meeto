@@ -112,7 +112,7 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
         case "sub2":
             return Script(
                 first: "Take away the ones first. Then take away the tens. What is left?",
-                second: "Cross out the little dots you take away. Then cross out the tall sticks. Count what is left.",
+                second: "Take away the little dots first, then the tall sticks. Count what is left.",
                 example: { ex in
                     let o = ex.operands
                     return "Here is an example that is worked out: \(o[0]) take away \(o[1]). The ones leave \(o[0] % 10 - o[1] % 10) and the tens leave \((o[0] / 10 - o[1] / 10) * 10). So \(ex.target) is left." + ready },

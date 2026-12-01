@@ -375,6 +375,17 @@ final class EngineTests: XCTestCase {
         }
     }
 
+    /// A safe worked example must exist for every skill across many seeds, so a session never fails to teach.
+    func testANearbyExampleExistsForEverySkillAcrossManySeeds() throws {
+        for skill in try graph().skills {
+            for seed in UInt64(1)...150 {
+                let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: Int(seed % 12), seed: seed)
+                let example = try ItemGenerators.nearby(of: item, generator: skill.generator, seed: seed)
+                XCTAssertFalse(example.allNumbers.contains(item.target), "\(skill.id) seed \(seed)")
+            }
+        }
+    }
+
     func testEveryNewKindHasAuthoredHintsAtEveryRung() throws {
         for skill in try graph().skills {
             let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 0, seed: 3)

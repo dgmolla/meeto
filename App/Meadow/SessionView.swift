@@ -209,7 +209,7 @@ struct ProblemPanel: View {
                 // Place-value blocks: a tall stick is a ten, a little dot is a one.
                 HStack(alignment: .bottom, spacing: 14) {
                     ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                        PlaceValueBlocks(number: n)
+                        PlaceValueBlocks(number: n, describe: item.kind != "tensDigit" && item.kind != "onesDigit")
                     }
                 }
             } else if item.kindIsCompare {
@@ -345,6 +345,8 @@ struct CloseView: View {
 /// A number drawn as tens sticks and ones dots.
 struct PlaceValueBlocks: View {
     var number: Int
+    /// False when the question asks for the tens or ones: VoiceOver must not read the answer aloud.
+    var describe = true
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             HStack(alignment: .bottom, spacing: 3) {
@@ -362,6 +364,6 @@ struct PlaceValueBlocks: View {
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(number / 10) tens and \(number % 10) ones")
+        .accessibilityLabel(describe ? "\(number / 10) tens and \(number % 10) ones" : "A number shown as tall sticks and little dots")
     }
 }
