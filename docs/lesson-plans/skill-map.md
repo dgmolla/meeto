@@ -48,6 +48,12 @@ Each skill is in one state per kid.
 | Mastered | Passed alone, and passed again on cold recall days later. | Solid. |
 | In review | Mastered or passed, and due again on the spaced review queue. | Shows up in the warm-up. |
 
+Placement adds one more kind of item.
+A skill that placement only inferred or left unverified gets a short confirming item in the warm-up.
+A confirming item is not review, because the skill has not been passed yet.
+Passing it alone moves the skill to Passed alone.
+See [placement](placement.md).
+
 Rules:
 
 - A skill does not count until the kid does it with no help.
