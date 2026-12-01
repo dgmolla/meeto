@@ -82,6 +82,8 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["adjustText"].label.contains("two days in a row"))
         XCTAssertFalse(exists("missCardText"), "no third alert that reads like the first two")
         XCTAssertTrue(app.buttons["adjustSmaller"].exists); XCTAssertTrue(app.buttons["adjustTime"].exists)
+        app.buttons["adjustSmaller"].tap()
+        XCTAssertTrue(app.staticTexts["adjustTaken"].waitForExistence(timeout: 3), "the card confirms the smaller goal")
         XCTAssertTrue(app.staticTexts["adjustScript"].exists)
     }
 
