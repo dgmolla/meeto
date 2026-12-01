@@ -69,7 +69,7 @@ The hint ladder runs instead:
 4. Then the kid retries the same item.
 
 Self-correction is the learning.
-Kumon has the child correct their own errors until the page reaches 100, and meeto does the same thing one item at a time.
+Kumon has the child correct their own errors until the page reaches 100, and meadow does the same thing one item at a time.
 
 ### 5. Do-it-alone check
 
@@ -100,7 +100,7 @@ The tutor style is adapted from a Socratic coaching method used for adult interv
 - Mastery levels are granted only after independent checks, including cold recall.
 
 Hints never shame.
-Kumon tells parents never to scold errors, and supportive monitoring outperforms harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
+Kumon tells parents never to scold errors, and in one adolescent study supportive parenting was associated with better outcomes than harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## How it adapts for a kid who is behind
 

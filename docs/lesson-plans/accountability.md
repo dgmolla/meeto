@@ -3,7 +3,7 @@
 Every tutoring system that works has a person who notices when the kid skips.
 At Kumon it is the parent with the record sheet and the instructor who reviews it.
 At a center it is the teacher and the monthly bill.
-meeto has no center, so the app recruits the parent into that role and does the labor for them.
+meadow has no center, so the app recruits the parent into that role and does the labor for them.
 
 This is the moat.
 The session content can be copied.
@@ -22,7 +22,7 @@ The loop that gets a kid to show up every day for months is harder.
   The app marks, times and logs every problem.
   That is the Kumon record sheet, done for them.
 - **Warm, never shaming.**
-  Supportive monitoring beat harsh control on grades and wellbeing ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
+  In one study of adolescents, supportive parenting was associated with better grades and wellbeing than harsh control (an association, not proof for this product) ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## The daily loop
 

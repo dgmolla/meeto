@@ -4,7 +4,7 @@ The parent buys rigor.
 The kid votes daily on whether it is fun.
 Most products pick one: Prodigy is loved and the game overwhelms the math, and Kumon is rigorous and dull.
 
-meeto's answer is to put each in a different place.
+meadow's answer is to put each in a different place.
 
 **Rigor goes inside the math.
 The game goes around finishing the session.**
@@ -89,7 +89,7 @@ Design constraints that follow from who the user is:
 - Parent-facing wording is supportive too.
   Alerts suggest what to say.
 
-This follows Kumon's guidance that parents never scold errors, and the finding that supportive monitoring beats harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
+This follows Kumon's guidance that parents never scold errors, and a study of adolescents that associated supportive parenting with better outcomes than harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## Competition and social features
 

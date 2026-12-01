@@ -1,6 +1,6 @@
-# meeto
+# meadow
 
-meeto is a gamified math tutoring app for iPhone and iPad, built for elementary school kids.
+meadow is a gamified math tutoring app for iPhone and iPad, built for elementary school kids.
 It covers arithmetic fundamentals through basic algebra.
 It is for families who cannot afford Kumon, Mathnasium or Russian School of Math.
 Most of the kids it serves are behind or barely on track.
@@ -12,7 +12,7 @@ There is no app code yet.
 
 Structured math help works, and it is priced out of reach for most families.
 
-- Kumon costs $120-$210 per subject per month, and Mathnasium costs $350-$560 per month ([competitors](docs/research/competitors.md)).
+- Kumon costs $120-$210 per subject per month, and Mathnasium costs $350-$560 per month ([Kumon price guide](https://www.ruvimo.com/blog/kumon-cost-price-guide), [Mathnasium and RSM cost comparison](https://beyondgradestem.com/guides/how-much-kumon-mathnasium-and-rsm-cost/); see [competitors](docs/research/competitors.md)).
 - Top-decile households spent $7,655 per child on developmental spending in 2024, against $575 in the bottom quarter ([Sociological Science, 2026](https://sociologicalscience.com/download/volume-13/october/SocSci_v13_1179to1203.pdf)).
 - 24% of US 4th graders scored below NAEP Basic in math in 2024 ([NAEP 2024](https://www.nationsreportcard.gov/reports/mathematics/2024/g4_8/?grade=4)).
 - Tutoring has a pooled math effect of about 0.27 SD, larger at 3 or more sessions a week ([Nickow, Oreopoulos & Quan, 2024](https://journals.sagepub.com/doi/10.3102/00028312231208687)).
@@ -69,7 +69,7 @@ What they do not have is the daily discipline and the parent loop.
 | [Market gap and buyers](docs/research/market-gap.md) | Evidence that the gap is real, and who buys. |
 | [Tutoring practices](docs/research/tutoring-practices.md) | How Kumon, juku, hagwon, RSM, Mathnasium, Chinese weekend school and Indian American tuition and contest practice work, and what to borrow. |
 | [Competitors](docs/research/competitors.md) | Centers, live online tutoring, apps and games, and AI tutors, with prices and sources. |
-| [Success metrics](docs/research/success-metrics.md) | How existing programs measure success, and what meeto will measure. |
+| [Success metrics](docs/research/success-metrics.md) | How existing programs measure success, and what meadow will measure. |
 | [Sources](docs/research/sources.md) | Every source link behind the research. |
 
 ### Lesson plans

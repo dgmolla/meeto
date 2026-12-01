@@ -1,6 +1,6 @@
 # iOS parent app and screen-time lock
 
-meeto runs on iPhone and iPad.
+meadow runs on iPhone and iPad.
 This doc covers the parent side of the product on iOS, and the screen-time lock.
 
 > **OPEN: the screen-time lock is not decided.**
@@ -27,7 +27,7 @@ The loop itself is described in [accountability](../lesson-plans/accountability.
 
 ### Requirements from the App Store Kids Category
 
-If meeto ships in the Kids Category:
+If meadow ships in the Kids Category:
 
 - No third-party ads or analytics that send identifiers.
 - Purchases and outside links sit behind a parental gate.
@@ -79,10 +79,10 @@ The catches:
 
 | Option | What it does | Locked until done? | Limits |
 | --- | --- | --- | --- |
-| Family Controls + Managed Settings (in meeto) | Shields parent-chosen apps or categories. The app removes the shield when the session is done. Device Activity re-applies it on a schedule, such as at midnight. | Yes | Needs Apple's Family Controls distribution entitlement. Apple's [license terms](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) may also require Family Controls to be a primary purpose of the app, which a math tutor may not meet, so this option is not confirmed feasible. The app sees only opaque app tokens, not names. Cannot shield Settings. |
+| Family Controls + Managed Settings (in meadow) | Shields parent-chosen apps or categories. The app removes the shield when the session is done. Device Activity re-applies it on a schedule, such as at midnight. | Yes | Needs Apple's Family Controls distribution entitlement. Apple's [license terms](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/) may also require Family Controls to be a primary purpose of the app, which a math tutor may not meet, so this option is not confirmed feasible. The app sees only opaque app tokens, not names. Cannot shield Settings. |
 | Child authorization (kid has own device) | A parent in the same Family Sharing group approves on the kid's device. | Yes, strongest | The kid cannot delete the app or sign out of iCloud while it is authorized. Requires a Family Sharing child account. |
 | Individual authorization (shared or parent's device) | The device owner approves with Face ID or passcode. | Partly | No delete or sign-out protection. Whoever knows the passcode can undo it. |
-| Apple Screen Time: Downtime, App Limits, Always Allowed | The parent schedules downtime and limits. meeto can be Always Allowed so it is the only thing open. | Time-based only | Cannot read "session complete". The parent lifts limits by hand or approves an Ask for More Time request. |
+| Apple Screen Time: Downtime, App Limits, Always Allowed | The parent schedules downtime and limits. meadow can be Always Allowed so it is the only thing open. | Time-based only | Cannot read "session complete". The parent lifts limits by hand or approves an Ask for More Time request. |
 | Guided Access | Locks the device to one app with a separate passcode and optional time limit. | Per session, manual | The parent starts it each time. Good for a shared iPad. |
 | Focus modes and Shortcuts | User-controlled filters and automations. | No | The user can turn them off. Not a parental control. |
 | MDM / supervised devices | Enterprise-style device management. | Possible, not for v1 | App Store Guideline 5.5 allows MDM for parental controls only in limited cases, with Apple's approval and strict data rules. Heavy setup. |

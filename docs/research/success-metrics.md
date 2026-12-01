@@ -1,6 +1,6 @@
 # Success metrics
 
-How existing programs decide a kid is succeeding, what the research says actually drives results, and what meeto will measure.
+How existing programs decide a kid is succeeding, what the research says actually drives results, and what meadow will measure.
 Source links are in [sources.md](sources.md).
 
 ## How existing programs measure success
@@ -26,18 +26,18 @@ Three things repeat across all of them.
 
 - Tutoring has a pooled math effect of about 0.27 SD, and the effect is larger at 3 or more sessions a week ([Nickow, Oreopoulos & Quan, 2024][nickow]).
 - In one small 1997 study, the measurable difference between groups was minutes of daily practice: 20.6 against 4.7 ([Huntsinger & Jose][huntsinger]).
-- Supportive parenting beat harsh control on both grades and wellbeing ([Kim et al., 2013][kim]).
+- Supportive parenting was associated with better grades and wellbeing than harsh control in one adolescent study ([Kim et al., 2013][kim]).
 
 So the primary thing to measure is dosage: did the kid do the work, on most days, for weeks.
 Learning gain is the proof.
 Parent engagement is the mechanism.
 
-## The baseline meeto has to beat
+## The baseline meadow has to beat
 
 Education apps keep about 2% of users at day 30 ([Business of Apps][boa]).
 An app that only matches the category will not form a habit, no matter how good the math is.
 
-## What meeto measures
+## What meadow measures
 
 The north star is time on real math, in sessions that get finished.
 
@@ -72,7 +72,7 @@ Supporting measures worth tracking from day one:
 No targets are set for the supporting measures yet.
 Set them after the concierge pilot produces real numbers.
 
-## What meeto does not optimize
+## What meadow does not optimize
 
 - **Total time in app.**
   Time in a store or mini-game is not learning.

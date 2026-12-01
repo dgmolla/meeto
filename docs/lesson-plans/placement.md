@@ -5,7 +5,7 @@ It is short, and it is never called a test or an exam.
 
 ## Why it is short and friendly
 
-- The kids meeto serves are often anxious about math.
+- The kids meadow serves are often anxious about math.
   A long exam on day one is a bad first experience, and the kid votes daily on whether the app sticks.
 - The research page calls the education-app onboarding goal "a win on day 1".
 - Centers do run a diagnostic first (Mathnasium's assessment, Kumon's placement), and it works.
@@ -56,7 +56,7 @@ Unverified skills are never counted as passed or mastered in the parent summary 
 ## Place low on purpose
 
 Kumon starts kids where they are fluent, below their apparent level, to build confidence.
-meeto does the same.
+meadow does the same.
 
 - Placement lands at what the kid showed, and for a kid who is behind that is usually below the age guess, so the first week is mostly success.
   It is never forced below demonstrated skill.

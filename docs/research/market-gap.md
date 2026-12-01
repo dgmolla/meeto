@@ -8,7 +8,7 @@ Source links are in [sources.md](sources.md).
 The gap is accountability, not content.
 Cheap apps are fun, but kids drift.
 Centers enforce a daily habit, but cost $170-$500 a month ([Kumon price guide](https://www.ruvimo.com/blog/kumon-cost-price-guide), [cost comparison](https://beyondgradestem.com/guides/how-much-kumon-mathnasium-and-rsm-cost/)).
-AI tutors such as Synthesis, Vimi and Khanmigo already sell "a tutor for $20" ([Synthesis](https://www.synthesis.com/tutor), [Khanmigo](https://www.khanmigo.ai/pricing)), so AI alone is not a moat.
+AI tutors such as Synthesis, Vimi and Khanmigo already sell "a tutor" at prices from $4 a month ([Khanmigo](https://www.khanmigo.ai/pricing)) to $20 ([Vimi](https://www.ynetnews.com/tech-and-digital/article/b1v9yjpsfg)) and $29 ([Synthesis](https://www.synthesis.com/tutor)) a month, so AI alone is not a moat.
 
 The wedge is a short daily mastery session with Socratic hints, plus a parent loop that does the nagging and reporting a Kumon instructor does, for a target of about $15 a month per family (a pricing hypothesis, untested; see [validation](../validation-and-go-to-market.md)).
 
@@ -31,7 +31,7 @@ Plot every product by price and by how much structure and accountability it prov
 - **Expensive, high structure:** tutoring centers (Kumon, Mathnasium, Varsity Tutors).
 - **Cheap, low structure:** apps and games (Prodigy, Khan Academy Kids, Duolingo Math).
 - **Cheap, high structure:** the open gap.
-  This is where meeto aims.
+  This is where meadow aims.
 - **Expensive, low structure:** rare.
 
 The scored comparison table is in [competitors.md](competitors.md#price-vs-accountability-scores).
