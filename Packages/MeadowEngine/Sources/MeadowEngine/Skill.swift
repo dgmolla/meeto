@@ -50,8 +50,10 @@ public struct ChildProfile: Codable, Equatable {
     public var nickname: String
     public var records: [String: SkillRecord]
     public var streak: Int
-    public init(nickname: String, records: [String: SkillRecord] = [:], streak: Int = 0) {
-        self.nickname = nickname; self.records = records; self.streak = streak
+    /// The calendar day the streak last counted, so finishing twice in one day counts once.
+    public var lastStreakDay: String?
+    public init(nickname: String, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil) {
+        self.nickname = nickname; self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay
     }
 }
 

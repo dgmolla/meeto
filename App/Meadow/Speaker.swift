@@ -7,6 +7,12 @@ final class Speaker {
     private let synth = AVSpeechSynthesizer()
     var enabled = true
 
+    init() {
+        // Speech is core for pre-readers, so it plays even when the ring/silent switch is on.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
     func say(_ text: String) {
         guard enabled else { return }
         synth.stopSpeaking(at: .immediate)

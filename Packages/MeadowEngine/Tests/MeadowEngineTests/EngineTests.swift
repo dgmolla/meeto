@@ -298,4 +298,22 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(missed.profile.records["make10"])
         XCTAssertEqual(g.todaySkill(for: missed.profile)?.id, "parts5")
     }
+
+    func testFinishingTwiceInOneDayCountsTheStreakOnce() throws {
+        let g = try graph()
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        func session(_ profile: ChildProfile, now: Date) throws -> SessionEngine {
+            try SessionEngine(skill: g.skill("make10")!, graph: g, profile: profile, seed: 2, now: { now })
+        }
+        let base = ChildProfile(nickname: "N", records: ["count20": SkillRecord(state: .passedAlone), "parts5": SkillRecord(state: .passedAlone, lastCheck: day), "make10": SkillRecord(state: .current, lastCheck: day)])
+        let first = try session(base, now: day)
+        try runWholeSession(first) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(first.profile.streak, 1)
+        let second = try session(first.profile, now: day.addingTimeInterval(3600))
+        try runWholeSession(second) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(second.profile.streak, 1, "same day")
+        let nextDay = try session(second.profile, now: day.addingTimeInterval(86_400 * 1.5))
+        try runWholeSession(nextDay) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(nextDay.profile.streak, 2)
+    }
 }

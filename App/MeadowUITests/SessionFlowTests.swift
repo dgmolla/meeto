@@ -52,6 +52,11 @@ final class SessionFlowTests: XCTestCase {
         XCTFail("no wrong choice found")
     }
 
+    /// True if the text contains the answer as a whole number (so "10" does not contain "1").
+    func statesNumber(_ text: String, _ answer: Int) -> Bool {
+        text.components(separatedBy: CharacterSet.decimalDigits.inverted).contains("\(answer)")
+    }
+
     func progress() -> String { (app.otherElements["progressBar"].value as? String) ?? "" }
 
     /// Answers correctly through warm-up and the teach step until practice begins.
@@ -84,11 +89,11 @@ final class SessionFlowTests: XCTestCase {
         let answer = correctAnswer()!
         answerWrong()
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3), "the talk-through opens inside the session")
-        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"), "never states the answer")
+        XCTAssertFalse(statesNumber(app.staticTexts["tutorText"].label, answer), "never states the answer")
         XCTAssertEqual(app.staticTexts["equation"].label, equation, "same item")
         // A reply moves to the next, narrower question.
         app.buttons["tutorReply-0"].tap()
-        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"))
+        XCTAssertFalse(statesNumber(app.staticTexts["tutorText"].label, answer))
         // Then the worked example, which offers "Try again".
         app.buttons["tutorReply-0"].tap()
         XCTAssertTrue(app.buttons["tutorReply-0"].label == "Try again" || app.staticTexts["tutorText"].label.contains("example"))

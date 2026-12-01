@@ -187,6 +187,11 @@ public final class SessionEngine {
 
     // MARK: Close
 
+    static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+    }
+
     private func finishSession() -> SessionPhase {
         let passed = checkCorrect >= skill.doItAlone.required && !checkItems.isEmpty
         let total = practiceItems.count + checkItems.count
@@ -204,7 +209,8 @@ public final class SessionEngine {
             }
         }
         // Finishing the day counts, whatever the check said. A miss costs no streak.
-        profile.streak += 1
+        let day = Self.dayKey(now())
+        if profile.lastStreakDay != day { profile.streak += 1; profile.lastStreakDay = day }
         let sentence = passed
             ? "\(firstTry) of \(total), passed \(skill.parentName) on their own."
             : "\(firstTry) of \(total), still working on \(skill.parentName)."
