@@ -211,12 +211,10 @@ struct ProblemPanel: View {
         VStack(spacing: 12) {
             Text(item.prompt).roundedFont(16, .semibold).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("prompt")
+            // Picture items are one VoiceOver element describing the whole picture; tap items keep their slots.
             workspaceView
-            if item.type != .workspaceTap {
-                Color.clear.frame(height: 0)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(pictureDescription)
-            }
+                .accessibilityElement(children: item.type == .workspaceTap ? .contain : .ignore)
+                .accessibilityLabel(item.type == .workspaceTap ? "" : pictureDescription)
             Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
                 .roundedFont(54, .heavy).minimumScaleFactor(0.6).lineLimit(1)
                 .accessibilityIdentifier("equation")
