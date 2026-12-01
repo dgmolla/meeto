@@ -15,7 +15,10 @@ App code and the Xcode project wait until this doc has merged.
 | Swift and SwiftUI, one Xcode project | Decided Dec 1, 2026 | Dawit |
 | Android later, not now. Keep the pedagogy engine portable. | Decided Dec 1, 2026 | Dawit |
 | E2E tests on the iOS Simulator with XCUITest | Decided Dec 1, 2026 | Dawit |
-| Talk-through tutor policy | **Open** | Dawit |
+| Talk-through tutor policy: constrained or open, on-device or server, kid voice, transcripts | **Open** | Dawit |
+| Hints are written by an LLM, not a fixed tree (the model never grades, never states the answer, never marks Passed) | Decided Dec 1, 2026 (direction) | Dawit |
+| Item types are small reusable building blocks, so a new lesson is content data | Decided Dec 1, 2026 | Dawit |
+| Long-form response: whether a kid ever types or writes free text | **Open** | Dawit |
 | One app with a parent mode, or a separate parent companion app | **Open** | Dawit, depends on Apple |
 | Backend | **Open**, decide before the parent loop is built | Dawit |
 | Screen-time lock | **Open** | Dawit |
@@ -111,23 +114,67 @@ From [Session structure](../lesson-plans/session-structure.md).
 A wrong answer does not show the solution.
 The ladder is: narrower hint, narrower still, worked example, then a retry of the **same item**.
 The engine tracks the rung.
+The Socratic rungs are written by the tutor policy (section 4), not by a fixed script.
 The screen shows what the engine says.
 
 ### Rules
 
 - A deterministic math engine generates every problem and checks every answer.
-  AI never grades.
-  See the AI rules in [Engagement vs rigor](engagement-vs-rigor.md).
+  AI never grades, never states the current item's answer, and never marks a skill Passed.
+  The split is in section 4.
 - Item generation is seeded, so runs are repeatable.
 - A session is sized in problems, not minutes.
 - What happens when a kid quits mid-session is still open (see Open questions in [Session structure](../lesson-plans/session-structure.md)).
   The engine keeps session state serializable, so either answer is possible.
 - The engine is testable with plain unit tests on the Mac, without the Simulator.
 
+### Item types
+
+An item type is a building block the engine knows how to present, answer-check and hint.
+A lesson is built from item types, so new lessons plug in as data.
+
+| Item type | Content shape | How the kid answers | How the engine checks | v0 |
+| --- | --- | --- | --- | --- |
+| Multiple choice | A prompt, objects to show, 2 to 4 choices, the correct choice | Taps one choice | Compares the choice id | In v0 (the `7 + ? = 10` tiles) |
+| Number answer | A prompt and the correct number or numbers | Taps a number or fills a digit pad | Compares numbers exactly | In v0 if a mockup uses a digit pad; otherwise later |
+| Tap, count or manipulate objects | A workspace (for example dots) and a target state | Touches or drags objects | Checks the final workspace state | In v0 (touch the empty spots) |
+| Constructed or long-form response | A prompt and a way to judge a worked answer | Writes or builds a longer answer | Not defined yet | **Later. Open, see below.** |
+
+For every item type the doc fixes the same five things: content shape, how the kid answers, how the engine checks, how it sits in the hint ladder and the talk-through, and which one SwiftUI renderer shows it.
+Screens contain no checking logic.
+The catalog starts small on purpose.
+
+### Plug-in rule
+
+- A new lesson or skill is **content data**: the skill node, its prerequisites, the item-type ids it uses, generators or item banks, tutor material, and the do-it-alone spec.
+- Adding a lesson needs no new engine scoring and no new session-flow code.
+- A **new item type** is the extension point.
+  It needs engine support, one renderer and tests.
+- A skill points at item types, not at custom screens.
+  The meadow (section 5) shows skills, so it needs no change for a new lesson either.
+
+### Constructed response: open
+
+A long-form or constructed answer may conflict with two current rules: the kid does not type free text (see the tutor v0 default in section 4), and Kids Category and COPPA limits on free-text child data (see [Risks](../risks.md)).
+Options, none chosen: a kid-built answer inside a constrained workspace, a later and parent-facing format, or a later age band.
+**Open for Dawit.**
+
 ## 4. Socratic talk-through tutor
 
 Added Dec 1, 2026 by Dawit.
 When a kid is stuck, they can talk it through with a tutor, and it fits inside the session, not as a separate chatbot screen.
+
+### What is deterministic and what is not
+
+Stated by Dawit, Dec 1, 2026: hint trees should not be deterministic. That is where the LLM comes in.
+
+| Stays deterministic | LLM | Never the LLM |
+| --- | --- | --- |
+| Problem generation, the correct answer, checking the kid's answer, skill and mastery state, the do-it-alone check | The Socratic hint or talk-through after a miss and from `?`: what to ask next, how to phrase it, narrower after each miss | Grading, stating the current item's answer, deciding Passed or mastery |
+
+This **changes** the earlier AI rule that AI only picks and phrases hints from reviewed hint trees.
+See section 12.
+The wrong-answer path is unchanged: the solution is never shown, and the tutor digs in Socratically.
 
 ### Where it sits
 
@@ -152,9 +199,11 @@ When a kid is stuck, they can talk it through with a tutor, and it fits inside t
 ### Conflict, not resolved here
 
 The README, the AI rules in [Engagement vs rigor](engagement-vs-rigor.md) and the COPPA and AI sections of [Risks](../risks.md) say AI only picks and phrases hints from reviewed hint trees, and that there is no open chat with the child.
-A free-form talk-through changes that.
-**The tutor policy is open, for Dawit.**
+LLM-written hints change the first rule.
+A free-form talk-through also touches the second.
+**The tutor policy is open, for Dawit**, unless he closes it.
 Those three docs are not edited in this PR.
+What, if anything, still constrains the LLM is also open: the engine-known answer it must not state, the skill and item context, the kid's last answer, and perhaps a reviewed set of strategies or misconceptions instead of a scripted tree.
 
 ### Proposed v0 default
 
@@ -162,16 +211,40 @@ This is a proposal.
 It stays inside the current rules.
 
 - Tutor turns are spoken and shown.
-- They are picked and phrased from the reviewed hint tree for that skill.
+- They are written by the tutor policy from the context in the next subsection: Socratic, one question at a time, narrower after each miss.
 - The kid answers each turn by tapping a choice, a number, or manipulating objects.
 - No free text and no recorded child voice is captured.
+- Where the tutor policy runs (on the device or on a server) and what happens without a connection are open, see below.
+
+### Tutor context from the engine
+
+The engine, not the model, supplies the context.
+It includes at least:
+
+- The current item: the question as shown, the skill, and the objects or workspace state on screen.
+- The kid's attempts on this item, in order, each already checked wrong by the engine.
+- Prior tutor turns on this item (the questions asked and the kid's replies), so the tutor narrows instead of repeating.
+- The engine-known correct answer, **as a do-not-state constraint**, not something to read out.
+
+The tutor uses this to guide toward understanding Socratically, one question at a time.
+It never shows or says the current answer, and the engine still grades.
+
+This context is child practice data (attempts and replies) if it leaves the device.
+Whether it may leave, and how long it is kept, is open and falls under the COPPA rules in [Risks](../risks.md).
+
+### No connection
+
+A session must still run fully offline (section 6).
+If hints need a model that is not on the device, there is no model-written hint without a connection.
+What the kid sees then is **open**.
+Candidate behaviors, none chosen: the same ladder with authored hint templates as a fallback policy, a short "I'll help when we're online" with the worked example only, or an on-device model so it never arises.
 
 ### Options beyond v0, none chosen
 
 | Option | COPPA | Kids Category | Offline | Accuracy |
 | --- | --- | --- | --- | --- |
 | (a) Kid speech, transcribed on-device, mapped to choices | Child speech is likely child data even if only transcribed, so the consent and retention rules apply; counsel to confirm | Open question | Works if transcription is on-device | Mapping to choices keeps the engine in charge |
-| (b) A server LLM constrained to the hint tree | Child input leaves the device; verifiable parental consent first; no third-party SDK may receive child data | Open question | Needs a connection | LLMs make arithmetic mistakes, so it must be constrained and the engine must check |
+| (b) A server LLM, constrained by the engine-supplied context | Child input leaves the device; verifiable parental consent first; no third-party SDK may receive child data | Open question | Needs a connection | LLMs make arithmetic mistakes, so it must be constrained and the engine must check |
 | (c) An on-device model | Child data stays on the device; retention still applies | Open question | Works offline | Same arithmetic risk; the engine must check |
 
 COPPA points above refer to [Risks](../risks.md): free-text child data, verifiable parental consent before any child data, no third-party SDKs receiving child data, and a retention policy.
@@ -184,14 +257,17 @@ Whether audio is pre-recorded, on-device text-to-speech, or generated is open.
 
 | Source | Trade-off |
 | --- | --- |
-| Pre-recorded | Best voice quality and fully reviewable. Every line must be recorded, so it fits a fixed hint tree. |
+| Pre-recorded | Best voice quality and fully reviewable. Every line must be recorded, so it only fits authored fallback lines, not model-written hints. |
 | On-device text-to-speech | Works offline and covers any text. Voice quality is lower. |
 | Generated | Most flexible. Needs a service and the consent rules above. |
 
 ### Engine seam
 
 - A `TutorPolicy` protocol in the engine.
-  The v0 hint-tree version can later be swapped for another policy without touching screens or scoring.
+  It can be the LLM policy or an authored fallback policy.
+  Policies can be swapped without touching screens or scoring.
+- The engine owns correctness.
+  It never takes the tutor's word for an answer.
 - Tutor turns are logged as part of the practice record, which the parent loop and review need.
   Logging stays within the COPPA minimum.
 
@@ -323,7 +399,9 @@ In v0:
 - One kid profile stored locally on the device.
   v0 is a development build that runs on synthetic practice data and sends nothing off the device.
   The parental consent flow comes before any real child practice data is collected or synced (see section 6).
-- The six-part session for those skills, with the hint ladder and the v0 talk-through (hint tree, tap answers).
+- The six-part session for those skills, with the hint ladder and the talk-through behind the `TutorPolicy` seam (tap answers).
+  v0 has no server, so which policy runs in v0 (an on-device model or the authored fallback) is open, see section 4.
+- The item types marked in v0 in section 3.
 - The do-it-alone check.
 - The close with the parent sentence.
 - The meadow view for those skills.
@@ -382,6 +460,8 @@ Other rules:
 | Talk-through tutor | Reopens "no open chat with the child". **Open for Dawit.** | [README](../../README.md), [Engagement vs rigor](engagement-vs-rigor.md), [Risks](../risks.md) |
 | Kid sees the skill graph as a meadow | Changes issue #10 and `mockups/10-skill-progress.html`. Decided Dec 1, 2026. | `mockups/10-skill-progress.html`, [Skill map](../lesson-plans/skill-map.md) |
 | Swift, SwiftUI and XCUITest | Decided Dec 1, 2026 | None |
+| Hints are written by an LLM, not a fixed hint tree | Changes the AI rule that AI only picks and phrases hints from reviewed hint trees. Stated by Dawit, Dec 1, 2026. The tutor policy is still open. | [Engagement vs rigor](engagement-vs-rigor.md) (AI rules), [Risks](../risks.md), [README](../../README.md) |
+| Item types as building blocks, lessons as data | New. Decided Dec 1, 2026. | None |
 
 A later docs PR can update the docs in the right-hand column.
 A mockup refresh will update the mockups.
@@ -396,3 +476,7 @@ A mockup refresh will update the mockups.
 6. The screen-time lock.
 7. Pre-recorded, on-device or generated tutor audio.
 8. What happens when a kid quits mid-session.
+9. Constructed or long-form response: does a kid ever type or write free text, in what workspace, and at what age.
+10. What still constrains the LLM (answer, item context, last answer, reviewed strategies) and whether any hint is ever free-form.
+11. What the kid sees when a model-written hint is not available offline.
+12. Whether tutor context (attempts, replies) may leave the device, and its retention.
