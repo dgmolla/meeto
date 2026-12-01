@@ -20,7 +20,7 @@ body{margin:0;background:#f3ead2;font-family:ui-rounded,"SF Pro Rounded",-apple-
 .bar>i{display:block;height:100%;background:linear-gradient(180deg,#8fd27e,#2a7d3f);border-radius:11px;box-shadow:inset 0 3px 0 rgba(255,255,255,.35)}
 .count{font-size:15px;font-weight:800;color:var(--muted);min-width:54px;text-align:right}
 .hint{width:64px;height:64px;border-radius:32px;background:var(--butter);border:0;font:800 30px ui-rounded,system-ui;color:var(--ink);box-shadow:0 5px 0 #c99a1e,0 10px 16px rgba(60,40,0,.18);flex:none}
-h1{font-size:32px;line-height:1.12;margin:0;font-weight:800}
+h1{font-size:32px;line-height:1.12;margin:0;font-weight:800;text-wrap:balance}
 h2{font-size:20px;margin:0;font-weight:800}
 p{margin:0;line-height:1.4;font-size:18px}
 .muted{color:var(--muted)}
