@@ -1,0 +1,96 @@
+import Foundation
+
+public struct DoItAloneSpec: Codable, Equatable {
+    /// Number of items in the check. A placeholder: thresholds are tuned in the pilot, not set here.
+    public let items: Int
+    /// Number of correct, hint-free answers needed to pass. A placeholder, tuned in the pilot.
+    public let required: Int
+}
+
+/// A skill node. Content data, not code: a lesson is added by adding a node and a generator id.
+public struct Skill: Codable, Equatable, Identifiable {
+    public let id: String
+    public let kidName: String
+    public let parentName: String
+    public let prerequisites: [String]
+    public let itemTypes: [ItemType]
+    public let generator: String
+    public let doItAlone: DoItAloneSpec
+}
+
+/// The states a skill can be in for one child. `notChecked` is its own state and never counts as passed.
+public enum SkillState: String, Codable, Equatable {
+    case notChecked, locked, current, passedAlone, mastered, inReview
+    public var countsAsPassed: Bool { self == .passedAlone || self == .mastered || self == .inReview }
+}
+
+public struct SkillRecord: Codable, Equatable {
+    public var state: SkillState
+    public var lastCheck: Date?
+    public var reviewDue: Date?
+    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil) {
+        self.state = state; self.lastCheck = lastCheck; self.reviewDue = reviewDue
+    }
+}
+
+/// One child's local profile. Synthetic data only in v0; nothing leaves the device.
+public struct ChildProfile: Codable, Equatable {
+    public var nickname: String
+    public var records: [String: SkillRecord]
+    public var streak: Int
+    public init(nickname: String, records: [String: SkillRecord] = [:], streak: Int = 0) {
+        self.nickname = nickname; self.records = records; self.streak = streak
+    }
+}
+
+public struct SkillGraph {
+    public let skills: [Skill]
+    private let byId: [String: Skill]
+
+    public init(skills: [Skill]) {
+        self.skills = skills
+        self.byId = Dictionary(uniqueKeysWithValues: skills.map { ($0.id, $0) })
+    }
+
+    public static func loadBundled() throws -> SkillGraph {
+        guard let url = Bundle.module.url(forResource: "skills", withExtension: "json") else {
+            throw EngineError.missingContent("skills.json")
+        }
+        struct File: Codable { let version: Int; let skills: [Skill] }
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        return SkillGraph(skills: file.skills)
+    }
+
+    public func skill(_ id: String) -> Skill? { byId[id] }
+
+    /// The state to show for a skill. A skill with no record is `notChecked` unless a prerequisite
+    /// is known to be unmet, in which case it is `locked`. Unchecked skills are never shown as passed.
+    public func state(of id: String, in profile: ChildProfile) -> SkillState {
+        guard let skill = byId[id] else { return .notChecked }
+        if let record = profile.records[id] { return record.state }
+        let prereqsPassed = skill.prerequisites.allSatisfy { profile.records[$0]?.state.countsAsPassed ?? false }
+        if !skill.prerequisites.isEmpty && !prereqsPassed { return .locked }
+        return .notChecked
+    }
+
+    /// The skill to practice today: the first skill, in graph order, that is `current`.
+    public func todaySkill(for profile: ChildProfile) -> Skill? {
+        skills.first { state(of: $0.id, in: profile) == .current }
+    }
+}
+
+public enum EngineError: Error, Equatable {
+    case missingContent(String)
+    case unknownGenerator(String)
+    case invalidPhase
+}
+
+/// A stand-in for placement in v0 (the doc allows "placement beyond a stub" out of v0).
+public enum PlacementStub {
+    public static func synthetic(nickname: String = "Maya") -> ChildProfile {
+        ChildProfile(nickname: nickname, records: [
+            "count20": SkillRecord(state: .passedAlone),
+            "parts5": SkillRecord(state: .current),
+        ])
+    }
+}

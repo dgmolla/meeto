@@ -1,0 +1,251 @@
+import XCTest
+@testable import MeadowEngine
+
+final class EngineTests: XCTestCase {
+    func graph() throws -> SkillGraph { try SkillGraph.loadBundled() }
+
+    func makeSession(skill id: String = "make10", profile: ChildProfile? = nil, seed: UInt64 = 42,
+                     policy: TutorPolicy = ScriptedFallbackPolicy(), warmUp: Int = 0) throws -> SessionEngine {
+        let g = try graph()
+        let p = profile ?? ChildProfile(nickname: "Test", records: [
+            "count20": SkillRecord(state: .passedAlone),
+            "parts5": SkillRecord(state: .passedAlone, lastCheck: Date()),
+            "make10": SkillRecord(state: .current, lastCheck: Date()),
+        ])
+        var config = SessionConfig()
+        config.maxWarmUpItems = warmUp
+        return try SessionEngine(skill: g.skill(id)!, graph: g, profile: p, config: config, policy: policy, seed: seed)
+    }
+
+    func wrongAnswer(for item: Item) -> Answer {
+        switch item.type {
+        case .multipleChoice: return .choice((item.correctChoice + 1) % item.choices.count)
+        case .workspaceTap: return .tapped(item.target + 1)
+        }
+    }
+    func rightAnswer(for item: Item) -> Answer {
+        switch item.type {
+        case .multipleChoice: return .choice(item.correctChoice)
+        case .workspaceTap: return .tapped(item.target)
+        }
+    }
+
+    // MARK: Content and determinism
+
+    func testBundledContentLoadsAsData() throws {
+        let g = try graph()
+        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10"])
+        XCTAssertEqual(g.skill("make10")?.prerequisites, ["parts5"])
+    }
+
+    func testGenerationIsSeededAndRepeatable() throws {
+        for skill in try graph().skills {
+            let a = try (0..<5).map { try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: $0, seed: 7) }
+            let b = try (0..<5).map { try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: $0, seed: 7) }
+            XCTAssertEqual(a, b)
+        }
+    }
+
+    func testCheckingIsDeterministicForEveryItemType() throws {
+        for skill in try graph().skills {
+            for i in 0..<20 {
+                let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: i, seed: UInt64(i))
+                XCTAssertTrue(item.check(rightAnswer(for: item)))
+                XCTAssertFalse(item.check(wrongAnswer(for: item)))
+                if item.type == .multipleChoice {
+                    XCTAssertEqual(item.choices[item.correctChoice], item.target)
+                    XCTAssertEqual(Set(item.choices).count, item.choices.count, "choices are distinct")
+                }
+            }
+        }
+    }
+
+    // MARK: Hint ladder and the tutor seam
+
+    func testWrongAnswerNeverShowsTheSolutionAndLaddersInOrder() throws {
+        let s = try makeSession(seed: 1)
+        try s.begin()
+        XCTAssertEqual(s.phase, .practice)
+        let item = s.currentItem!
+        var kinds: [TurnKind] = []
+        for _ in 0..<4 {
+            guard case .wrong(let turn?) = try s.submit(wrongAnswer(for: item)) else { return XCTFail("expected a tutor turn") }
+            kinds.append(turn.kind)
+            XCTAssertEqual(s.currentItem, item, "the kid retries the same item")
+        }
+        XCTAssertEqual(kinds, [.question, .question, .workedExample, .workedExample])
+        XCTAssertEqual(try s.submit(rightAnswer(for: item)), .correct)
+        XCTAssertNotEqual(s.currentItem, item)
+    }
+
+    func testScriptedTurnsNeverStateTheAnswerAcrossManySeeds() throws {
+        for skill in try graph().skills {
+            for seed in 0..<200 {
+                let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 0, seed: UInt64(seed))
+                let example = try ItemGenerators.nearby(of: item, generator: skill.generator, seed: UInt64(seed))
+                XCTAssertNotEqual(example.target, item.target)
+                if item.type == .multipleChoice { XCTAssertNotEqual(example.workspace.filled, item.workspace.filled) }
+                var prior: [TutorTurn] = []
+                for _ in 0..<4 {
+                    let ctx = TutorContext(item: item, skillName: skill.kidName, attempts: [], priorTurns: prior, nearbyExample: example, doNotState: item.answerText)
+                    let turn = ScriptedFallbackPolicy().nextTurn(for: ctx)
+                    XCTAssertTrue(TutorGuard.isSafe(turn, answer: item.answerText), "\(skill.id) seed \(seed) answer \(item.answerText) filled \(item.workspace.filled) example \(example.workspace.filled)/\(example.target): \(turn.text)")
+                    prior.append(turn)
+                }
+            }
+        }
+    }
+
+    struct LeakyPolicy: TutorPolicy {
+        func nextTurn(for context: TutorContext) -> TutorTurn {
+            TutorTurn(kind: .question, text: "The answer is \(context.doNotState).", chips: [])
+        }
+    }
+    struct WordLeakyPolicy: TutorPolicy {
+        func nextTurn(for context: TutorContext) -> TutorTurn {
+            let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+            return TutorTurn(kind: .question, text: "It is \(words[Int(context.doNotState)!]).", chips: [])
+        }
+    }
+
+    func testGuardReplacesATurnThatStatesTheAnswer() throws {
+        for policy in [LeakyPolicy() as TutorPolicy, WordLeakyPolicy()] {
+            let s = try makeSession(policy: policy)
+            try s.begin()
+            let item = s.currentItem!
+            guard case .wrong(let turn?) = try s.submit(wrongAnswer(for: item)) else { return XCTFail() }
+            XCTAssertFalse(TutorGuard.statesAnswer(turn.text, answer: item.answerText))
+            XCTAssertEqual(turn.text, ScriptedFallbackPolicy().nextTurn(for: TutorContext(item: item, skillName: "", attempts: [], priorTurns: [], nearbyExample: item, doNotState: item.answerText)).text)
+        }
+    }
+
+    func testTutorContextCarriesAttemptsAndPriorTurnsAndTheConstraint() throws {
+        final class Spy: TutorPolicy {
+            var seen: [TutorContext] = []
+            func nextTurn(for context: TutorContext) -> TutorTurn {
+                seen.append(context)
+                return ScriptedFallbackPolicy().nextTurn(for: context)
+            }
+        }
+        let spy = Spy()
+        let s = try makeSession(policy: spy)
+        try s.begin()
+        let item = s.currentItem!
+        _ = try s.submit(wrongAnswer(for: item))
+        _ = try s.submit(wrongAnswer(for: item))
+        XCTAssertEqual(spy.seen.count, 2)
+        XCTAssertEqual(spy.seen[1].attempts.count, 2)
+        XCTAssertEqual(spy.seen[1].priorTurns.count, 1)
+        XCTAssertEqual(spy.seen[1].doNotState, item.answerText)
+        XCTAssertEqual(spy.seen[1].item, item)
+    }
+
+    // MARK: Session
+
+    func testSixPartsInOrderAndNoHintInTheDoItAloneCheck() throws {
+        let g = try graph()
+        // parts5 is current and new, and count20 is passed: warm-up and teach both appear.
+        let session = try SessionEngine(skill: g.skill("parts5")!, graph: g, profile: PlacementStub.synthetic(), seed: 3)
+        var order: [SessionPhase] = [session.phase]
+        try session.begin()
+        order.append(session.phase)
+        while session.phase == .warmUp { try session.submit(rightAnswer(for: session.currentItem!)) }
+        order.append(session.phase)
+        XCTAssertNotNil(session.teachExample)
+        try session.finishTeach()
+        order.append(session.phase)
+        while session.phase == .practice { try session.submit(rightAnswer(for: session.currentItem!)) }
+        order.append(session.phase)
+        XCTAssertFalse(session.hintAvailable, "no hint button in the do-it-alone check")
+        XCTAssertNil(try session.requestHint())
+        XCTAssertEqual(try session.submit(wrongAnswer(for: session.currentItem!)), .wrong(nil))
+        while session.phase == .doItAlone { try session.submit(rightAnswer(for: session.currentItem!)) }
+        order.append(session.phase)
+        XCTAssertEqual(order, [.open, .warmUp, .teach, .practice, .doItAlone, .close])
+    }
+
+    func testTeachOnlyWhenTheSkillIsNew() throws {
+        XCTAssertNil(try makeSession().teachExample)
+        let g = try graph()
+        let fresh = ChildProfile(nickname: "N", records: ["parts5": SkillRecord(state: .current)])
+        XCTAssertNotNil(try SessionEngine(skill: g.skill("parts5")!, graph: g, profile: fresh, seed: 1).teachExample)
+    }
+
+    func runWholeSession(_ s: SessionEngine, checkAnswers: (Item) -> Answer) throws {
+        try s.begin()
+        if s.phase == .teach { try s.finishTeach() }
+        while s.phase != .close {
+            let item = s.currentItem!
+            switch s.phase {
+            case .doItAlone: try s.submit(checkAnswers(item))
+            default: try s.submit(rightAnswer(for: item))
+            }
+            if s.phase == .teach { try s.finishTeach() }
+        }
+    }
+
+    func testPassingTheCheckMakesPassedAloneAndWritesAParentSentence() throws {
+        let s = try makeSession()
+        try runWholeSession(s) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(s.phase, .close)
+        XCTAssertTrue(s.summary!.passedAlone)
+        XCTAssertEqual(s.profile.records["make10"]?.state, .passedAlone)
+        XCTAssertTrue(s.summary!.parentSentence.hasSuffix("passed Make 10 on their own."))
+        XCTAssertEqual(s.profile.streak, 1)
+    }
+
+    func testMissingTheCheckStaysOnTheSkillWithNoStreakPenalty() throws {
+        var p = ChildProfile(nickname: "N", records: [
+            "count20": SkillRecord(state: .passedAlone), "parts5": SkillRecord(state: .passedAlone, lastCheck: Date()),
+            "make10": SkillRecord(state: .current, lastCheck: Date())], streak: 4)
+        p.streak = 4
+        let s = try makeSession(profile: p)
+        try runWholeSession(s) { self.wrongAnswer(for: $0) }
+        XCTAssertFalse(s.summary!.passedAlone)
+        XCTAssertEqual(s.profile.records["make10"]?.state, .current)
+        XCTAssertEqual(s.profile.streak, 5, "finishing counts, a miss costs nothing")
+        XCTAssertTrue(s.summary!.parentSentence.contains("still working on Make 10"))
+    }
+
+    func testProgressIsCountedInProblems() throws {
+        let s = try makeSession()
+        try s.begin()
+        XCTAssertEqual(s.completed, 0)
+        let total = s.totalCount
+        XCTAssertGreaterThan(total, 0)
+        try s.submit(rightAnswer(for: s.currentItem!))
+        XCTAssertEqual(s.completed, 1)
+    }
+
+    // MARK: Skill graph
+
+    func testAnUncheckedSkillIsNeverShownAsPassed() throws {
+        let g = try graph()
+        let empty = ChildProfile(nickname: "N")
+        XCTAssertEqual(g.state(of: "count20", in: empty), .notChecked)
+        XCTAssertEqual(g.state(of: "make10", in: empty), .locked)
+        for skill in g.skills { XCTAssertFalse(g.state(of: skill.id, in: empty).countsAsPassed) }
+    }
+
+    func testColdRecallPromotesAndAFailedOneMovesTheSkillBackWithoutLoss() throws {
+        var p = PlacementStub.synthetic()
+        p.recordColdRecall(skillId: "count20", correct: true)
+        XCTAssertEqual(p.records["count20"]?.state, .mastered)
+        p.recordColdRecall(skillId: "count20", correct: false)
+        XCTAssertEqual(p.records["count20"]?.state, .current)
+        p.recordColdRecall(skillId: "make10", correct: true)
+        XCTAssertNil(p.records["make10"], "an unchecked skill cannot be mastered by a recall check")
+    }
+
+    func testTodaySkillIsTheFirstCurrentOne() throws {
+        let g = try graph()
+        XCTAssertEqual(g.todaySkill(for: PlacementStub.synthetic())?.id, "parts5")
+        XCTAssertNil(g.todaySkill(for: ChildProfile(nickname: "N")))
+    }
+
+    func testProfileRoundTripsAsJSON() throws {
+        let p = PlacementStub.synthetic()
+        let data = try JSONEncoder().encode(p)
+        XCTAssertEqual(try JSONDecoder().decode(ChildProfile.self, from: data), p)
+    }
+}
