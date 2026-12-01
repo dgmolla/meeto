@@ -71,7 +71,7 @@ The meeto row is a target, not a result.
 | Prodigy | $10 | 1 | 2 | 5 |
 | Khanmigo | $4 | 1 | 3 | 2 |
 | Duolingo Math | $0 | 3 | 2 | 4 |
-| Khan Academy Kids | $0 | 2 | 2 | 4 |
+| Khan Academy Kids | Not verified | 2 | 2 | 4 |
 
 No product is both cheap and high on structure.
 That empty corner is where the wedge lives.
@@ -80,15 +80,15 @@ That empty corner is where the wedge lives.
 
 **Ahead:**
 
-- About 10x cheaper than Kumon, with the same daily-habit mechanics.
-- A parent loop that Prodigy, Khan Academy Kids and Synthesis Starter lack.
-- Mastery proof that parents can show a teacher.
+- Planned, not built: a target of about 10x cheaper than Kumon (a pricing hypothesis), with the same daily-habit mechanics.
+- Planned, not built: a parent loop, which the researched competitors were not found to offer.
+- Planned, not built: mastery proof that parents can show a teacher.
 
 **Exposed:**
 
 - Synthesis at $119 a year per family is close and funded.
 - Vimi and the big AI labs can copy features quickly.
-- Free options (Khan Academy Kids, Zearn, Duolingo) anchor price at $0.
+- Free options (such as Duolingo Math's free tier) anchor price at $0.
 
 ## What this means
 

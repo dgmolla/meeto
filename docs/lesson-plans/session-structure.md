@@ -100,11 +100,11 @@ The tutor style is adapted from a Socratic coaching method used for adult interv
 - Mastery levels are granted only after independent checks, including cold recall.
 
 Hints never shame.
-Kumon tells parents never to scold errors, and supportive monitoring outperforms harsh control (Kim 2013).
+Kumon tells parents never to scold errors, and supportive monitoring outperforms harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## How it adapts for a kid who is behind
 
-- Placement is below grade, so the first week is mostly success.
+- Placement follows the evidence, and for a kid who is behind that is usually below the age guess, so the first week is mostly success.
 - Steps are tiny.
 - Review of gaps takes more of the session than new material.
 - No contests or leaderboards until the kid is solid.

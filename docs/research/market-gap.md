@@ -7,10 +7,10 @@ Source links are in [sources.md](sources.md).
 
 The gap is accountability, not content.
 Cheap apps are fun, but kids drift.
-Centers enforce a daily habit, but cost $170-$500 a month.
-AI tutors such as Synthesis, Vimi and Khanmigo already sell "a tutor for $20", so AI alone is not a moat.
+Centers enforce a daily habit, but cost $170-$500 a month ([Kumon price guide](https://www.ruvimo.com/blog/kumon-cost-price-guide), [cost comparison](https://beyondgradestem.com/guides/how-much-kumon-mathnasium-and-rsm-cost/)).
+AI tutors such as Synthesis, Vimi and Khanmigo already sell "a tutor for $20" ([Synthesis](https://www.synthesis.com/tutor), [Khanmigo](https://www.khanmigo.ai/pricing)), so AI alone is not a moat.
 
-The wedge is a short daily mastery session with Socratic hints, plus a parent loop that does the nagging and reporting a Kumon instructor does, for about $15 a month per family.
+The wedge is a short daily mastery session with Socratic hints, plus a parent loop that does the nagging and reporting a Kumon instructor does, for a target of about $15 a month per family (a pricing hypothesis, untested; see [validation](../validation-and-go-to-market.md)).
 
 ## The gap is real
 

@@ -13,7 +13,7 @@ There is no app code yet.
 Structured math help works, and it is priced out of reach for most families.
 
 - Kumon costs $120-$210 per subject per month, and Mathnasium costs $350-$560 per month ([competitors](docs/research/competitors.md)).
-- Top-decile households spent $7,655 per child on developmental spending in 2024, against $575 in the bottom quarter ([market gap](https://journals.sagepub.com/doi/10.3102/00028312231208687)).
+- Top-decile households spent $7,655 per child on developmental spending in 2024, against $575 in the bottom quarter ([Sociological Science, 2026](https://sociologicalscience.com/download/volume-13/october/SocSci_v13_1179to1203.pdf)).
 - 24% of US 4th graders scored below NAEP Basic in math in 2024 ([NAEP 2024](https://www.nationsreportcard.gov/reports/mathematics/2024/g4_8/?grade=4)).
 - Tutoring has a pooled math effect of about 0.27 SD, larger at 3 or more sessions a week ([Nickow, Oreopoulos & Quan, 2024](https://journals.sagepub.com/doi/10.3102/00028312231208687)).
   Dosage and consistency are the active ingredients.
