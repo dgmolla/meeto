@@ -12,6 +12,7 @@ struct ManageProfilesView: View {
     @State private var age = 7
     @State private var error: String?
     @State private var pendingRemoval: ChildProfile?
+    @State private var summaryFor: ChildProfile?
 
     var body: some View {
         ScrollView {
@@ -28,6 +29,13 @@ struct ManageProfilesView: View {
                         Button("Remove") { pendingRemoval = p }
                             .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
                             .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
+                    }
+                    if p.placement != nil {
+                        Button("Where \(p.nickname) starts") { summaryFor = p }
+                            .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                            .accessibilityIdentifier("summary-\(p.nickname)")
+                    } else {
+                        Text("Placement not done yet").roundedFont(14).foregroundColor(Theme.muted)
                     }
                     // A rest day (sick day, birthday): today does not break the streak and the flower does not grow.
                     if p.rewards.hasRestDay(Date()) {
@@ -73,6 +81,7 @@ struct ManageProfilesView: View {
         .padding(20).foregroundColor(Theme.ink)
         .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
+        .sheet(item: $summaryFor) { PlacementSummaryView(profile: $0) { summaryFor = nil } }
         // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
         .alert("Remove \(pendingRemoval?.nickname ?? "this kid")?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
@@ -87,7 +96,7 @@ struct ManageProfilesView: View {
 
     private func save() {
         do {
-            try book.add(nickname: nickname, ageGuess: age, records: PlacementStub.synthetic().records)   // placement is a stub until the real placement ships
+            try book.add(nickname: nickname, ageGuess: age)   // no invented progress: "let's see where you are" finds the start
             nickname = ""; adding = false; error = nil; onSave()
         } catch ProfileBook.BookError.invalidNickname { self.error = "Please type a nickname (1 to 20 letters)." }
         catch { self.error = "That did not save." }

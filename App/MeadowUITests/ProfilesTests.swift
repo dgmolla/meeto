@@ -47,7 +47,8 @@ final class ProfilesTests: XCTestCase {
         app.buttons["manageDone"].tap()
         XCTAssertTrue(app.staticTexts["hiName"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["hiName"].label, "Hi, Leo!")
-        XCTAssertTrue(app.buttons["homeStart"].exists)
+        XCTAssertTrue(app.buttons["homePlacement"].exists, "a new kid starts with let's see where you are")
+        XCTAssertFalse(app.buttons["homeStart"].exists, "no lesson before placement, and no invented progress")
     }
 
     func testAWrongGateAnswerDoesNotOpenTheGrownUpScreen() {
@@ -85,8 +86,11 @@ final class ProfilesTests: XCTestCase {
         app.buttons["profile-Leo"].tap()
         XCTAssertEqual(app.buttons["profile-Leo"].value as? String, "selected")
         XCTAssertNotEqual(app.buttons["profile-Maya"].value as? String, "selected")
-        app.buttons["homeStart"].tap()
-        XCTAssertTrue(app.staticTexts["openTitle"].waitForExistence(timeout: 5), "the picked kid starts a session")
+        app.buttons["homePlacement"].tap()
+        XCTAssertTrue(app.staticTexts["placementTitle"].waitForExistence(timeout: 5), "the picked kid, new here, starts with placement")
+        app.terminate()
+        launch(noProfiles: false)
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5), "Maya already has progress and goes straight to today")
     }
 
     func testRemovingAKidFreesASlot() {

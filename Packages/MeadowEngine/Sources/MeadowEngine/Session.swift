@@ -73,7 +73,8 @@ public final class SessionEngine {
         self.policy = policy; self.seed = seed; self.now = now
         // Warm-up: review items from skills already passed, not today's skill.
         self.config = config
-        let reviewSkills = graph.dueReviewSkills(for: profile, now: now()).filter { $0.id != skill.id }
+        // Due review first, then the light confirming items for skills placement only inferred.
+        let reviewSkills = (graph.dueReviewSkills(for: profile, now: now()) + graph.confirmingSkills(for: profile)).filter { $0.id != skill.id }
         for (i, review) in reviewSkills.prefix(config.maxWarmUpItems).enumerated() {
             warmUpItems.append(try ItemGenerators.make(generator: review.generator, skillId: review.id, index: i, seed: seed &+ 11))
         }
@@ -158,7 +159,19 @@ public final class SessionEngine {
                 let remembered = !itemHadWrong && !usedHint
                 if !remembered { warmUpShaky = true }
                 if var record = profile.records[item.skillId] {
-                    record.applyColdRecall(success: remembered, at: now(), intervalsInDays: ReviewSchedule.intervalsInDays)
+                    if record.state == .inferred {
+                        // A confirming item: done alone makes the skill passed; otherwise the inference was wrong,
+                        // so it becomes current and is taught again. Nothing is lost.
+                        record.lastCheck = now()
+                        if remembered {
+                            record.state = .passedAlone; record.shaky = false; record.reviewCount = 0
+                            record.reviewDue = Calendar.current.date(byAdding: .day, value: ReviewSchedule.intervalsInDays[0], to: now())
+                        } else {
+                            record.state = .current; record.shaky = true
+                        }
+                    } else {
+                        record.applyColdRecall(success: remembered, at: now(), intervalsInDays: ReviewSchedule.intervalsInDays)
+                    }
                     profile.records[item.skillId] = record
                 }
             }
@@ -243,7 +256,7 @@ public final class SessionEngine {
         }
         // Struggling: enough misses in a row step the plan back one prerequisite, to be taught again.
         if !passed, record.state == .current, record.missedChecks >= config.stepBackAfterMisses,
-           let back = skill.prerequisites.first(where: { profile.records[$0]?.state.countsAsPassed ?? false }) {
+           let back = skill.prerequisites.first(where: { profile.records[$0]?.state.satisfiesPrerequisite ?? false }) {
             var earlier = profile.records[back] ?? SkillRecord(state: .current)
             earlier.state = .current; earlier.shaky = true; earlier.reviewDue = nil; earlier.reviewCount = 0
             profile.records[back] = earlier
@@ -254,7 +267,7 @@ public final class SessionEngine {
         // A skill with no record stays "not checked yet" until then; it is never shown as passed.
         if passed {
             for next in graph.skills where profile.records[next.id] == nil && !next.prerequisites.isEmpty
-                && next.prerequisites.allSatisfy({ profile.records[$0]?.state.countsAsPassed ?? false }) {
+                && next.prerequisites.allSatisfy({ profile.records[$0]?.state.satisfiesPrerequisite ?? false }) {
                 profile.records[next.id] = SkillRecord(state: .current)
             }
         }

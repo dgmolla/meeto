@@ -46,7 +46,7 @@ struct MeadowView: View {
             let level = d[skill.id] ?? 0
             let k = seen[level, default: 0]; seen[level] = k + 1
             let inLayer = graph.skills.filter { d[$0.id] == level }.count
-            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (0.16 + 0.68 * CGFloat(k + 1) / CGFloat(inLayer + 1))
+            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (inLayer == 2 ? (k == 0 ? 0.27 : 0.73) : 0.16 + 0.68 * CGFloat(k + 1) / CGFloat(inLayer + 1))   // two to a row sit far enough apart that their labels never overlap
             result[skill.id] = CGPoint(x: x, y: (height - 110 - CGFloat(level) * 128) / height)
         }
         return result
@@ -143,8 +143,9 @@ struct FlowerNode: View {
             if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
             FlowerArt(state: state, petal: petal).frame(width: 74, height: 96)
             Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Theme.paper))
-                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
+                .multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: 150)   // long names wrap instead of colliding
+                .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
         }
         .onTapGesture { Speaker.shared.say(skill.kidName) }
         .accessibilityElement(children: .ignore)
@@ -169,6 +170,7 @@ struct FlowerArt: View {
             case .passedAlone: bloom(radius: 12, ring: 14)
             case .inReview: bloom(radius: 12, ring: 14); drop
             case .current: glow; bud; GuideView(size: 30).offset(x: 34, y: -70)
+            case .inferred: bud   // likely known, being confirmed: a bud, not a bloom, so it never looks passed
             case .locked: mound
             case .notChecked: dottedSeed
             }
