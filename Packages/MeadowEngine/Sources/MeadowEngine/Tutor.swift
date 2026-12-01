@@ -37,28 +37,70 @@ public protocol TutorPolicy {
     func nextTurn(for context: TutorContext) -> TutorTurn
 }
 
-/// Authored hint templates. Works offline and is the safe default. It never states the answer.
+/// Authored hint templates, written per problem shape. Works offline and is the safe default.
+/// It never states the answer: the questions contain no numbers, and a worked example uses a nearby item.
 public struct ScriptedFallbackPolicy: TutorPolicy {
     public init() {}
 
-    public func nextTurn(for context: TutorContext) -> TutorTurn {
-        let step = min(context.priorTurns.count, 3)
-        let tapping = context.item.type == .workspaceTap
-        switch step {
-        case 0:
-            return TutorTurn(kind: .question,
-                text: tapping ? "Let's look at the objects together. Can you tap them one at a time?" : "Look at the empty spots. Can you count them out loud with me?",
+    private struct Script { let first: String; let second: String; let example: (Item) -> String; let chips: [String] }
+
+    private func script(for item: Item) -> Script {
+        let ready = " Now it's your turn. Try yours again."
+        switch item.kind {
+        case "countObjects":
+            return Script(
+                first: "Let's look at the objects together. Can you tap them one at a time?",
+                second: "Tap each object once and say the next number as you go. Where do you stop?",
+                example: { ex in "Here is an example that is worked out: to tap \(ex.target), touch each object and count up to \(ex.target)." + ready },
                 chips: ["Let me count", "I'm not sure"])
-        case 1:
-            return TutorTurn(kind: .question,
-                text: tapping ? "Tap each object once and say the next number as you go. Where do you stop?" : "Touch each empty spot in turn and say the next number. Where do you land?",
-                chips: ["Show me how to count", "I'm not sure"])
-        default:
-            let ex = context.nearbyExample
-            let text = tapping
-                ? "Here is an example that is worked out: to tap \(ex.target), touch each object and count up to \(ex.target). Now it's your turn. Try yours again."
-                : "Here is an example that is worked out: \(ex.workspace.filled) are filled, so \(ex.target) more spots fill it up to \(ex.workspace.total). Now it's your turn. Try yours again."
-            return TutorTurn(kind: .workedExample, text: text, chips: ["Try again"])
+        case "compareMore", "compareLess":
+            let more = item.kind == "compareMore"
+            return Script(
+                first: more ? "Look at both groups of dots. Point to each group. Which looks bigger?" : "Look at both groups of dots. Point to each group. Which looks smaller?",
+                second: more ? "Count the first group out loud, then count the second group. Which count got bigger?" : "Count the first group out loud, then count the second group. Which count stayed smaller?",
+                example: { ex in
+                    let g = ex.workspace.groups
+                    return "Here is an example that is worked out: a group of \(g[0]) dots and a group of \(g[1]) dots. \(more ? max(g[0], g[1]) : min(g[0], g[1])) is \(more ? "more" : "less")." + ready },
+                chips: ["Let me look", "I'm not sure"])
+        case "addWithin10":
+            return Script(
+                first: "Look at the two groups of dots. How many are there altogether? Can you count them all?",
+                second: "Start at the first group's number and count on, a dot at a time. Where do you stop?",
+                example: { ex in
+                    let g = ex.workspace.groups
+                    return "Here is an example that is worked out: \(g[0]) dots and \(g[1]) dots together make \(ex.target) dots." + ready },
+                chips: ["Let me count", "I'm not sure"])
+        case "addMakeTen":
+            return Script(
+                first: "Look at the first group. How many more dots would fill it up to 10?",
+                second: "Move that many dots over to fill the group up to 10. Then count the dots you have left over. What do you have now?",
+                example: { ex in
+                    let g = ex.workspace.groups
+                    return "Here is an example that is worked out: \(g[0]) and \(g[1]) together make \(ex.target). First fill \(g[0]) up to 10, then count on the rest." + ready },
+                chips: ["Let me try", "I'm not sure"])
+        case "subtractWithin10", "subtractWithin20":
+            return Script(
+                first: "Look at all the dots. Some are taken away. Can you count the dots that are left?",
+                second: "Start with all the dots and take them away a dot at a time. Count what is left.",
+                example: { ex in
+                    let g = ex.workspace.groups
+                    return "Here is an example that is worked out: \(ex.workspace.total) take away \(g[1]) leaves \(ex.target)." + ready },
+                chips: ["Let me count", "I'm not sure"])
+        default: // fillTo
+            return Script(
+                first: "Look at the empty spots. Can you count them out loud with me?",
+                second: "Touch each empty spot in turn and say the next number. Where do you land?",
+                example: { ex in "Here is an example that is worked out: \(ex.workspace.filled) are filled, so \(ex.target) more spots fill it up to \(ex.workspace.total)." + ready },
+                chips: ["Let me count", "I'm not sure"])
+        }
+    }
+
+    public func nextTurn(for context: TutorContext) -> TutorTurn {
+        let s = script(for: context.item)
+        switch min(context.priorTurns.count, 3) {
+        case 0: return TutorTurn(kind: .question, text: s.first, chips: s.chips)
+        case 1: return TutorTurn(kind: .question, text: s.second, chips: ["Show me how to count", s.chips[1]])
+        default: return TutorTurn(kind: .workedExample, text: s.example(context.nearbyExample), chips: ["Try again"])
         }
     }
 }

@@ -41,7 +41,15 @@ struct RootView: View {
     private func startSession() {
         do {
             let graph = try SkillGraph.loadBundled()
-            let profile = currentProfile()
+            var profile = currentProfile()
+            if let id = options.skillId, let target = graph.skill(id) {
+                // UI tests only: practice this skill with everything below it passed.
+                var records: [String: SkillRecord] = [:]
+                func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date()) } }
+                pass(target)
+                records[id] = SkillRecord(state: .current, lastCheck: Date())
+                profile = ChildProfile(nickname: profile.nickname, records: records)
+            }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
             session = try SessionModel(skill: skill, graph: graph, profile: profile, store: store,
                                        seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))

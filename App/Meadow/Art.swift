@@ -60,7 +60,7 @@ struct GuideView: View {
 
 /// A dot in a workspace. Filled dots are given; empty slots are tapped by the kid.
 struct DotView: View {
-    enum Kind { case filled, empty, tapped }
+    enum Kind { case filled, empty, tapped, blue, away }
     var kind: Kind
     var size: CGFloat = 40
     var body: some View {
@@ -71,6 +71,11 @@ struct DotView: View {
         case .tapped:
             Circle().fill(Color(red: 0.62, green: 0.85, blue: 0.54)).frame(width: size, height: size)
                 .shadow(color: Color(red: 0.35, green: 0.63, blue: 0.29), radius: 0, x: 0, y: 3)
+        case .blue:
+            Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: size, height: size)
+                .shadow(color: Color(red: 0.31, green: 0.55, blue: 0.72), radius: 0, x: 0, y: 3)
+        case .away:
+            Circle().strokeBorder(Theme.orange.opacity(0.9), style: StrokeStyle(lineWidth: 3, dash: [2, 4])).frame(width: size, height: size)
         case .empty:
             Circle().strokeBorder(Theme.tileEdge, style: StrokeStyle(lineWidth: 3, dash: [5, 4])).frame(width: size, height: size)
         }

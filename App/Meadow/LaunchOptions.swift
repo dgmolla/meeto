@@ -5,6 +5,8 @@ struct LaunchOptions {
     var resetProfile = false
     var silent = false
     var seed: UInt64?
+    /// `-uitest-skill <id>`: start today's session on this skill, with its prerequisites passed (UI tests only).
+    var skillId: String?
     /// `-uitest-profile unchecked`: a profile with no checked skills, to test the meadow's honesty.
     var uncheckedProfile = false
 
@@ -14,6 +16,7 @@ struct LaunchOptions {
         o.resetProfile = args.contains("-uitest-reset")
         o.silent = args.contains("-uitest-silent")
         o.uncheckedProfile = args.contains("unchecked") && args.contains("-uitest-profile")
+        if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }
         return o
     }

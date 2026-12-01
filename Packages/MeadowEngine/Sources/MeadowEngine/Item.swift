@@ -17,11 +17,21 @@ public enum Answer: Equatable, Codable {
 public struct Workspace: Equatable, Codable {
     public let filled: Int
     public let total: Int
+    /// Optional groups of objects, drawn in different colors (the two addends, or two groups to compare).
+    public let groups: [Int]
+    /// When true the last group is shown as taken away (subtraction).
+    public let takeAway: Bool
+
+    public init(filled: Int, total: Int, groups: [Int] = [], takeAway: Bool = false) {
+        self.filled = filled; self.total = total; self.groups = groups; self.takeAway = takeAway
+    }
 }
 
 public struct Item: Equatable, Identifiable, Codable {
     public let id: String
     public let skillId: String
+    /// The problem shape, which picks the authored hint material (for example "compare" or "addMakeTen").
+    public let kind: String
     public let type: ItemType
     public let prompt: String
     public let equation: String
@@ -43,4 +53,13 @@ public struct Item: Equatable, Identifiable, Codable {
 
     /// The correct answer as text. Used only as a do-not-state constraint for the tutor.
     public var answerText: String { String(target) }
+
+    /// Every number a worked example built from this item would show.
+    public var allNumbers: Set<Int> {
+        var s: Set<Int> = [target]
+        if kind != "countObjects" { s.insert(workspace.total); s.insert(workspace.filled) }   // a tap item's grid size is not shown in text
+        for g in workspace.groups { s.insert(g) }
+        for n in (prompt + " " + equation).components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap({ Int($0) }) { s.insert(n) }
+        return s
+    }
 }

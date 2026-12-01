@@ -16,6 +16,8 @@ public struct Skill: Codable, Equatable, Identifiable {
     public let itemTypes: [ItemType]
     public let generator: String
     public let doItAlone: DoItAloneSpec
+    /// True while the node is part of the draft map, a proposal still to be reviewed.
+    public let draft: Bool?
 }
 
 /// The states a skill can be in for one child. `notChecked` is its own state and never counts as passed.
@@ -92,7 +94,7 @@ public struct SkillGraph {
         guard let url = Bundle.module.url(forResource: "skills", withExtension: "json") else {
             throw EngineError.missingContent("skills.json")
         }
-        struct File: Codable { let version: Int; let skills: [Skill] }
+        struct File: Codable { let version: Int; let note: String?; let skills: [Skill] }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
         let graph = SkillGraph(skills: file.skills)
         try graph.validate()
