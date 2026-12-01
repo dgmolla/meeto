@@ -361,30 +361,44 @@ struct CloseView: View {
     @ObservedObject var model: SessionModel
     var onFinish: (Bool) -> Void
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Text("Done!").roundedFont(40, .heavy).accessibilityIdentifier("doneTitle")
-            Image(systemName: "star.fill").font(.system(size: 72)).foregroundColor(Theme.butter)
-            if let s = model.summary {
-                Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(20, .heavy).accessibilityIdentifier("streakLabel")
-                Card {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                        Text(s.parentSentence).roundedFont(18, .semibold).accessibilityIdentifier("parentSentence")
+        ScrollView {
+            VStack(spacing: 14) {
+                Text("Done!").roundedFont(40, .heavy).accessibilityIdentifier("doneTitle").padding(.top, 24)
+                if let s = model.summary {
+                    Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(20, .heavy).accessibilityIdentifier("streakLabel")
+                    WeekStrip(days: s.earned.week)
+                    HStack(alignment: .bottom, spacing: 16) {
+                        VStack(spacing: 6) {
+                            GrowingFlower(stage: s.earned.flowerStage).padding(.top, 4)
+                            Text(s.earned.flowerJustBloomed ? "Your flower bloomed!" : (s.earned.flowerGrewToday ? "Your flower grew today" : "Your flower is growing"))
+                                .roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("flowerCaption")
+                            Text("It grew because you finished.").roundedFont(14, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity)
+                        VStack(spacing: 6) {
+                            StickerView(id: s.earned.sticker.id, size: 72).accessibilityIdentifier("stickerEarned")
+                            Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        }.frame(maxWidth: .infinity)
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.6)))   // the flower's bed: the sky above a seedling reads as room to grow
+                    Card {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                            Text(s.parentSentence).roundedFont(18, .semibold).accessibilityIdentifier("parentSentence")
+                        }
                     }
                 }
+                Button("See my meadow") { onFinish(true) }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                    .accessibilityIdentifier("meadowButton")
+                Button("Bye for today") { onFinish(false) }
+                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("byeButton")
+                    .padding(.bottom, 16)
             }
-            Spacer()
-            Button("See my meadow") { onFinish(true) }
-                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                .accessibilityIdentifier("meadowButton")
-            Button("Bye for today") { onFinish(false) }
-                .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("byeButton")
-                .padding(.bottom, 16)
+            .padding(.horizontal, 20)
         }
-        .padding(.horizontal, 20)
         .foregroundColor(Theme.ink)
     }
 }

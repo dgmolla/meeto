@@ -20,14 +20,30 @@ struct ManageProfilesView: View {
             Text("Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.")
                 .roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
             ForEach(book.profiles) { p in
-                HStack {
-                    Text(p.nickname).roundedFont(20, .heavy)
-                    if let a = p.ageGuess { Text("age guess \(a)").roundedFont(14).foregroundColor(Theme.muted) }
-                    Spacer()
-                    Button("Remove") { pendingRemoval = p }
-                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
-                        .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(p.nickname).roundedFont(20, .heavy).lineLimit(1)
+                        if let a = p.ageGuess { Text("age guess \(a)").roundedFont(14).foregroundColor(Theme.muted) }
+                        Spacer()
+                        Button("Remove") { pendingRemoval = p }
+                            .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
+                            .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
+                    }
+                    // A rest day (sick day, birthday): today does not break the streak and the flower does not grow.
+                    if p.rewards.hasRestDay(Date()) {
+                        Text("Rest day today. The streak stays safe.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                            .accessibilityIdentifier("restGranted-\(p.nickname)")
+                    } else {
+                        Button("Give \(p.nickname) a rest day today") {
+                            var changed = p
+                            changed.rewards.grantRestDay(Date())
+                            try? book.update(changed); onSave()
+                        }
+                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                        .accessibilityIdentifier("rest-\(p.nickname)")
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
             }
             if adding {

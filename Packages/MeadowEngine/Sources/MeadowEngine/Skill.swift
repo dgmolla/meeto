@@ -85,10 +85,13 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     public var streak: Int
     /// The calendar day the streak last counted, so finishing twice in one day counts once.
     public var lastStreakDay: String?
+    /// Stickers, the growing flower, finished days and parent-granted rest days.
+    public var rewards: RewardBook
 
-    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil) {
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, rewards: RewardBook = RewardBook()) {
         self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
-        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.rewards = rewards
+        self.rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)   // a stored run is rebuilt as finished days
     }
 
     // Older stored profiles have no id or age guess.
@@ -100,6 +103,8 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
         records = try c.decodeIfPresent([String: SkillRecord].self, forKey: .records) ?? [:]
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         lastStreakDay = try c.decodeIfPresent(String.self, forKey: .lastStreakDay)
+        rewards = try c.decodeIfPresent(RewardBook.self, forKey: .rewards) ?? RewardBook()
+        rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)
     }
 }
 

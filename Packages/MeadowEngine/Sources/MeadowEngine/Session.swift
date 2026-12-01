@@ -30,6 +30,8 @@ public struct SessionSummary: Equatable {
     public let passedAlone: Bool
     public let parentSentence: String
     public let streak: Int
+    /// What finishing earned: a sticker, a flower that grew (or bloomed), and the week strip.
+    public let earned: RewardBook.Earned
 }
 
 /// The six-part session as an engine, with no pedagogy in views.
@@ -257,12 +259,13 @@ public final class SessionEngine {
             }
         }
         // Finishing the day counts, whatever the check said. A miss costs no streak.
-        let day = Self.dayKey(now())
-        if profile.lastStreakDay != day { profile.streak += 1; profile.lastStreakDay = day }
+        let earned = profile.rewards.finishSession(on: now())
+        profile.streak = earned.streak
+        profile.lastStreakDay = Self.dayKey(now())
         let sentence = passed
             ? "\(firstTry) of \(total), passed \(skill.parentName) on their own."
             : "\(firstTry) of \(total), still working on \(skill.parentName)."
-        summary = SessionSummary(firstTryCorrect: firstTry, totalItems: total, passedAlone: passed, parentSentence: sentence, streak: profile.streak)
+        summary = SessionSummary(firstTryCorrect: firstTry, totalItems: total, passedAlone: passed, parentSentence: sentence, streak: profile.streak, earned: earned)
         return .close
     }
 }
