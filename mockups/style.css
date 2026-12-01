@@ -1,6 +1,6 @@
 :root{--bg:#f4f8ee;--card:#fff;--ink:#1f2d1f;--muted:#5d6b5d;--green:#3f8f4e;--green-d:#2d6b39;--sun:#f6c445;--sky:#cfe8f5;--soft:#e4efd8;--line:#d5e2c8;--warn:#fff4d6}
 *{box-sizing:border-box}
-body{margin:0;background:#dfe6d6;font-family:-apple-system,"SF Pro Rounded","Helvetica Neue",Arial,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:24px 12px;gap:10px}
+body{margin:0;background:#dfe6d6;font-family:-apple-system,"SF Pro Rounded","Helvetica Neue",Arial,sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:24px 0;gap:10px}
 .note{max-width:390px;font-size:12px;color:var(--muted);line-height:1.4}
 .phone{width:390px;height:844px;background:var(--bg);border-radius:36px;border:8px solid #1f2d1f;overflow:hidden;position:relative;display:flex;flex-direction:column}
 .status{height:44px;flex:none}
