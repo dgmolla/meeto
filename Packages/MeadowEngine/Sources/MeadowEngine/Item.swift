@@ -67,12 +67,23 @@ public struct Item: Equatable, Identifiable, Codable {
         if kind != "countObjects" { s.insert(workspace.total); s.insert(workspace.filled) }   // a tap item's grid size is not shown in text
         for g in workspace.groups { s.insert(g) }
         // Place-value problems: a worked example shows the digits and the partial sums too.
-        for n in workspace.blocks { s.insert(n); s.insert(n / 10); s.insert(n % 10) }
+        for n in workspace.blocks { s.insert(n); s.insert(n / 10); s.insert(n % 10); if n >= 100 { s.insert(n / 100); s.insert(n / 10 % 10); s.insert(n % 100); s.insert(n / 100 * 100); s.insert(n / 10 % 10 * 10) } }
         let nums = workspace.blocks
         let ops = operands
-        if nums.count == 2 {
+        if nums.count == 2, kind == "add3" {
+            let a = nums[0], b = nums[1]
+            let o = a % 10 + b % 10, t = a / 10 % 10 + b / 10 % 10, h = a / 100 + b / 100
+            for v in [o, t, t + 1, h, h + 1] { s.insert(v); s.insert(v * 10); s.insert(v * 100); s.insert(v % 10); s.insert(v / 10) }
+            s.formUnion([a + b % 10, a + b % 100, a + b / 10 % 10 * 10])
+        } else if nums.count == 2 {
             let o = nums[0] % 10 + nums[1] % 10, t = nums[0] / 10 + nums[1] / 10
             s.formUnion([o, o - 10, t, t + 1, t * 10, (t + 1) * 10, o % 10, o / 10])
+        }
+        if nums.count == 1, kind == "sub3", ops.count >= 2 {
+            let a = nums[0], b = ops[1]
+            // Step by step: take the ones, then the tens, then the hundreds (each partial answer is shown).
+            s.formUnion([b, b % 10, b / 10 % 10, b / 100, b / 10 % 10 * 10, b / 100 * 100, a - b % 10, a - b % 100])
+            for v in [a / 100 - b / 100, a / 100 - b / 100 - 1, a / 10 % 10 - b / 10 % 10, a % 10 - b % 10] { s.insert(v); s.insert(v * 10); s.insert(v * 100) }
         }
         if nums.count == 1, kind.hasPrefix("sub2"), ops.count >= 2 {
             let a = nums[0], b = ops[1]

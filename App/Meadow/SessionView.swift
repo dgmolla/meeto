@@ -229,10 +229,11 @@ struct ProblemPanel: View {
     private var pictureDescription: String {
         let b = item.workspace.blocks
         if !b.isEmpty {
-            // Asking for the tens or ones: VoiceOver must not read the answer aloud.
-            if item.kind == "tensDigit" || item.kind == "onesDigit" { return "A number shown as tall sticks and little dots" }
-            let parts = b.map { "\($0 / 10) tens and \($0 % 10) ones" }.joined(separator: ", then ")
-            return parts + (item.workspace.takeAway ? ", the last number taken away" : "")
+            // Asking for a place: VoiceOver must not read the answer aloud.
+            if ["tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit"].contains(item.kind) { return "A number shown as big flats, tall sticks and little dots" }
+            func words(_ n: Int) -> String { n >= 100 ? "\(n / 100) hundreds, \(n / 10 % 10) tens and \(n % 10) ones" : "\(n / 10) tens and \(n % 10) ones" }
+            if item.workspace.takeAway, let first = b.first { return "Start with " + words(first) }
+            return b.map(words).joined(separator: ", then ")
         }
         let g = item.workspace.groups
         if !g.isEmpty { return g.map(String.init).joined(separator: " and ") + " dots" + (item.workspace.takeAway ? ", the last group taken away" : "") }
@@ -241,8 +242,11 @@ struct ProblemPanel: View {
 
     @ViewBuilder private var workspaceView: some View {
         if !item.workspace.blocks.isEmpty {
-            // Place-value blocks: a tall stick is a ten, a little dot is a one.
-            HStack(alignment: .bottom, spacing: 14) {
+            // Place-value blocks: a big flat is a hundred, a tall stick is a ten, a little dot is a one.
+            // Three-digit numbers are stacked so two of them fit a phone width.
+            let stacked = item.workspace.blocks.contains { $0 >= 100 }
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
+            layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
                     PlaceValueBlocks(number: n)
                 }
@@ -386,28 +390,37 @@ struct CloseView: View {
 }
 
 
-/// A number drawn as tens sticks and ones dots.
+/// A number drawn as hundreds flats, tens sticks and ones dots. Two or three digits.
+/// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
 struct PlaceValueBlocks: View {
     var number: Int
-    /// False when the question asks for the tens or ones: VoiceOver must not read the answer aloud.
-    var describe = true
+    private var hundreds: Int { number / 100 }
+    private var tens: Int { number / 10 % 10 }
+    private var ones: Int { number % 10 }
+
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            HStack(alignment: .bottom, spacing: 3) {
-                ForEach(0..<(number / 10), id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 48)
+        HStack(alignment: .bottom, spacing: 10) {
+            if hundreds > 0 {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                    ForEach(0..<hundreds, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
+                            .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
+                    }
+                }.frame(width: CGFloat(min(hundreds, 5)) * 25, alignment: .leading)
+            }
+            HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
+                ForEach(0..<tens, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
                         .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
                 }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(11), spacing: 3), count: 3), spacing: 3) {
-                ForEach(0..<(number % 10), id: \.self) { _ in
+                ForEach(0..<ones, id: \.self) { _ in
                     Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 11, height: 11)
                 }
             }.frame(width: 42, alignment: .leading)
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(describe ? "\(number / 10) tens and \(number % 10) ones" : "A number shown as tall sticks and little dots")
     }
 }

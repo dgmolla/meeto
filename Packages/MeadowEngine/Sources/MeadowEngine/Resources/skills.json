@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "note": "Draft map: these nodes are a proposal from docs/lesson-plans/skill-map.md, to be reviewed and split before they are final. Counts and thresholds are placeholders, tuned in the pilot.",
   "skills": [
     {
@@ -220,6 +220,42 @@
         "multipleChoice"
       ],
       "generator": "sub2Regroup",
+      "doItAlone": {
+        "items": 3,
+        "required": 3
+      },
+      "draft": true
+    },
+    {
+      "id": "place2",
+      "kidName": "Hundreds, tens and ones",
+      "parentName": "Place value: hundreds",
+      "prerequisites": [
+        "place1"
+      ],
+      "itemTypes": [
+        "multipleChoice"
+      ],
+      "generator": "placeValue3",
+      "doItAlone": {
+        "items": 3,
+        "required": 3
+      },
+      "draft": true
+    },
+    {
+      "id": "add3",
+      "kidName": "Big adding and taking away",
+      "parentName": "3-digit add and subtract",
+      "prerequisites": [
+        "place2",
+        "add2r",
+        "sub2r"
+      ],
+      "itemTypes": [
+        "multipleChoice"
+      ],
+      "generator": "threeDigit",
       "doItAlone": {
         "items": 3,
         "required": 3
