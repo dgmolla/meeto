@@ -74,7 +74,7 @@ Three zones only:
 Design constraints that follow from who the user is:
 
 - Audio for anything the kid would have to read.
-  Kids cannot read well before about age 7.
+  Many young kids cannot yet read well, so reading is never required.
 - Tap and drag input first.
 - No menu to wander in at the start.
   The session opens straight into today.

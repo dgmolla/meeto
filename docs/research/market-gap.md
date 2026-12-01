@@ -91,7 +91,7 @@ The price ranges below are estimates from the market scan, not measured data.
 
 - Wants to win, collect, and feel smart.
 - Quits on boredom, shame or long sessions.
-- Cannot read well before about age 7, so audio and tap-first input are required.
+- Many young kids read poorly, so audio and tap-first input are a design choice (no universal age cutoff is claimed).
 
 ## Which buyer comes first
 

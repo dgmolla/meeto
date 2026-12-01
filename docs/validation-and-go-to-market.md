@@ -48,13 +48,15 @@ All prices are hypotheses to test, not recommendations.
 | --- | --- | --- |
 | Free | $0 | Placement and the daily session with no session cap, one kid, the quiet done summary |
 | Family | $12.99 a month or $89 a year | Up to 3 kids, the miss alert actions, weekly report and monthly conference view |
-| Family + Coach (later) | $49-$79 a month | A weekly 10-minute human check-in. Still under half of Kumon. |
+| Family + Coach (later) | $49-$79 a month | A weekly 10-minute human check-in. About half of Kumon's median of $170 a month at the low end (a pricing hypothesis; the $79 end is not under half of Kumon's low price). |
 
 Notes:
 
 - Sell annual on the web where possible.
   Prodigy's App Store prices run about 27% above its web price ([source][prodigy-price]).
 - The pilot tests the daily habit, so the free tier never caps sessions.
+  What the pilot validates is whether the habit holds with the quiet done summary alone, before the miss alert actions and reports.
+  If free users drift without the accountability loop, that is the evidence to move the loop into the free tier.
   The paid tier is gated on parent-loop depth and number of kids instead.
   Whether gating the miss alert actions hurts the habit or the accountability moat is itself a hypothesis to test.
 

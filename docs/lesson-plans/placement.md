@@ -33,7 +33,8 @@ It is short, and it is never called a test or an exam.
 ## What it produces
 
 The skill map branches, so one "highest skill" line cannot describe it.
-Passing a skill proves only that skill and the skills it requires.
+Passing a skill shows that skill.
+It makes the skills it requires likely known, which is enough to plan on but not to count as passed.
 It says nothing about a sibling branch the kid was never asked about.
 
 The result is a status per skill, set from what was actually observed:
@@ -43,8 +44,8 @@ The result is a status per skill, set from what was actually observed:
 | Shown | The kid did it alone with accuracy during placement. |
 | Inferred | A prerequisite (an ancestor on the map) of a Shown skill. It is likely known, but not yet confirmed by its own independent work. |
 | Unverified | On a branch placement did not reach. It is not assumed passed. It is probed lightly in the first sessions, as a short check inside review. |
-| Current | A skill whose prerequisites are all Shown and which the kid did not yet do alone. The first one on the plan is the starting skill. |
-| Locked | Some prerequisite is not Shown yet. |
+| Current | A skill whose prerequisites are all Shown or Inferred, and which the kid did not yet do alone. The first one on the plan is the starting skill. Planning may rely on Inferred prerequisites, because the confirming items in the first sessions catch a wrong inference. |
+| Locked | At least one prerequisite is neither Shown nor Inferred, for example because it is Unverified. |
 
 Shown skills go on the spaced review queue.
 Inferred skills go on the queue too, as a light confirming item in the first sessions.

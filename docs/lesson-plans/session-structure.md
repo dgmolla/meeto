@@ -32,7 +32,7 @@ The kid is told how many problems there are, and it ends when they are done.
 ### 1. Open
 
 The kid should know three things within 30 seconds: what today is about, how much there is, and that it ends.
-Everything is spoken and shown, because kids cannot read well before about age 7.
+Everything is spoken and shown, because many young kids cannot yet read well, so reading is never required.
 
 ### 2. Warm-up from yesterday
 
