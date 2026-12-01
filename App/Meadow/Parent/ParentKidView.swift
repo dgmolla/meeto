@@ -152,6 +152,7 @@ struct PlanEditorView: View {
                 Text("On this device only.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
                 row("Goal") { Text("1 session a day").roundedFont(17, .semibold) }
                 row("Deadline") { DatePicker("Deadline", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
+                row("Reminder for \(profile.nickname)") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
                 row("Quiet hours") {
                     HStack {
                         DatePicker("Quiet hours start", selection: binding(\.quietStart), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietStart")
@@ -164,7 +165,7 @@ struct PlanEditorView: View {
                         .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
                         .accessibilityIdentifier("planReward")
                 }
-                Text("\(profile.nickname) gets a friendly reminder after school, never in quiet hours. You will hear from us two ways: a quiet note when \(profile.nickname) finishes, and one alert if not by the deadline.")
+                Text("\(profile.nickname) gets a friendly reminder after school, never in quiet hours. You will hear from us two ways: a quiet note on this device when \(profile.nickname) finishes, and one alert if not by the deadline. Both stay on this device.")
                     .roundedFont(15).foregroundColor(Theme.muted)
                 Button("Save") { onSave(plan) }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("planSave")
                 Button("Cancel") { onCancel() }.roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44).accessibilityIdentifier("planCancel")

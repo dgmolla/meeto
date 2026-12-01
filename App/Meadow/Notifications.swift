@@ -31,6 +31,12 @@ final class SilentNotifier: LocalNotifier {
 }
 
 enum Reminders {
+    /// The quiet note when the day is done: local to this device, once a day, never inside quiet hours.
+    static func noteDoneIfNeeded(_ profile: inout ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
+        guard let text = profile.takeDoneNote(now: now) else { return }
+        notifier.schedule(id: "done-note-\(profile.id)", at: profile.loop.plan.outOfQuiet(now.addingTimeInterval(2)), title: "meadow", body: text)
+    }
+
     static func ids(for profile: ChildProfile) -> (kid: String, parent: String) { ("kid-reminder-\(profile.id)", "parent-alert-\(profile.id)") }
 
     /// Re-plans the reminders for one kid from the loop's state: the kid's friendly reminder after school
@@ -44,7 +50,7 @@ enum Reminders {
         }
         if case .waiting(let deadline) = profile.loopStatus(now: now), !profile.loop.plan.isQuiet(deadline) {
             notifier.schedule(id: id.parent, at: deadline, title: "meadow",
-                              body: "\(profile.nickname) hasn't done today's session yet. Open Grown-ups for what you can do.")
+                              body: profile.parentAlertText(now: now))
         }
     }
 }

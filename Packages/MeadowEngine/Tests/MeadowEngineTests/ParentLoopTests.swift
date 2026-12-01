@@ -137,6 +137,21 @@ final class ParentLoopTests: XCTestCase {
         XCTAssertNil(ChildProfile(nickname: "N").nextKidReminder(now: at(0, 12)))
     }
 
+    func testTheAlertWordsAreGentlerOnTheSecondMissAndTheDoneNoteGoesOutOnce() {
+        var p = kid()
+        XCTAssertEqual(p.parentAlertText(now: at(0, 19, 5)), "Maya hasn't done today's session yet. Open Grown-ups for what you can do.")
+        p.reconcileLoop(now: at(1, 20))
+        XCTAssertTrue(p.parentAlertText(now: at(1, 20)).contains("missed two days in a row"), "no third alert that reads like the first")
+        XCTAssertFalse(p.parentAlertText(now: at(1, 20)).contains("hasn't done today's session"))
+        var d = kid()
+        XCTAssertNil(d.takeDoneNote(now: at(0, 17)), "nothing before the day is done")
+        _ = d.rewards.finishSession(on: at(0, 17)); d.recordDoneForParent(sentence: "10 of 12, still working on making 10.", now: at(0, 17))
+        XCTAssertEqual(d.takeDoneNote(now: at(0, 17)), "Maya finished today. 10 of 12, still working on making 10.")
+        XCTAssertNil(d.takeDoneNote(now: at(0, 18)), "once a day")
+        var fresh = ChildProfile(nickname: "N")
+        XCTAssertNil(fresh.takeDoneNote(now: at(0, 17)), "no note without a plan")
+    }
+
     func testTheLoopSurvivesStorageAndOlderProfilesDecode() throws {
         var p = kid(); p.applyMissAction(.restDay, now: at(0, 19, 5)); p.makeGoalSmallerForAWeek(now: at(0, 10))
         XCTAssertEqual(try JSONDecoder().decode(ChildProfile.self, from: JSONEncoder().encode(p)), p)

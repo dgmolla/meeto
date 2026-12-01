@@ -16,7 +16,16 @@ struct LaunchOptions {
     /// `-uitest-misses`: Maya has a daily plan and missed the two days before today (UI tests only).
     var twoMisses = false
 
+    /// Test hooks exist only in debug builds: a release build ignores every `-uitest-*` argument.
     static var current: LaunchOptions {
+        #if DEBUG
+        return parsed
+        #else
+        return LaunchOptions()
+        #endif
+    }
+
+    private static var parsed: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
         var o = LaunchOptions()
         o.resetProfile = args.contains("-uitest-reset")
