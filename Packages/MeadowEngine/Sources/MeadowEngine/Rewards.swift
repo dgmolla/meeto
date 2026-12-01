@@ -47,6 +47,8 @@ public struct RewardBook: Codable, Equatable {
     public var flowerStage = 0
     /// Flowers that have fully bloomed so far: the collectible.
     public var bloomed = 0
+    /// The day the current bloom happened, so a second session that day still shows the flower in bloom.
+    public var lastBloomDay: String?
 
     public init() {}
 
@@ -57,6 +59,7 @@ public struct RewardBook: Codable, Equatable {
         stickers = try c.decodeIfPresent([EarnedSticker].self, forKey: .stickers) ?? []
         flowerStage = try c.decodeIfPresent(Int.self, forKey: .flowerStage) ?? 0
         bloomed = try c.decodeIfPresent(Int.self, forKey: .bloomed) ?? 0
+        lastBloomDay = try c.decodeIfPresent(String.self, forKey: .lastBloomDay)
     }
 
     /// Finished days in the current run, ending today or yesterday. A rest day bridges a gap but adds nothing.
@@ -89,7 +92,8 @@ public struct RewardBook: Codable, Equatable {
         }
     }
 
-    /// A parent grants a rest day: that day does not break the streak and the flower does not grow.
+    /// A parent grants a rest day: that day does not break the streak. It never takes a reward away: if the kid
+    /// finishes a session on a rest day anyway, the sticker, the flower and the streak count as on any day.
     public mutating func grantRestDay(_ date: Date) {
         let key = Rewards.dayKey(date)
         if !restDays.contains(key) { restDays.append(key) }
@@ -116,9 +120,11 @@ public struct RewardBook: Codable, Equatable {
             finishedDays.append(key)
             grew = true
             flowerStage += 1
-            if flowerStage >= Rewards.flowerStages { bloomedNow = true; bloomed += 1; flowerStage = 0 }
+            if flowerStage >= Rewards.flowerStages { bloomedNow = true; bloomed += 1; flowerStage = 0; lastBloomDay = key }
         }
-        return Earned(sticker: sticker, flowerStage: bloomedNow ? Rewards.flowerStages : flowerStage, flowerJustBloomed: bloomedNow,
+        // A later session on the day of the bloom still shows the flower in bloom, not a fresh seed.
+        let showsBloom = bloomedNow || (!grew && lastBloomDay == key)
+        return Earned(sticker: sticker, flowerStage: showsBloom ? Rewards.flowerStages : flowerStage, flowerJustBloomed: showsBloom,
                       flowerGrewToday: grew, streak: streak(today: date), week: week(today: date))
     }
 

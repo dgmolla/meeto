@@ -232,10 +232,8 @@ public final class SessionEngine {
 
     // MARK: Close
 
-    static func dayKey(_ date: Date) -> String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
-    }
+    /// One day-key format everywhere: the legacy streak migration parses it.
+    static func dayKey(_ date: Date) -> String { Rewards.dayKey(date) }
 
     private func finishSession() -> SessionPhase {
         let passed = checkCorrect >= skill.doItAlone.required && !checkItems.isEmpty

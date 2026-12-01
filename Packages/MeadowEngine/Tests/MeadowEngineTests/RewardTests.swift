@@ -54,11 +54,35 @@ final class RewardTests: XCTestCase {
         XCTAssertTrue(book.hasRestDay(day(3)))
     }
 
-    func testARestDayDoesNotGrowTheFlower() {
+    func testARestDayAloneEarnsNothingButFinishingOnOneStillDoes() {
         var book = RewardBook()
         book.grantRestDay(day(0))
-        XCTAssertEqual(book.flowerStage, 0)
+        XCTAssertEqual(book.flowerStage, 0, "granting a rest day gives no reward")
         XCTAssertTrue(book.stickers.isEmpty)
+        // If the kid finishes anyway, nothing is taken away: the sticker, the flower and the streak count.
+        let earned = book.finishSession(on: day(0))
+        XCTAssertTrue(earned.flowerGrewToday)
+        XCTAssertEqual(book.stickers.count, 1)
+        XCTAssertEqual(earned.streak, 1)
+    }
+
+    func testASecondSessionOnTheDayOfTheBloomStillShowsTheBloom() {
+        var book = RewardBook()
+        for d in 0..<Rewards.flowerStages { _ = book.finishSession(on: day(d)) }
+        let again = book.finishSession(on: day(Rewards.flowerStages - 1))
+        XCTAssertEqual(again.flowerStage, Rewards.flowerStages, "not a fresh seed")
+        XCTAssertTrue(again.flowerJustBloomed)
+        XCTAssertFalse(again.flowerGrewToday)
+        XCTAssertEqual(book.bloomed, 1, "the bloom is counted once")
+        let next = book.finishSession(on: day(Rewards.flowerStages))
+        XCTAssertEqual(next.flowerStage, 1, "the next day starts the new seed")
+    }
+
+    func testAStaleLegacyStreakIsNotCountedAsCurrent() throws {
+        let old = Rewards.dayKey(day(-30))
+        let json = #"{"nickname":"Old","streak":4,"lastStreakDay":"\#(old)","records":{}}"#.data(using: .utf8)!
+        let p = try JSONDecoder().decode(ChildProfile.self, from: json)
+        XCTAssertEqual(p.rewards.streak(today: day(0)), 0, "a run that ended a month ago is over")
     }
 
     func testWeekStripMarksFinishedRestAndOpenDays() {

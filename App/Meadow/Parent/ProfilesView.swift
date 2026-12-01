@@ -37,9 +37,9 @@ struct ManageProfilesView: View {
                     } else {
                         Text("Placement not done yet").roundedFont(14).foregroundColor(Theme.muted)
                     }
-                    // A rest day (sick day, birthday): today does not break the streak and the flower does not grow.
+                    // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
                     if p.rewards.hasRestDay(Date()) {
-                        Text("Rest day today. The streak stays safe.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                        Text("Rest day today. The streak stays safe, and a session still earns its rewards.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
                             .accessibilityIdentifier("restGranted-\(p.nickname)")
                     } else {
                         Button("Give \(p.nickname) a rest day today") {
