@@ -86,6 +86,7 @@ What they do not have is the daily discipline and the parent loop.
 | Doc | What it covers |
 | --- | --- |
 | [Engagement vs rigor](docs/product/engagement-vs-rigor.md) | Where the game goes, where it does not, the session screen, and the AI rules. |
+| [Architecture](docs/product/architecture.md) | Swift and SwiftUI app, portable session engine, talk-through tutor (policy open), meadow skill graph, offline and sync, testing, and the v0 slice. |
 | [iOS parent app and screen-time lock](docs/product/ios-parent-app-and-screen-time.md) | What the parent side does on iOS, and the open screen-time lock decision. |
 
 ### Plan
