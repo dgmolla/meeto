@@ -14,10 +14,9 @@ final class SessionModel: ObservableObject {
 
     let skill: Skill
     private let engine: SessionEngine
-    private let store: ProfileStore
 
-    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, store: ProfileStore, seed: UInt64) throws {
-        self.skill = skill; self.store = store
+    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64) throws {
+        self.skill = skill
         self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, seed: seed)
         sync()
     }
@@ -47,7 +46,6 @@ final class SessionModel: ObservableObject {
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()
-        if phase == .close { store.save(engine.profile) }
     }
 
     /// The `?` button, or a reply chip: the next rung of the hint ladder.

@@ -46,14 +46,85 @@ public struct SkillRecord: Codable, Equatable {
 }
 
 /// One child's local profile. Synthetic data only in v0; nothing leaves the device.
-public struct ChildProfile: Codable, Equatable {
+public struct ChildProfile: Codable, Equatable, Identifiable {
+    public var id: String
     public var nickname: String
+    /// The age guess, used only as the starting point for placement and nowhere else.
+    public var ageGuess: Int?
     public var records: [String: SkillRecord]
     public var streak: Int
     /// The calendar day the streak last counted, so finishing twice in one day counts once.
     public var lastStreakDay: String?
-    public init(nickname: String, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil) {
-        self.nickname = nickname; self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay
+
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil) {
+        self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay
+    }
+
+    // Older stored profiles have no id or age guess.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        nickname = try c.decode(String.self, forKey: .nickname)
+        ageGuess = try c.decodeIfPresent(Int.self, forKey: .ageGuess)
+        records = try c.decodeIfPresent([String: SkillRecord].self, forKey: .records) ?? [:]
+        streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
+        lastStreakDay = try c.decodeIfPresent(String.self, forKey: .lastStreakDay)
+    }
+}
+
+/// Up to three local child profiles on one device, and which one is active.
+/// A child has a profile, not an account. The minimum data is a nickname and an age guess.
+public struct ProfileBook: Codable, Equatable {
+    /// The MVP allows up to three kids per family (see the MVP scope in the GTM doc).
+    public static let maxProfiles = 3
+    /// The age guess range is a placeholder, only a starting guess for placement.
+    public static let ageRange = 4...13
+
+    public private(set) var profiles: [ChildProfile]
+    public var activeId: String?
+
+    public init(profiles: [ChildProfile] = [], activeId: String? = nil) {
+        self.profiles = Array(profiles.prefix(Self.maxProfiles))
+        self.activeId = activeId ?? self.profiles.first?.id
+    }
+
+    public enum BookError: Error, Equatable { case full, invalidNickname, invalidAge, notFound }
+
+    public var canAdd: Bool { profiles.count < Self.maxProfiles }
+    public var active: ChildProfile? { profiles.first { $0.id == activeId } }
+
+    /// A nickname: 1 to 20 characters, trimmed. No other personal data is collected.
+    public static func cleanNickname(_ raw: String) -> String? {
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty || t.count > 20 ? nil : t
+    }
+
+    @discardableResult
+    public mutating func add(nickname: String, ageGuess: Int?, records: [String: SkillRecord] = [:]) throws -> ChildProfile {
+        guard canAdd else { throw BookError.full }
+        guard let name = Self.cleanNickname(nickname) else { throw BookError.invalidNickname }
+        if let age = ageGuess, !Self.ageRange.contains(age) { throw BookError.invalidAge }
+        let p = ChildProfile(nickname: name, ageGuess: ageGuess, records: records)
+        profiles.append(p)
+        if activeId == nil { activeId = p.id }
+        return p
+    }
+
+    public mutating func remove(id: String) throws {
+        guard let i = profiles.firstIndex(where: { $0.id == id }) else { throw BookError.notFound }
+        profiles.remove(at: i)
+        if activeId == id { activeId = profiles.first?.id }
+    }
+
+    public mutating func update(_ profile: ChildProfile) throws {
+        guard let i = profiles.firstIndex(where: { $0.id == profile.id }) else { throw BookError.notFound }
+        profiles[i] = profile
+    }
+
+    public mutating func select(id: String) throws {
+        guard profiles.contains(where: { $0.id == id }) else { throw BookError.notFound }
+        activeId = id
     }
 }
 
