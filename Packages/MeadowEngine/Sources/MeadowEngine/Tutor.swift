@@ -93,6 +93,31 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
                 second: tens ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time.",
                 example: { ex in "Here is an example that is worked out: \(ex.operands[0]) has \(ex.operands[0] / 10) tens and \(ex.operands[0] % 10) ones." + ready },
                 chips: ["Let me count", "I'm not sure"])
+        case "hundredsDigit", "tens3Digit", "ones3Digit":
+            let word = item.kind == "hundredsDigit" ? "hundreds" : (item.kind == "tens3Digit" ? "tens" : "ones")
+            return Script(
+                first: "Look at the blocks. The big flats are hundreds, the tall sticks are tens and the little dots are ones. Which do you count to find the \(word)?",
+                second: item.kind == "hundredsDigit" ? "Count only the big flats, a flat at a time. Each flat is a group of one hundred." : (item.kind == "tens3Digit" ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time."),
+                example: { ex in
+                    let n = ex.operands[0]
+                    return "Here is an example that is worked out: \(n) has \(n / 100) hundreds, \(n / 10 % 10) tens and \(n % 10) ones." + ready },
+                chips: ["Let me count", "I'm not sure"])
+        case "add3":
+            return Script(
+                first: "Add the ones first. Then add the tens. Then add the hundreds. Do any of them make a new group?",
+                second: "Work from the little dots to the big flats. When ten of something is reached, trade it for one of the next size up.",
+                example: { ex in
+                    let o = ex.operands
+                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(o[0] % 10 + o[1] % 10), the tens make \(o[0] / 10 % 10 + o[1] / 10 % 10) and the hundreds make \(o[0] / 100 + o[1] / 100). After trading any group of ten up, the answer is \(ex.target)." + ready },
+                chips: ["Let me try", "I'm not sure"])
+        case "sub3":
+            return Script(
+                first: "Take away the ones first, then the tens, then the hundreds. Are there enough in each place?",
+                second: "If a place does not have enough, trade one from the next size up. Then take away and count what is left.",
+                example: { ex in
+                    let o = ex.operands
+                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). Take away \(o[1] % 10) ones, then \(o[1] / 10 % 10 * 10) for the tens, then \(o[1] / 100 * 100) for the hundreds, trading when a place runs short. What is left is \(ex.target)." + ready },
+                chips: ["Let me try", "I'm not sure"])
         case "add2":
             return Script(
                 first: "Add the ones first. Then add the tens. What do you get when you put them together?",

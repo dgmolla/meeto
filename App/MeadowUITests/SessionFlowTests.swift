@@ -30,8 +30,15 @@ final class SessionFlowTests: XCTestCase {
         if text.contains("?"), text.contains("+"), numbers.count == 2 { return numbers[1] - numbers[0] }                                                         // "f + ? = total"
         if text.contains("\u{2212}"), numbers.count == 2 { return numbers[0] - numbers[1] }                                                                      // "a - b = ?"
         if numbers.count == 2 { return app.staticTexts["prompt"].label.contains("more") ? max(numbers[0], numbers[1]) : min(numbers[0], numbers[1]) }          // compare
-        if numbers.count == 1, app.staticTexts["prompt"].label.contains("tens") { return numbers[0] / 10 }                                                       // place value: tens
-        if numbers.count == 1, app.staticTexts["prompt"].label.contains("ones") { return numbers[0] % 10 }                                                      // place value: ones
+        if numbers.count == 1 {   // place value: the prompt names the place exactly ("How many tens?")
+            let n = numbers[0]
+            switch app.staticTexts["prompt"].label {
+            case "How many hundreds?": return n / 100
+            case "How many tens?": return n / 10 % 10
+            case "How many ones?": return n % 10
+            default: break
+            }
+        }
         if numbers.count == 1 { return numbers[0] }                                                                                                              // "Tap n"
         return nil
     }
@@ -232,6 +239,8 @@ final class SessionFlowTests: XCTestCase {
     func testPlaceValueSessionReachesDone() { playWholeSession(skill: "place1") }
     func testTwoDigitAddWithRegroupingSessionReachesDone() { playWholeSession(skill: "add2r") }
     func testTwoDigitSubtractWithRegroupingSessionReachesDone() { playWholeSession(skill: "sub2r") }
+    func testHundredsPlaceValueSessionReachesDone() { playWholeSession(skill: "place2") }
+    func testThreeDigitAddAndSubtractSessionReachesDone() { playWholeSession(skill: "add3") }
 
     /// The meadow shows the whole draft v1 track with no code change beyond content.
     func testMeadowListsEveryNodeAndNoUncheckedOneLooksPassed() {
@@ -241,7 +250,7 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["homeMeadow"].tap()
         XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
         let passed: Set<String> = ["passedAlone", "mastered", "inReview"]
-        for id in ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r"] {
+        for id in ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r", "place2", "add3"] {
             let flower = app.buttons["flower-\(id)"].firstMatch
             XCTAssertTrue(flower.waitForExistence(timeout: 3), id)
             XCTAssertFalse(passed.contains((flower.value as? String) ?? ""), id)
@@ -253,7 +262,7 @@ final class SessionFlowTests: XCTestCase {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
-        for skill in ["compare", "add20", "sub20", "place1", "add2r", "sub2r"] {
+        for skill in ["compare", "add20", "sub20", "place1", "add2r", "sub2r", "place2", "add3"] {
             app.terminate()
             app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill]
             app.launch()

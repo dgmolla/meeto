@@ -34,7 +34,7 @@ final class EngineTests: XCTestCase {
 
     func testBundledContentLoadsAsData() throws {
         let g = try graph()
-        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r"])
+        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r", "place2", "add3"])
         XCTAssertTrue(g.skills.allSatisfy { $0.draft == true }, "the nodes are the draft map")
         XCTAssertEqual(g.skill("make10")?.prerequisites, ["parts5"])
     }
@@ -449,6 +449,43 @@ final class EngineTests: XCTestCase {
                 kinds.append(turn.kind); prior.append(turn)
             }
             XCTAssertEqual(kinds, [.question, .question, .workedExample], skill.id)
+        }
+    }
+
+    func testThreeDigitItemsAreCorrectAndKeepTheirBounds() throws {
+        var kinds = Set<String>()
+        for seed in UInt64(1)...400 {
+            let item = try ItemGenerators.make(generator: "threeDigit", skillId: "add3", index: 0, seed: seed)
+            kinds.insert(item.kind)
+            let o = item.operands
+            if item.kind == "add3" {
+                XCTAssertEqual(item.target, o[0] + o[1]); XCTAssertLessThanOrEqual(item.target, 999)
+            } else {
+                XCTAssertEqual(item.kind, "sub3"); XCTAssertEqual(item.target, o[0] - o[1]); XCTAssertGreaterThan(item.target, 0)
+            }
+            XCTAssertEqual(item.choices.count, 4); XCTAssertEqual(Set(item.choices).count, 4)
+            XCTAssertEqual(item.choices[item.correctChoice], item.target)
+            let p = try ItemGenerators.make(generator: "placeValue3", skillId: "place2", index: 0, seed: seed)
+            let n = p.operands[0]
+            let expected = p.kind == "hundredsDigit" ? n / 100 : (p.kind == "tens3Digit" ? n / 10 % 10 : n % 10)
+            XCTAssertEqual(p.target, expected); XCTAssertEqual(p.choices[p.correctChoice], expected)
+            XCTAssertEqual(Set([n / 100, n / 10 % 10, n % 10]).count, 3, "distinct digits so a digit cannot be mistaken for another place")
+        }
+        XCTAssertEqual(kinds, ["add3", "sub3"], "the skill mixes adding and taking away")
+    }
+
+    /// Every number a worked example states is in allNumbers, so the example cannot show the answer.
+    func testThreeDigitWorkedExamplesNeverStateTheAnswer() throws {
+        for (skill, gen) in [("place2", "placeValue3"), ("add3", "threeDigit")] {
+            for seed in UInt64(1)...600 {
+                let item = try ItemGenerators.make(generator: gen, skillId: skill, index: Int(seed % 12), seed: seed)
+                let example = try ItemGenerators.nearby(of: item, generator: gen, seed: seed)
+                let turn = ScriptedFallbackPolicy().nextTurn(for: TutorContext(item: item, skillName: skill, attempts: [], priorTurns: [], nearbyExample: example, doNotState: item.answerText))
+                XCTAssertFalse(turn.text.isEmpty)
+                let worked = ScriptedFallbackPolicy().nextTurn(for: TutorContext(item: item, skillName: skill, attempts: [], priorTurns: [turn, turn], nearbyExample: example, doNotState: item.answerText))
+                let numbers = worked.text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+                XCTAssertFalse(numbers.contains(item.target), "\(skill) seed \(seed): \(worked.text)")
+            }
         }
     }
 
