@@ -10,30 +10,45 @@ struct ParentalGate: View {
 
     @State private var question = GateQuestion.make()
     @State private var tryAgain = false
+    @State private var wrongCount = 0
+    @State private var lockedUntil: Date?
+    /// Placeholders: three wrong answers pause the gate for 15 seconds. Tuned with real families.
+    private let maxWrong = 3
+    private let lockSeconds: TimeInterval = 15
+    private var locked: Bool { lockedUntil.map { $0 > Date() } ?? false }
 
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            Text(title).font(.rounded(28, .heavy)).accessibilityIdentifier("gateTitle")
-            Text("Ask a grown-up to answer.").font(.rounded(17, .semibold)).foregroundColor(Theme.muted)
-            Text(question.text).font(.rounded(44, .heavy)).accessibilityIdentifier("gateQuestion")
-            if tryAgain { Text("Not quite. Here is a new one.").font(.rounded(15, .semibold)).foregroundColor(Theme.muted) }
+            Text(title).roundedFont(28, .heavy).accessibilityIdentifier("gateTitle")
+            Text("Ask a grown-up to answer.").roundedFont(17, .semibold).foregroundColor(Theme.muted)
+            Text(question.text).roundedFont(44, .heavy).accessibilityIdentifier("gateQuestion")
+            if locked { Text("Too many tries. Please wait a moment.").roundedFont(15, .semibold).foregroundColor(Theme.muted).accessibilityIdentifier("gateLocked") }
+            else if tryAgain { Text("Not quite. Here is a new one.").roundedFont(15, .semibold).foregroundColor(Theme.muted) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(Array(question.choices.enumerated()), id: \.offset) { index, value in
                     Button("\(value)") {
-                        if value == question.answer { onPass() } else { question = GateQuestion.make(); tryAgain = true }
+                        if value == question.answer { onPass() } else {
+                            wrongCount += 1; question = GateQuestion.make(); tryAgain = true
+                            if wrongCount >= maxWrong {
+                                lockedUntil = Date().addingTimeInterval(lockSeconds)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + lockSeconds) { wrongCount = 0; lockedUntil = nil; tryAgain = false }
+                            }
+                        }
                     }
+                    .disabled(locked)
                     .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
-                    .font(.rounded(32, .heavy))
+                    .roundedFont(32, .heavy)
                     .accessibilityLabel("\(value)").accessibilityIdentifier("gateChoice-\(index)")
                 }
             }
             Spacer()
-            Button("Cancel") { onCancel() }.font(.rounded(18, .heavy)).foregroundColor(Theme.greenEdge)
+            Button("Cancel") { onCancel() }.roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
                 .frame(minHeight: 44).accessibilityIdentifier("gateCancel")
         }
         .padding(.horizontal, 24).padding(.bottom, 24)
         .foregroundColor(Theme.ink)
+        .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
     }
 }

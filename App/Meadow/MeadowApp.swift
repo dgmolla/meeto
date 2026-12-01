@@ -42,8 +42,10 @@ struct RootView: View {
                              grownUps: { screen = .gateForManage })
                 case .gateForManage:
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
                     ManageProfilesView(book: $book, onSave: { store.save(book) }, onClose: { screen = .home })
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
         }
@@ -71,8 +73,10 @@ struct RootView: View {
                 profile.records = records
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
-            session = try SessionModel(skill: skill, graph: graph, profile: profile,
-                                       seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))
+            let model = try SessionModel(skill: skill, graph: graph, profile: profile,
+                                         seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))
+            model.onCompleted = { persist($0) }
+            session = model
         } catch { loadError = "Could not start: \(error)" }
     }
 }
@@ -89,32 +93,32 @@ struct HomeView: View {
         VStack(spacing: 18) {
             Spacer()
             GuideView(size: 100)
-            Text("meadow").font(.rounded(40, .heavy)).foregroundColor(Theme.ink)
+            Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
             if book.profiles.count > 1 {
                 HStack(spacing: 10) {
                     ForEach(book.profiles) { p in
                         Button(p.nickname) { select(p.id) }
                             .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
-                            .font(.rounded(18, .heavy))
+                            .roundedFont(18, .heavy)
                             .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
                             .accessibilityIdentifier("profile-\(p.nickname)")
                     }
                 }.padding(.horizontal, 20)
             } else if let only = book.profiles.first {
-                Text("Hi, \(only.nickname)!").font(.rounded(22, .heavy)).foregroundColor(Theme.ink).accessibilityIdentifier("hiName")
+                Text("Hi, \(only.nickname)!").roundedFont(22, .heavy).foregroundColor(Theme.ink).accessibilityIdentifier("hiName")
             }
-            if let startError { Text(startError).font(.rounded(16)).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
+            if let startError { Text(startError).roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
             Spacer()
             if book.active != nil {
                 Button("Start today") { start() }
-                    .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                     .accessibilityIdentifier("homeStart").padding(.horizontal, 20)
                 Button("My meadow") { meadow() }
-                    .font(.rounded(18, .heavy)).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
                     .accessibilityIdentifier("homeMeadow")
             }
             Button("Grown-ups") { grownUps() }
-                .font(.rounded(16, .semibold)).foregroundColor(Theme.muted).frame(minHeight: 44)
+                .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
     }

@@ -13,6 +13,9 @@ final class SessionModel: ObservableObject {
     @Published var tappedSlots: Set<Int> = []
 
     let skill: Skill
+    /// Called once when the session reaches the close screen, so progress and the streak are saved
+    /// even if the app is closed before a button is tapped.
+    var onCompleted: ((ChildProfile) -> Void)?
     private let engine: SessionEngine
 
     init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64) throws {
@@ -46,6 +49,7 @@ final class SessionModel: ObservableObject {
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()
+        if phase == .close { onCompleted?(engine.profile) }
     }
 
     /// The `?` button, or a reply chip: the next rung of the hint ladder.

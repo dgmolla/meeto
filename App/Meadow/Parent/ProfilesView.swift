@@ -11,46 +11,62 @@ struct ManageProfilesView: View {
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
+    @State private var pendingRemoval: ChildProfile?
 
     var body: some View {
+        ScrollView {
         VStack(spacing: 14) {
-            Text("Kids on this device").font(.rounded(26, .heavy)).accessibilityIdentifier("manageTitle")
+            Text("Kids on this device").roundedFont(26, .heavy).accessibilityIdentifier("manageTitle")
             Text("Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.")
-                .font(.rounded(15, .semibold)).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                .roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
             ForEach(book.profiles) { p in
                 HStack {
-                    Text(p.nickname).font(.rounded(20, .heavy))
-                    if let a = p.ageGuess { Text("age guess \(a)").font(.rounded(14)).foregroundColor(Theme.muted) }
+                    Text(p.nickname).roundedFont(20, .heavy)
+                    if let a = p.ageGuess { Text("age guess \(a)").roundedFont(14).foregroundColor(Theme.muted) }
                     Spacer()
-                    Button("Remove") { try? book.remove(id: p.id); onSave() }
-                        .font(.rounded(16, .heavy)).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
+                    Button("Remove") { pendingRemoval = p }
+                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
                         .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
                 }
                 .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
             }
             if adding {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextField("Nickname", text: $nickname).textFieldStyle(.roundedBorder).font(.rounded(20))
+                    TextField("Nickname", text: $nickname).textFieldStyle(.roundedBorder).roundedFont(20)
+                        .textContentType(.nickname).textInputAutocapitalization(.words).autocorrectionDisabled()
+                        .submitLabel(.done).onSubmit { save() }
+                        .onChange(of: nickname) { if $0.count > 20 { nickname = String($0.prefix(20)) } }   // the limit is enforced as they type
                         .accessibilityIdentifier("nicknameField")
-                    Stepper("Age guess: \(age)", value: $age, in: ProfileBook.ageRange).font(.rounded(17, .semibold))
+                    Stepper("Age guess: \(age)", value: $age, in: ProfileBook.ageRange).roundedFont(17, .semibold)
                         .accessibilityIdentifier("ageStepper")
-                    if let error { Text(error).font(.rounded(14)).foregroundColor(Theme.muted) }
-                    Button("Save") { save() }.buttonStyle(PressableStyle()).font(.rounded(20, .heavy)).accessibilityIdentifier("saveProfile")
+                    if let error { Text(error).roundedFont(14).foregroundColor(Theme.muted) }
+                    Button("Save") { save() }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("saveProfile")
                 }
                 .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
             } else if book.canAdd {
-                Button("Add a kid") { adding = true }.buttonStyle(PressableStyle()).font(.rounded(20, .heavy))
+                Button("Add a kid") { adding = true }.buttonStyle(PressableStyle()).roundedFont(20, .heavy)
                     .accessibilityIdentifier("addKid")
             } else {
-                Text("That is the most kids for one device.").font(.rounded(15, .semibold)).foregroundColor(Theme.muted)
+                Text("That is the most kids for one device.").roundedFont(15, .semibold).foregroundColor(Theme.muted)
                     .accessibilityIdentifier("profilesFull")
             }
-            Spacer()
-            Button("Done") { onClose() }.font(.rounded(20, .heavy)).foregroundColor(Theme.greenEdge)
+            Button("Done") { onClose() }.roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
                 .frame(minHeight: 44).accessibilityIdentifier("manageDone")
         }
+        }
         .padding(20).foregroundColor(Theme.ink)
+        .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
+        // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
+        .alert("Remove \(pendingRemoval?.nickname ?? "this kid")?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
+            Button("Cancel", role: .cancel) { pendingRemoval = nil }
+            Button("Remove", role: .destructive) {
+                if let p = pendingRemoval { try? book.remove(id: p.id); onSave() }
+                pendingRemoval = nil
+            }
+        } message: {
+            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+        }
     }
 
     private func save() {

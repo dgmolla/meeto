@@ -17,10 +17,27 @@ enum Theme {
     static let orange = Color(red: 0.949, green: 0.651, blue: 0.353)
 }
 
-/// Rounded system type with very large numerals.
-extension Font {
-    static func rounded(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font { .system(size: size, weight: weight, design: .rounded) }
+/// Rounded system type that scales with Dynamic Type (typography.md > Supporting Dynamic Type).
+/// The point sizes are the design sizes at the default text size; `@ScaledMetric` grows them with the setting.
+struct RoundedFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    init(_ size: CGFloat, _ weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        self.weight = weight
+    }
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: weight, design: .rounded)) }
 }
+
+extension View {
+    func roundedFont(_ size: CGFloat, _ weight: Font.Weight = .bold) -> some View { modifier(RoundedFont(size, weight)) }
+}
+
+/// Keeps content to a readable width on iPad and in a wide window (layout.md > Adaptability).
+struct ReadableWidth: ViewModifier {
+    func body(content: Content) -> some View { content.frame(maxWidth: 620).frame(maxWidth: .infinity) }
+}
+extension View { func readableWidth() -> some View { modifier(ReadableWidth()) } }
 
 /// A pressable button: a solid darker bottom edge that closes when pressed.
 struct PressableStyle: ButtonStyle {

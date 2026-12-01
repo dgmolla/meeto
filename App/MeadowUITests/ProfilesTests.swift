@@ -94,9 +94,28 @@ final class ProfilesTests: XCTestCase {
         app.buttons["homeGrownUps"].tap()
         passGate()
         addKid("Leo")
+        // Canceling the confirmation keeps the kid.
         app.buttons["remove-Leo"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["remove-Leo"].exists)
+        // Confirming removes the kid and frees the slot.
+        app.buttons["remove-Leo"].tap()
+        app.alerts.buttons["Remove"].tap()
         XCTAssertFalse(app.buttons["remove-Leo"].exists)
         XCTAssertTrue(app.buttons["addKid"].exists)
+    }
+
+    func testThreeWrongGateAnswersLockTheGateForAMoment() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        for _ in 0..<3 {
+            let answer = gateAnswer()
+            let index = (0..<4).first { app.buttons["gateChoice-\($0)"].label != "\(answer)" } ?? 0
+            app.buttons["gateChoice-\(index)"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["gateLocked"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["gateChoice-0"].isEnabled)
     }
 
     /// Review screenshots of the gate, the grown-up screen and the picker. Skipped unless MEADOW_SCREENSHOT_DIR is set.
