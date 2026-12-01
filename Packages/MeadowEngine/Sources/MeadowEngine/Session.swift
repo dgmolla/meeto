@@ -47,6 +47,7 @@ public final class SessionEngine {
     private let policy: TutorPolicy
     private let seed: UInt64
     private let now: () -> Date
+    private var startedAt: Date?
     private let config: SessionConfig
 
     private var warmUpItems: [Item] = []
@@ -120,6 +121,7 @@ public final class SessionEngine {
 
     public func begin() throws {
         guard phase == .open else { throw EngineError.invalidPhase }
+        startedAt = now()
         advanceFrom(.open)
     }
 
@@ -276,6 +278,9 @@ public final class SessionEngine {
         let sentence = passed
             ? "\(firstTry) of \(total), passed \(skill.parentName) on their own."
             : "\(firstTry) of \(total), still working on \(skill.parentName)."
+        let minutes = startedAt.map { max(1, Int((now().timeIntervalSince($0) / 60).rounded())) } ?? 1
+        profile.sessionLog.append(SessionLogEntry(day: Self.dayKey(now()), skillId: skill.id, minutes: minutes, problems: total, firstTry: firstTry, passedAlone: passed))
+        if profile.sessionLog.count > 200 { profile.sessionLog.removeFirst(profile.sessionLog.count - 200) }
         summary = SessionSummary(firstTryCorrect: firstTry, totalItems: total, passedAlone: passed, parentSentence: sentence, streak: profile.streak, earned: earned)
         return .close
     }
