@@ -161,11 +161,11 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["homeMeadow"].tap()
         XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
         let passedStates: Set<String> = ["passedAlone", "mastered", "inReview"]
-        let count20 = app.staticTexts["flower-count20"].firstMatch
+        let count20 = app.buttons["flower-count20"].firstMatch
         XCTAssertTrue(count20.waitForExistence(timeout: 3))
         XCTAssertEqual(count20.value as? String, "notChecked")
         for id in ["count20", "parts5", "make10"] {
-            let value = (app.staticTexts["flower-\(id)"].firstMatch.value as? String) ?? ""
+            let value = (app.buttons["flower-\(id)"].firstMatch.value as? String) ?? ""
             XCTAssertFalse(passedStates.contains(value), "\(id) is \(value)")
         }
     }
@@ -181,10 +181,11 @@ final class SessionFlowTests: XCTestCase {
         }
         app.buttons["meadowButton"].tap()
         XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["flower-parts5"].firstMatch.value as? String, "passedAlone")
-        XCTAssertEqual(app.staticTexts["flower-make10"].firstMatch.value as? String, "current")
-        app.staticTexts["flower-make10"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["flower-parts5"].firstMatch.value as? String, "passedAlone")
+        XCTAssertEqual(app.buttons["flower-make10"].firstMatch.value as? String, "current")
+        app.buttons["flower-make10"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["meadowTitle"].exists, "tapping a flower does not start a lesson")
+        XCTAssertFalse(app.buttons["homeStart"].exists, "still on the meadow, not back at a lesson start")
         XCTAssertFalse(app.buttons["startButton"].exists)
     }
 }

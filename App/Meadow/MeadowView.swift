@@ -9,16 +9,43 @@ struct MeadowView: View {
     let profile: ChildProfile
     var onClose: () -> Void
 
-    private let positions: [String: CGPoint] = [
-        "count20": CGPoint(x: 0.50, y: 0.78),
-        "parts5": CGPoint(x: 0.28, y: 0.52),
-        "make10": CGPoint(x: 0.60, y: 0.24),
-    ]
-    private let petals: [String: Color] = [
-        "count20": Color(red: 0.95, green: 0.55, blue: 0.51),
-        "parts5": Color(red: 0.78, green: 0.71, blue: 0.94),
-        "make10": Color(red: 0.97, green: 0.81, blue: 0.35),
-    ]
+    private let palette: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
+                                     Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
+
+    /// Depth of a skill: the longest chain of prerequisites below it. Earliest skills sit at the bottom.
+    private func depths() -> [String: Int] {
+        var memo: [String: Int] = [:]
+        func depth(_ id: String) -> Int {
+            if let d = memo[id] { return d }
+            let pre = graph.skill(id)?.prerequisites ?? []
+            let d = pre.isEmpty ? 0 : (pre.map(depth).max() ?? 0) + 1
+            memo[id] = d
+            return d
+        }
+        for s in graph.skills { _ = depth(s.id) }
+        return memo
+    }
+
+    /// Every skill in the graph gets a place: layers by depth, alternating sides within a layer.
+    private var positions: [String: CGPoint] {
+        let d = depths()
+        let layers = (d.values.max() ?? 0) + 1
+        let step = layers > 1 ? min(0.27, 0.54 / CGFloat(layers - 1)) : 0
+        var seen: [Int: Int] = [:]
+        var result: [String: CGPoint] = [:]
+        for skill in graph.skills {
+            let level = d[skill.id] ?? 0
+            let k = seen[level, default: 0]; seen[level] = k + 1
+            let inLayer = graph.skills.filter { d[$0.id] == level }.count
+            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (k % 2 == 0 ? 0.28 : 0.72)
+            result[skill.id] = CGPoint(x: x, y: 0.78 - CGFloat(level) * step)
+        }
+        return result
+    }
+
+    private func petal(for id: String) -> Color {
+        palette[(graph.skills.firstIndex { $0.id == id } ?? 0) % palette.count]
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -27,10 +54,11 @@ struct MeadowView: View {
             GeometryReader { geo in
                 let size = CGSize(width: geo.size.width, height: max(geo.size.height - 150, 560))
                 ZStack {
-                    paths(in: size)
+                    let positions = self.positions
+                    paths(in: size, positions: positions)
                     ForEach(graph.skills) { skill in
                         if let p = positions[skill.id] {
-                            FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petals[skill.id] ?? .pink, isToday: graph.todaySkill(for: profile)?.id == skill.id)
+                            FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: graph.todaySkill(for: profile)?.id == skill.id)
                                 .position(x: size.width * p.x, y: size.height * p.y)
                         }
                     }
@@ -54,7 +82,7 @@ struct MeadowView: View {
     }
 
     /// Stepping stones between a skill and each of its prerequisites. Forks and joins follow the skill graph.
-    private func paths(in size: CGSize) -> some View {
+    private func paths(in size: CGSize, positions: [String: CGPoint]) -> some View {
         ForEach(graph.skills) { skill in
             ForEach(skill.prerequisites, id: \.self) { pre in
                 if let a = positions[pre], let b = positions[skill.id] {
@@ -104,8 +132,10 @@ struct FlowerNode: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(skill.kidName)
         .accessibilityValue(state.rawValue)
+        .accessibilityHint("Says the name aloud")
         .accessibilityIdentifier("flower-\(skill.id)")
-        .accessibilityAddTraits(.isStaticText)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { Speaker.shared.say(skill.kidName) }
     }
 }
 
@@ -120,7 +150,7 @@ struct FlowerArt: View {
             case .mastered: bloom(radius: 14, ring: 16); bee
             case .passedAlone: bloom(radius: 12, ring: 14)
             case .inReview: bloom(radius: 12, ring: 14); drop
-            case .current: glow; bud
+            case .current: glow; bud; GuideView(size: 30).offset(x: 34, y: -70)
             case .locked: mound
             case .notChecked: dottedSeed
             }
