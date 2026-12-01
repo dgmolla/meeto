@@ -9,12 +9,16 @@ struct MeadowApp: App {
 }
 
 struct RootView: View {
+    @State private var book = ProfileBook()
     @State private var session: SessionModel?
     @State private var meadowProfile: ChildProfile?
-    private let graph = try? SkillGraph.loadBundled()
     @State private var loadError: String?
+    @State private var screen: Screen = .home
+    private let graph = try? SkillGraph.loadBundled()
     private let store = ProfileStore()
     private let options = LaunchOptions.current
+
+    enum Screen { case home, gateForManage, manage }
 
     var body: some View {
         ZStack {
@@ -24,58 +28,98 @@ struct RootView: View {
             } else if let session {
                 SessionView(model: session) { showMeadow in
                     let profile = session.profile
+                    persist(profile)
                     self.session = nil
                     if showMeadow { meadowProfile = profile }
                 }
             } else {
-                HomeView(startError: loadError, start: { startSession() }, meadow: { meadowProfile = currentProfile() })
+                switch screen {
+                case .home:
+                    HomeView(book: book, startError: loadError,
+                             select: { id in try? book.select(id: id); store.save(book) },
+                             start: { startSession() },
+                             meadow: { meadowProfile = options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active },
+                             grownUps: { screen = .gateForManage })
+                case .gateForManage:
+                    ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                case .manage:
+                    ManageProfilesView(book: $book, onSave: { store.save(book) }, onClose: { screen = .home })
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                }
             }
         }
-        .onAppear { Speaker.shared.enabled = !options.silent }
+        .onAppear {
+            Speaker.shared.enabled = !options.silent
+            book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
+        }
     }
 
-    private func currentProfile() -> ChildProfile {
-        options.uncheckedProfile ? ChildProfile(nickname: "Maya") : store.load(reset: options.resetProfile)
+    private func persist(_ profile: ChildProfile) {
+        try? book.update(profile)
+        store.save(book)
     }
 
     private func startSession() {
         do {
-            let graph = try SkillGraph.loadBundled()
-            var profile = currentProfile()
+            guard let graph else { loadError = "Could not load the lessons."; return }
+            guard var profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
             if let id = options.skillId, let target = graph.skill(id) {
                 // UI tests only: practice this skill with everything below it passed.
                 var records: [String: SkillRecord] = [:]
                 func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date()) } }
                 pass(target)
                 records[id] = SkillRecord(state: .current, lastCheck: Date())
-                profile = ChildProfile(nickname: profile.nickname, records: records)
+                profile.records = records
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
-            session = try SessionModel(skill: skill, graph: graph, profile: profile, store: store,
-                                       seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))
+            let model = try SessionModel(skill: skill, graph: graph, profile: profile,
+                                         seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))
+            model.onCompleted = { persist($0) }
+            session = model
         } catch { loadError = "Could not start: \(error)" }
     }
 }
 
 struct HomeView: View {
+    var book: ProfileBook
     var startError: String?
+    var select: (String) -> Void
     var start: () -> Void
     var meadow: () -> Void
+    var grownUps: () -> Void
+
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 18) {
             Spacer()
-            GuideView(size: 120)
-            Text("meadow").font(.rounded(44, .heavy)).foregroundColor(Theme.ink)
-            if let startError { Text(startError).font(.rounded(16)).foregroundColor(Theme.muted) }
+            GuideView(size: 100)
+            Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
+            if book.profiles.count > 1 {
+                HStack(spacing: 10) {
+                    ForEach(book.profiles) { p in
+                        Button(p.nickname) { select(p.id) }
+                            .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
+                            .roundedFont(18, .heavy)
+                            .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
+                            .accessibilityIdentifier("profile-\(p.nickname)")
+                    }
+                }.padding(.horizontal, 20)
+            } else if let only = book.profiles.first {
+                Text("Hi, \(only.nickname)!").roundedFont(22, .heavy).foregroundColor(Theme.ink).accessibilityIdentifier("hiName")
+            }
+            if let startError { Text(startError).roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
             Spacer()
-            Button("Start today") { start() }
-                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
-                .accessibilityIdentifier("homeStart")
-                .padding(.horizontal, 20)
-            Button("My meadow") { meadow() }
-                .font(.rounded(18, .heavy)).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
-                .accessibilityIdentifier("homeMeadow")
-                .padding(.bottom, 16)
+            if book.active != nil {
+                Button("Start today") { start() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                    .accessibilityIdentifier("homeStart").padding(.horizontal, 20)
+                Button("My meadow") { meadow() }
+                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                    .accessibilityIdentifier("homeMeadow")
+            }
+            Button("Grown-ups") { grownUps() }
+                .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)
+                .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
     }
 }

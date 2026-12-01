@@ -3,6 +3,7 @@ import MeadowEngine
 
 struct SessionView: View {
     @ObservedObject var model: SessionModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onFinish: (Bool) -> Void
 
     var body: some View {
@@ -10,9 +11,13 @@ struct SessionView: View {
             LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             Hills().ignoresSafeArea()
-            content
+            content.readableWidth()
         }
-        .animation(.easeInOut(duration: 0.2), value: model.tutorTurn)
+        // The fixed three-zone session layout is capped at the largest non-accessibility text size.
+        // This is a judgment call: typography.md asks for layouts that adapt to all sizes, and the parent
+        // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.tutorTurn)
     }
 
     @ViewBuilder private var content: some View {
@@ -32,14 +37,14 @@ struct OpenView: View {
             Spacer()
             GuideView(size: 110)
             Text("Let's work on \(model.skill.kidName)")
-                .font(.rounded(32, .heavy)).multilineTextAlignment(.center)
+                .roundedFont(32, .heavy).multilineTextAlignment(.center)
                 .accessibilityIdentifier("openTitle")
             SpeakButton(text: "Let's work on \(model.skill.kidName). \(model.totalCount) problems today. When you finish them, you're done.")
             Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
-                .font(.rounded(18)).multilineTextAlignment(.center)
+                .roundedFont(18).multilineTextAlignment(.center)
             Spacer()
             Button("Start") { model.begin() }
-                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("startButton")
                 .padding(.horizontal, 20).padding(.bottom, 24)
         }
@@ -58,7 +63,7 @@ struct TeachView: View {
             }
             Spacer()
             Button("My turn") { model.finishTeach() }
-                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("teachDone")
                 .padding(.bottom, 24)
         }
@@ -69,6 +74,7 @@ struct TeachView: View {
 
 struct ItemScreen: View {
     @ObservedObject var model: SessionModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -86,7 +92,7 @@ struct ItemScreen: View {
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
             if let turn = model.tutorTurn, model.phase != .doItAlone {
-                TutorSheet(turn: turn, model: model).transition(.move(edge: .bottom))
+                TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
         }
         .foregroundColor(Theme.ink)
@@ -95,11 +101,11 @@ struct ItemScreen: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             ProgressBar(completed: model.completed, total: model.totalCount)
-            Text("\(model.completed) / \(model.totalCount)").font(.rounded(15, .heavy)).foregroundColor(Theme.muted)
+            Text("\(model.completed) / \(model.totalCount)").roundedFont(15, .heavy).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("progressLabel")
             if model.hintAvailable {
                 Button { model.askForHint() } label: {
-                    Text("?").font(.rounded(30, .heavy)).foregroundColor(Theme.ink)
+                    Text("?").roundedFont(30, .heavy).foregroundColor(Theme.ink)
                         .frame(width: 64, height: 64)
                         .background(Circle().fill(Theme.butter)
                             .shadow(color: Color(red: 0.79, green: 0.60, blue: 0.12), radius: 0, x: 0, y: 5))
@@ -120,7 +126,7 @@ struct ItemScreen: View {
             .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
         } else {
             Button("That's all") { model.checkTapped() }
-                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("checkTapped")
                 .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
         }
@@ -150,7 +156,7 @@ struct Badge: View {
     var text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.rounded(14, .heavy)).foregroundColor(Theme.greenEdge)
+        Text(text).roundedFont(14, .heavy).foregroundColor(Theme.greenEdge)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(Capsule().fill(Color.white))
     }
@@ -163,7 +169,7 @@ struct SpeakButton: View {
             HStack(spacing: 8) {
                 Image(systemName: "speaker.wave.2.fill").foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                     .frame(width: 30, height: 30).background(Circle().fill(Theme.sky))
-                Text("Tap to hear it").font(.rounded(17, .bold))
+                Text("Tap to hear it").roundedFont(17, .bold)
             }
             .padding(.vertical, 10).padding(.leading, 12).padding(.trailing, 18)
             .background(Capsule().fill(Color.white))
@@ -180,7 +186,7 @@ struct ChoiceTile: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text("\(value)").font(.rounded(42, .heavy))
+            Text("\(value)").roundedFont(42, .heavy)
                 .frame(maxWidth: .infinity, minHeight: 72)
         }
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
@@ -203,38 +209,70 @@ struct ProblemPanel: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(item.prompt).font(.rounded(16, .semibold)).foregroundColor(Theme.muted)
+            Text(item.prompt).roundedFont(16, .semibold).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("prompt")
-            if item.kindIsCompare {
-                // Two groups, each in its own block, so the kid can compare them side by side.
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 6) {
-                            ForEach(0..<count, id: \.self) { _ in DotView(kind: index == 0 ? .filled : .blue, size: 34) }
-                        }
-                        .padding(8).frame(maxWidth: .infinity, alignment: .top)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.7)))
-                        .accessibilityLabel("Group \(index + 1)")
-                    }
-                }
-            } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: item.type == .workspaceTap || item.workspace.total > 10 ? 7 : 5), spacing: 8) {
-                ForEach(0..<item.workspace.total, id: \.self) { slot in
-                    DotView(kind: kind(slot), size: item.type == .workspaceTap || item.workspace.total > 10 ? 34 : 40)
-                        .onTapGesture { if interactive { onTap(slot) } }
-                        .accessibilityIdentifier("slot-\(slot)")
-                        .accessibilityLabel(kind(slot) == .empty ? "Empty spot" : "Filled")
-                }
-            }
+            workspaceView
+            if item.type != .workspaceTap {
+                Color.clear.frame(height: 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(pictureDescription)
             }
             Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
-                .font(.rounded(54, .heavy)).minimumScaleFactor(0.6).lineLimit(1)
+                .roundedFont(54, .heavy).minimumScaleFactor(0.6).lineLimit(1)
                 .accessibilityIdentifier("equation")
             SpeakButton(text: "\(item.prompt). \(spokenEquation)")
         }
         .padding(16).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.paper))
         .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+    }
+
+    /// One description of the dots for VoiceOver, instead of twenty separate elements.
+    private var pictureDescription: String {
+        let g = item.workspace.groups
+        if !g.isEmpty { return g.map(String.init).joined(separator: " and ") + " dots" + (item.workspace.takeAway ? ", the last group taken away" : "") }
+        return "\(item.workspace.filled) filled and \(item.workspace.total - item.workspace.filled) empty spots"
+    }
+
+    @ViewBuilder private var workspaceView: some View {
+        if item.kindIsCompare {
+            // Two groups, each in its own block, so the kid can compare them side by side.
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 6) {
+                        ForEach(0..<count, id: \.self) { _ in DotView(kind: index == 0 ? .filled : .blue, size: 34) }
+                    }
+                    .padding(8).frame(maxWidth: .infinity, alignment: .top)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.7)))
+                    .accessibilityLabel("Group \(index + 1)")
+                }
+            }
+        } else {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columnCount), spacing: 8) {
+            ForEach(0..<item.workspace.total, id: \.self) { slot in
+                slotView(slot)
+            }
+        }
+        }
+    }
+
+    private var isTap: Bool { item.type == .workspaceTap }
+
+    /// Tap items use 44 pt targets, so six to a row; other dot pictures use five or seven.
+    private var columnCount: Int {
+        if isTap { return 6 }
+        return item.workspace.total > 10 ? 7 : 5
+    }
+
+    private func slotView(_ slot: Int) -> some View {
+        let big = isTap || item.workspace.total > 10
+        return DotView(kind: kind(slot), size: big ? 34 : 40)
+            .frame(minWidth: 44, minHeight: isTap ? 44 : 0)   // buttons.md > a hit region of at least 44x44 pt
+            .contentShape(Rectangle())
+            .onTapGesture { if interactive { onTap(slot) } }
+            .accessibilityIdentifier("slot-\(slot)")
+            .accessibilityLabel(kind(slot) == .empty ? "Empty spot" : "Filled")
+            .accessibilityHidden(!isTap)   // non-tap pictures are described once
     }
 
     private var spokenEquation: String { item.equation.replacingOccurrences(of: "?", with: "what").replacingOccurrences(of: "+", with: "plus").replacingOccurrences(of: "=", with: "equals") }
@@ -258,7 +296,7 @@ struct TutorBubble: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             GuideView(size: 52)
-            Text(text).font(.rounded(20, .semibold))
+            Text(text).roundedFont(20, .semibold)
             Spacer(minLength: 0)
         }
         .padding(12)
@@ -276,20 +314,20 @@ struct TutorSheet: View {
             Capsule().fill(Theme.tileEdge).frame(width: 44, height: 5)
             HStack(alignment: .top, spacing: 10) {
                 GuideView(size: 52)
-                Text(turn.text).font(.rounded(21, .bold)).accessibilityIdentifier("tutorText")
+                Text(turn.text).roundedFont(21, .bold).accessibilityIdentifier("tutorText")
                 Spacer(minLength: 0)
             }
             HStack {
-                Label("plays aloud automatically", systemImage: "speaker.wave.2.fill").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
+                Label("plays aloud automatically", systemImage: "speaker.wave.2.fill").roundedFont(13, .semibold).foregroundColor(Theme.muted)
                 Spacer()
-                Button("Replay") { model.replay() }.font(.rounded(15, .heavy)).foregroundColor(Theme.greenEdge)
+                Button("Replay") { model.replay() }.roundedFont(15, .heavy).foregroundColor(Theme.greenEdge)
                     .frame(minWidth: 64, minHeight: 44).accessibilityIdentifier("tutorReplay")
             }
             HStack(spacing: 10) {
                 ForEach(Array(turn.chips.enumerated()), id: \.offset) { index, chip in
                     Button(chip) { turn.kind == .workedExample ? model.dismissTutor() : model.askForHint() }
                         .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
-                        .font(.rounded(18, .heavy))
+                        .roundedFont(18, .heavy)
                         .accessibilityIdentifier("tutorReply-\(index)")
                 }
             }
@@ -299,6 +337,7 @@ struct TutorSheet: View {
         .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: -6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tutorSheet")
+        .onAppear { UIAccessibility.post(notification: .layoutChanged, argument: nil) }   // VoiceOver reads the new question
     }
 }
 
@@ -308,23 +347,23 @@ struct CloseView: View {
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
-            Text("Done!").font(.rounded(40, .heavy)).accessibilityIdentifier("doneTitle")
+            Text("Done!").roundedFont(40, .heavy).accessibilityIdentifier("doneTitle")
             Image(systemName: "star.fill").font(.system(size: 72)).foregroundColor(Theme.butter)
             if let s = model.summary {
-                Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").font(.rounded(20, .heavy)).accessibilityIdentifier("streakLabel")
+                Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(20, .heavy).accessibilityIdentifier("streakLabel")
                 Card {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("For your grown-up").font(.rounded(13, .bold)).foregroundColor(Theme.muted)
-                        Text(s.parentSentence).font(.rounded(18, .semibold)).accessibilityIdentifier("parentSentence")
+                        Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                        Text(s.parentSentence).roundedFont(18, .semibold).accessibilityIdentifier("parentSentence")
                     }
                 }
             }
             Spacer()
             Button("See my meadow") { onFinish(true) }
-                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("meadowButton")
             Button("Bye for today") { onFinish(false) }
-                .font(.rounded(18, .heavy)).foregroundColor(Theme.greenEdge)
+                .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("byeButton")
                 .padding(.bottom, 16)

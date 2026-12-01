@@ -1,0 +1,69 @@
+import SwiftUI
+
+/// One shared parental gate. Everything a child must not reach goes through it: adding or removing a kid,
+/// and later the parent loop. It asks a question a young child cannot answer by tapping.
+/// The parent side lives in this folder so it can be its own module, whichever app shape is chosen.
+struct ParentalGate: View {
+    var title = "Grown-ups only"
+    var onPass: () -> Void
+    var onCancel: () -> Void
+
+    @State private var question = GateQuestion.make()
+    @State private var tryAgain = false
+    @State private var wrongCount = 0
+    @State private var lockedUntil: Date?
+    /// Placeholders: three wrong answers pause the gate for 15 seconds. Tuned with real families.
+    private let maxWrong = 3
+    private let lockSeconds: TimeInterval = 15
+    private var locked: Bool { lockedUntil.map { $0 > Date() } ?? false }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Text(title).roundedFont(28, .heavy).accessibilityIdentifier("gateTitle")
+            Text("Ask a grown-up to answer.").roundedFont(17, .semibold).foregroundColor(Theme.muted)
+            Text(question.text).roundedFont(44, .heavy).accessibilityIdentifier("gateQuestion")
+            if locked { Text("Too many tries. Please wait a moment.").roundedFont(15, .semibold).foregroundColor(Theme.muted).accessibilityIdentifier("gateLocked") }
+            else if tryAgain { Text("Not quite. Here is a new one.").roundedFont(15, .semibold).foregroundColor(Theme.muted) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                ForEach(Array(question.choices.enumerated()), id: \.offset) { index, value in
+                    Button("\(value)") {
+                        if value == question.answer { onPass() } else {
+                            wrongCount += 1; question = GateQuestion.make(); tryAgain = true
+                            if wrongCount >= maxWrong {
+                                lockedUntil = Date().addingTimeInterval(lockSeconds)
+                                DispatchQueue.main.asyncAfter(deadline: .now() + lockSeconds) { wrongCount = 0; lockedUntil = nil; tryAgain = false }
+                            }
+                        }
+                    }
+                    .disabled(locked)
+                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
+                    .roundedFont(32, .heavy)
+                    .accessibilityLabel("\(value)").accessibilityIdentifier("gateChoice-\(index)")
+                }
+            }
+            Spacer()
+            Button("Cancel") { onCancel() }.roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
+                .frame(minHeight: 44).accessibilityIdentifier("gateCancel")
+        }
+        .padding(.horizontal, 24).padding(.bottom, 24)
+        .foregroundColor(Theme.ink)
+        .readableWidth()
+        .background(Theme.cream.ignoresSafeArea())
+    }
+}
+
+/// A multiplication fact (beyond the youngest kids), with distinct choices.
+struct GateQuestion: Equatable {
+    let text: String
+    let answer: Int
+    let choices: [Int]
+
+    static func make() -> GateQuestion {
+        let a = Int.random(in: 6...9), b = Int.random(in: 6...9)
+        let answer = a * b
+        var set: Set<Int> = [answer]
+        while set.count < 4 { set.insert(answer + Int.random(in: -9...9)) }
+        return GateQuestion(text: "\(a) × \(b) = ?", answer: answer, choices: set.filter { $0 > 0 }.shuffled())
+    }
+}
