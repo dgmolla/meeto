@@ -1,0 +1,306 @@
+import SwiftUI
+import MeadowEngine
+
+struct SessionView: View {
+    @ObservedObject var model: SessionModel
+    var onFinish: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            Hills().ignoresSafeArea()
+            content
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.tutorTurn)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .open: OpenView(model: model)
+        case .teach: TeachView(model: model)
+        case .warmUp, .practice, .doItAlone: ItemScreen(model: model)
+        case .close: CloseView(model: model, onFinish: onFinish)
+        }
+    }
+}
+
+struct OpenView: View {
+    @ObservedObject var model: SessionModel
+    var body: some View {
+        VStack(spacing: 20) {
+            Spacer()
+            GuideView(size: 110)
+            Text("Let's work on \(model.skill.kidName)")
+                .font(.rounded(32, .heavy)).multilineTextAlignment(.center)
+                .accessibilityIdentifier("openTitle")
+            SpeakButton(text: "Let's work on \(model.skill.kidName). \(model.totalCount) problems today. When you finish them, you're done.")
+            Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
+                .font(.rounded(18)).multilineTextAlignment(.center)
+            Spacer()
+            Button("Start") { model.begin() }
+                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .accessibilityIdentifier("startButton")
+                .padding(.horizontal, 20).padding(.bottom, 24)
+        }
+        .foregroundColor(Theme.ink)
+    }
+}
+
+struct TeachView: View {
+    @ObservedObject var model: SessionModel
+    var body: some View {
+        VStack(spacing: 16) {
+            Badge("Watch one first")
+            if let ex = model.teachExample {
+                ProblemPanel(item: ex, tapped: [], interactive: false, revealAnswer: true)
+                TutorBubble(text: "Here is an example that is worked out. Then you try a close one, with a different number.")
+            }
+            Spacer()
+            Button("My turn") { model.finishTeach() }
+                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .accessibilityIdentifier("teachDone")
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 20).padding(.top, 12)
+        .foregroundColor(Theme.ink)
+    }
+}
+
+struct ItemScreen: View {
+    @ObservedObject var model: SessionModel
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 14) {
+                topBar
+                if model.phase == .doItAlone { Badge("Show me you can do it") }
+                if model.phase == .warmUp { Badge("From yesterday") }
+                if let item = model.item {
+                    ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
+                        if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
+                    }
+                    Spacer(minLength: 0)
+                    answerArea(item)
+                }
+            }
+            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+            if let turn = model.tutorTurn, model.phase != .doItAlone {
+                TutorSheet(turn: turn, model: model).transition(.move(edge: .bottom))
+            }
+        }
+        .foregroundColor(Theme.ink)
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            ProgressBar(completed: model.completed, total: model.totalCount)
+            Text("\(model.completed) / \(model.totalCount)").font(.rounded(15, .heavy)).foregroundColor(Theme.muted)
+                .accessibilityIdentifier("progressLabel")
+            if model.hintAvailable {
+                Button { model.askForHint() } label: {
+                    Text("?").font(.rounded(30, .heavy)).foregroundColor(Theme.ink)
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(Theme.butter)
+                            .shadow(color: Color(red: 0.79, green: 0.60, blue: 0.12), radius: 0, x: 0, y: 5))
+                }
+                .accessibilityLabel("Hint").accessibilityIdentifier("hintButton")
+            }
+        }
+    }
+
+    @ViewBuilder private func answerArea(_ item: Item) -> some View {
+        if item.type == .multipleChoice {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
+                ForEach(Array(item.choices.enumerated()), id: \.offset) { index, value in
+                    ChoiceTile(value: value, state: model.lastWrongChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                        .accessibilityIdentifier("choice-\(index)")
+                }
+            }
+            .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
+        } else {
+            Button("That's all") { model.checkTapped() }
+                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .accessibilityIdentifier("checkTapped")
+                .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
+        }
+    }
+}
+
+struct ProgressBar: View {
+    var completed: Int
+    var total: Int
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white).frame(height: 22)
+                Capsule().fill(LinearGradient(colors: [Color(red: 0.56, green: 0.82, blue: 0.49), Theme.green], startPoint: .top, endPoint: .bottom))
+                    .frame(width: max(22, geo.size.width * CGFloat(completed) / CGFloat(max(total, 1))), height: 22)
+            }
+        }
+        .frame(height: 22)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Progress toward done")
+        .accessibilityValue("\(completed) of \(total)")
+        .accessibilityIdentifier("progressBar")
+    }
+}
+
+struct Badge: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.rounded(14, .heavy)).foregroundColor(Theme.greenEdge)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Capsule().fill(Color.white))
+    }
+}
+
+struct SpeakButton: View {
+    var text: String
+    var body: some View {
+        Button { Speaker.shared.say(text) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.wave.2.fill").foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+                    .frame(width: 30, height: 30).background(Circle().fill(Theme.sky))
+                Text("Tap to hear it").font(.rounded(17, .bold))
+            }
+            .padding(.vertical, 10).padding(.leading, 12).padding(.trailing, 18)
+            .background(Capsule().fill(Color.white))
+        }
+        .accessibilityLabel("Plays aloud").accessibilityIdentifier("speakButton")
+        .foregroundColor(Theme.ink)
+    }
+}
+
+struct ChoiceTile: View {
+    enum TileState { case normal, tryAgain }
+    var value: Int
+    var state: TileState
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text("\(value)").font(.rounded(42, .heavy))
+                .frame(maxWidth: .infinity, minHeight: 72)
+        }
+        .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
+                                    edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
+                                    foreground: Theme.ink))
+        .accessibilityLabel("\(value)")
+    }
+}
+
+struct ProblemPanel: View {
+    var item: Item
+    var tapped: Set<Int>
+    var interactive: Bool
+    var revealAnswer = false
+    var onTap: (Int) -> Void = { _ in }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(item.prompt).font(.rounded(16, .semibold)).foregroundColor(Theme.muted)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: item.type == .workspaceTap ? 7 : 5), spacing: 8) {
+                ForEach(0..<item.workspace.total, id: \.self) { slot in
+                    DotView(kind: kind(slot), size: item.type == .workspaceTap ? 34 : 40)
+                        .onTapGesture { if interactive { onTap(slot) } }
+                        .accessibilityIdentifier("slot-\(slot)")
+                        .accessibilityLabel(kind(slot) == .empty ? "Empty spot" : "Filled")
+                }
+            }
+            Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
+                .font(.rounded(54, .heavy)).minimumScaleFactor(0.6).lineLimit(1)
+                .accessibilityIdentifier("equation")
+            SpeakButton(text: "\(item.prompt). \(spokenEquation)")
+        }
+        .padding(16).frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.paper))
+        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+    }
+
+    private var spokenEquation: String { item.equation.replacingOccurrences(of: "?", with: "what").replacingOccurrences(of: "+", with: "plus").replacingOccurrences(of: "=", with: "equals") }
+
+    private func kind(_ slot: Int) -> DotView.Kind {
+        if item.type == .workspaceTap { return tapped.contains(slot) ? .tapped : .empty }
+        if slot < item.workspace.filled { return .filled }
+        if tapped.contains(slot) || (revealAnswer && slot < item.workspace.filled + item.target) { return .tapped }
+        return .empty
+    }
+}
+
+struct TutorBubble: View {
+    var text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            GuideView(size: 52)
+            Text(text).font(.rounded(20, .semibold))
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
+        .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
+    }
+}
+
+/// The talk-through: a bottom sheet in the hint zone, one question at a time, never a chat screen.
+struct TutorSheet: View {
+    var turn: TutorTurn
+    @ObservedObject var model: SessionModel
+    var body: some View {
+        VStack(spacing: 12) {
+            Capsule().fill(Theme.tileEdge).frame(width: 44, height: 5)
+            HStack(alignment: .top, spacing: 10) {
+                GuideView(size: 52)
+                Text(turn.text).font(.rounded(21, .bold)).accessibilityIdentifier("tutorText")
+                Spacer(minLength: 0)
+            }
+            HStack {
+                Label("plays aloud automatically", systemImage: "speaker.wave.2.fill").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
+                Spacer()
+                Button("Replay") { model.replay() }.font(.rounded(15, .heavy)).foregroundColor(Theme.greenEdge)
+                    .frame(minWidth: 64, minHeight: 44).accessibilityIdentifier("tutorReplay")
+            }
+            HStack(spacing: 10) {
+                ForEach(Array(turn.chips.enumerated()), id: \.offset) { index, chip in
+                    Button(chip) { turn.kind == .workedExample ? model.dismissTutor() : model.askForHint() }
+                        .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
+                        .font(.rounded(18, .heavy))
+                        .accessibilityIdentifier("tutorReply-\(index)")
+                }
+            }
+        }
+        .padding(18).padding(.bottom, 10)
+        .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Theme.paper).ignoresSafeArea(edges: .bottom))
+        .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: -6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tutorSheet")
+    }
+}
+
+struct CloseView: View {
+    @ObservedObject var model: SessionModel
+    var onFinish: () -> Void
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Text("Done!").font(.rounded(40, .heavy)).accessibilityIdentifier("doneTitle")
+            Image(systemName: "star.fill").font(.system(size: 72)).foregroundColor(Theme.butter)
+            if let s = model.summary {
+                Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").font(.rounded(20, .heavy)).accessibilityIdentifier("streakLabel")
+                Card {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("For your grown-up").font(.rounded(13, .bold)).foregroundColor(Theme.muted)
+                        Text(s.parentSentence).font(.rounded(18, .semibold)).accessibilityIdentifier("parentSentence")
+                    }
+                }
+            }
+            Spacer()
+            Button("Bye for today") { onFinish() }
+                .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .accessibilityIdentifier("byeButton")
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 20)
+        .foregroundColor(Theme.ink)
+    }
+}

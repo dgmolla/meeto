@@ -1,0 +1,69 @@
+import SwiftUI
+import MeadowEngine
+
+/// Renders engine state and sends the kid's input back. There is no pedagogy or checking logic here.
+@MainActor
+final class SessionModel: ObservableObject {
+    @Published private(set) var phase: SessionPhase = .open
+    @Published private(set) var item: Item?
+    @Published private(set) var completed = 0
+    @Published private(set) var tutorTurn: TutorTurn?
+    @Published private(set) var lastWrongChoice: Int?
+    @Published private(set) var summary: SessionSummary?
+    @Published var tappedSlots: Set<Int> = []
+
+    let skill: Skill
+    private let engine: SessionEngine
+    private let store: ProfileStore
+
+    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, store: ProfileStore, seed: UInt64) throws {
+        self.skill = skill; self.store = store
+        self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, seed: seed)
+        sync()
+    }
+
+    var totalCount: Int { engine.totalCount }
+    var hintAvailable: Bool { engine.hintAvailable }
+    var teachExample: Item? { engine.teachExample }
+    var profile: ChildProfile { engine.profile }
+
+    func begin() { try? engine.begin(); sync() }
+    func finishTeach() { try? engine.finishTeach(); sync() }
+
+    func choose(_ index: Int) { submit(.choice(index)); lastWrongChoice = wrongTurnShown ? index : nil }
+    func checkTapped() { submit(.tapped(tappedSlots.count)) }
+
+    private var wrongTurnShown: Bool { tutorTurn != nil }
+
+    private func submit(_ answer: Answer) {
+        let before = item
+        guard let outcome = try? engine.submit(answer) else { return }
+        switch outcome {
+        case .correct:
+            tutorTurn = nil; lastWrongChoice = nil
+        case .wrong(let turn):
+            tutorTurn = turn
+            if let turn { Speaker.shared.say(turn.text) }
+        }
+        if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
+        sync()
+        if phase == .close { store.save(engine.profile) }
+    }
+
+    /// The `?` button, or a reply chip: the next rung of the hint ladder.
+    func askForHint() {
+        guard let turn = try? engine.requestHint() else { return }
+        tutorTurn = turn
+        Speaker.shared.say(turn.text)
+    }
+
+    func replay() { if let t = tutorTurn { Speaker.shared.say(t.text) } }
+
+    /// "Try again" after the worked example: back to retrying the same item.
+    func dismissTutor() { tutorTurn = nil; lastWrongChoice = nil }
+
+    private func sync() {
+        phase = engine.phase; item = engine.currentItem
+        completed = engine.completed; summary = engine.summary
+    }
+}
