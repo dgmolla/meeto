@@ -56,7 +56,7 @@ Where the Source column says "none listed", the research page gave no link for t
 The scores below are 1-5 estimates from product design and reviews, not measured data.
 The meadow row is a target, not a result.
 
-| Product | $ per month (entry) | Structure | Personalization | Engagement |
+| Product | $ per month (typical, not entry) | Structure | Personalization | Engagement |
 | --- | --- | --- | --- | --- |
 | **meadow (target)** | **$15** | **5** | **4** | **4** |
 | Mathnasium | $449 | 5 | 4 | 3 |
