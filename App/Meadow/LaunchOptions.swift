@@ -11,6 +11,10 @@ struct LaunchOptions {
     var skillId: String?
     /// `-uitest-profile unchecked`: a profile with no checked skills, to test the meadow's honesty.
     var uncheckedProfile = false
+    /// `-uitest-clock-hour <h>`: pretend it is this hour today, for the parent loop (UI tests only).
+    var clockHour: Int?
+    /// `-uitest-misses`: Maya has a daily plan and missed the two days before today (UI tests only).
+    var twoMisses = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -19,6 +23,8 @@ struct LaunchOptions {
         o.silent = args.contains("-uitest-silent")
         o.noProfiles = args.contains("-uitest-noprofiles")
         o.uncheckedProfile = args.contains("unchecked") && args.contains("-uitest-profile")
+        o.twoMisses = args.contains("-uitest-misses")
+        if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }
         return o

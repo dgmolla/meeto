@@ -93,14 +93,17 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     public var placement: PlacementResult?
     /// Stickers, the growing flower, finished days and parent-granted rest days.
     public var rewards: RewardBook
+    /// The parent loop for this kid: plan, misses, what the grown-up did. On this device only.
+    public var loop: LoopState
     /// Finished sessions, newest last, kept for the parent's weekly and monthly reports.
     public var sessionLog: [SessionLogEntry]
     /// The same check run again after four weeks: a measurement, never a replacement for progress.
     public var recheck: PlacementResult?
 
-    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil, rewards: RewardBook = RewardBook(), sessionLog: [SessionLogEntry] = [], recheck: PlacementResult? = nil) {
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil, rewards: RewardBook = RewardBook(), loop: LoopState = LoopState(), sessionLog: [SessionLogEntry] = [], recheck: PlacementResult? = nil) {
         self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
-        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement; self.rewards = rewards; self.sessionLog = sessionLog; self.recheck = recheck
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement; self.rewards = rewards; self.loop = loop
+        self.sessionLog = sessionLog; self.recheck = recheck
         self.rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)   // a stored run is rebuilt as finished days
     }
 
@@ -119,6 +122,7 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
         placement = try c.decodeIfPresent(PlacementResult.self, forKey: .placement)
         rewards = try c.decodeIfPresent(RewardBook.self, forKey: .rewards) ?? RewardBook()
         rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)
+        loop = try c.decodeIfPresent(LoopState.self, forKey: .loop) ?? LoopState()
         sessionLog = try c.decodeIfPresent([SessionLogEntry].self, forKey: .sessionLog) ?? []
         recheck = try c.decodeIfPresent(PlacementResult.self, forKey: .recheck)
     }

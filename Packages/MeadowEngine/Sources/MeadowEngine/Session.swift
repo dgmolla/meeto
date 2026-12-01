@@ -281,6 +281,7 @@ public final class SessionEngine {
         let minutes = startedAt.map { max(1, Int((now().timeIntervalSince($0) / 60).rounded())) } ?? 1
         profile.sessionLog.append(SessionLogEntry(day: Self.dayKey(now()), skillId: skill.id, minutes: minutes, problems: total, firstTry: firstTry, passedAlone: passed))
         if profile.sessionLog.count > 200 { profile.sessionLog.removeFirst(profile.sessionLog.count - 200) }
+        profile.recordDoneForParent(sentence: sentence, now: now())
         summary = SessionSummary(firstTryCorrect: firstTry, totalItems: total, passedAlone: passed, parentSentence: sentence, streak: profile.streak, earned: earned)
         return .close
     }
