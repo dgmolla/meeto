@@ -5,6 +5,7 @@ import MeadowEngine
 struct ManageProfilesView: View {
     @Binding var book: ProfileBook
     var notifier: LocalNotifier
+    var onRecheck: (ChildProfile) -> Void = { _ in }
     var onSave: () -> Void
     var onClose: () -> Void
 
@@ -69,7 +70,7 @@ struct ManageProfilesView: View {
             ParentKidView(profile: kid, notifier: notifier) { changed in
                 try? book.update(changed); onSave()
                 Reminders.sync(changed, notifier: notifier, now: AppClock.now)
-            } onClose: { openKid = nil }
+            } onRecheck: { kid in openKid = nil; onRecheck(kid) } onClose: { openKid = nil }
         }
         // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
         .alert("Remove \(pendingRemoval?.nickname ?? "this kid")?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {

@@ -9,6 +9,9 @@ public struct SessionLogEntry: Codable, Equatable {
     public var problems: Int
     public var firstTry: Int
     public var passedAlone: Bool
+    public init(day: String, skillId: String, minutes: Int, problems: Int, firstTry: Int, passedAlone: Bool) {
+        self.day = day; self.skillId = skillId; self.minutes = minutes; self.problems = problems; self.firstTry = firstTry; self.passedAlone = passedAlone
+    }
 }
 
 /// The Sunday report, in plain words, computed on the device (docs/lesson-plans/accountability.md, mockup 09).

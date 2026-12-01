@@ -13,6 +13,10 @@ public struct PlacementResult: Codable, Equatable {
     public var startedBelowAgeGuess: Bool
     public var ageGuess: Int?
     public var date: Date
+    public init(shown: [String], inferred: [String], unverified: [String], startSkillId: String?, startedBelowAgeGuess: Bool, ageGuess: Int?, date: Date) {
+        self.shown = shown; self.inferred = inferred; self.unverified = unverified; self.startSkillId = startSkillId
+        self.startedBelowAgeGuess = startedBelowAgeGuess; self.ageGuess = ageGuess; self.date = date
+    }
 }
 
 /// The plain summary a grown-up sees after placement.

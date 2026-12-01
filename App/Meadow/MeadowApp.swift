@@ -50,7 +50,7 @@ struct RootView: View {
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
-                    ManageProfilesView(book: $book, notifier: notifier, onSave: { store.save(book) }, onClose: { screen = .home })
+                    ManageProfilesView(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { store.save(book) }, onClose: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
@@ -66,6 +66,18 @@ struct RootView: View {
                 maya.reconcileLoop(now: AppClock.now)
                 try? book.update(maya)
             }
+            if options.report, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
+                // UI tests: a week of practice and a placement a month ago, so the reports have something to say.
+                let cal = Calendar.current
+                func ago(_ n: Int) -> Date { cal.date(byAdding: .day, value: -n, to: AppClock.now) ?? AppClock.now }
+                for n in [6, 5, 3, 2, 1, 0] { _ = maya.rewards.finishSession(on: ago(n)) }
+                maya.rewards.grantRestDay(ago(4))
+                maya.sessionLog = [
+                    SessionLogEntry(day: Rewards.dayKey(ago(5)), skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true),
+                    SessionLogEntry(day: Rewards.dayKey(ago(2)), skillId: "parts5", minutes: 12, problems: 12, firstTry: 9, passedAlone: false)]
+                maya.placement = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: "parts5", startedBelowAgeGuess: true, ageGuess: 7, date: ago(30))
+                try? book.update(maya)
+            }
             for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
             store.save(book)
         }
@@ -75,6 +87,18 @@ struct RootView: View {
         try? book.update(profile)
         store.save(book)
         Reminders.sync(profile, notifier: notifier, now: AppClock.now)   // a finished day cancels today's reminder and alert
+    }
+
+    /// "Let's see how far you've come": the same check, run again after four weeks. It measures; it never replaces progress.
+    private func startRecheck(_ kid: ChildProfile) {
+        guard let graph else { return }
+        try? book.select(id: kid.id)
+        do {
+            let model = try PlacementModel(graph: graph, profile: kid, seed: options.seed ?? UInt64(Date().timeIntervalSince1970), isRecheck: true)
+            model.onCompleted = { persist($0) }
+            placement = model
+            screen = .home
+        } catch { loadError = "Could not start: \(error)" }
     }
 
     private func startPlacement() {

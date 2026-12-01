@@ -15,6 +15,8 @@ struct LaunchOptions {
     var clockHour: Int?
     /// `-uitest-misses`: Maya has a daily plan and missed the two days before today (UI tests only).
     var twoMisses = false
+    /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
+    var report = false
 
     static var current: LaunchOptions {
         let args = ProcessInfo.processInfo.arguments
@@ -24,6 +26,7 @@ struct LaunchOptions {
         o.noProfiles = args.contains("-uitest-noprofiles")
         o.uncheckedProfile = args.contains("unchecked") && args.contains("-uitest-profile")
         o.twoMisses = args.contains("-uitest-misses")
+        o.report = args.contains("-uitest-report")
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }
