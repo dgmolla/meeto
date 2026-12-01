@@ -34,7 +34,8 @@ final class EngineTests: XCTestCase {
 
     func testBundledContentLoadsAsData() throws {
         let g = try graph()
-        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10"])
+        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20"])
+        XCTAssertTrue(g.skills.allSatisfy { $0.draft == true }, "the nodes are the draft map")
         XCTAssertEqual(g.skill("make10")?.prerequisites, ["parts5"])
     }
 
@@ -84,7 +85,7 @@ final class EngineTests: XCTestCase {
                 let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 0, seed: UInt64(seed))
                 let example = try ItemGenerators.nearby(of: item, generator: skill.generator, seed: UInt64(seed))
                 XCTAssertNotEqual(example.target, item.target)
-                if item.type == .multipleChoice { XCTAssertNotEqual(example.workspace.filled, item.workspace.filled) }
+                XCTAssertFalse(example.allNumbers.contains(item.target), "\(skill.id) seed \(seed): the example shows the answer")
                 var prior: [TutorTurn] = []
                 for _ in 0..<4 {
                     let ctx = TutorContext(item: item, skillName: skill.kidName, attempts: [], priorTurns: prior, nearbyExample: example, doNotState: item.answerText)
@@ -320,7 +321,7 @@ final class EngineTests: XCTestCase {
     // MARK: Content validation
 
     private func skill(_ id: String, _ pre: [String] = []) -> Skill {
-        Skill(id: id, kidName: id, parentName: id, prerequisites: pre, itemTypes: [.multipleChoice], generator: "makeTen", doItAlone: DoItAloneSpec(items: 3, required: 3))
+        Skill(id: id, kidName: id, parentName: id, prerequisites: pre, itemTypes: [.multipleChoice], generator: "makeTen", doItAlone: DoItAloneSpec(items: 3, required: 3), draft: nil)
     }
 
     func testBundledGraphIsValid() throws { try graph().validate() }
@@ -381,5 +382,56 @@ final class EngineTests: XCTestCase {
         let json = #"{"nickname":"N","streak":2,"records":{}}"#.data(using: .utf8)!
         let p = try JSONDecoder().decode(ChildProfile.self, from: json)
         XCTAssertFalse(p.id.isEmpty); XCTAssertNil(p.ageGuess); XCTAssertEqual(p.streak, 2)
+    }
+
+    // MARK: v1 facts within 20
+
+    func testGeneratedArithmeticIsCorrectForEveryKind() throws {
+        for skill in try graph().skills {
+            for i in 0..<60 {
+                let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: i, seed: UInt64(i) &* 31)
+                let nums = item.equation.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+                switch item.kind {
+                case "addWithin10", "addMakeTen":
+                    XCTAssertEqual(nums[0] + nums[1], item.target, item.equation)
+                    XCTAssertEqual(item.workspace.groups, [nums[0], nums[1]])
+                    if item.kind == "addMakeTen" { XCTAssertTrue(item.target > 10 && item.target <= 20, item.equation) } else { XCTAssertTrue(item.target <= 10, item.equation) }
+                case "subtractWithin10", "subtractWithin20":
+                    XCTAssertEqual(nums[0] - nums[1], item.target, item.equation)
+                    XCTAssertTrue(item.workspace.takeAway)
+                    XCTAssertGreaterThanOrEqual(item.target, 0)
+                    if item.kind == "subtractWithin10" { XCTAssertTrue(nums[0] <= 10) } else { XCTAssertTrue(nums[0] > 10 && nums[0] <= 20) }
+                case "compareMore", "compareLess":
+                    XCTAssertNotEqual(nums[0], nums[1])
+                    XCTAssertEqual(item.target, item.kind == "compareMore" ? max(nums[0], nums[1]) : min(nums[0], nums[1]))
+                    XCTAssertEqual(Set(item.choices), Set(nums))
+                default: break
+                }
+            }
+        }
+    }
+
+    func testEveryNewKindHasAuthoredHintsAtEveryRung() throws {
+        for skill in try graph().skills {
+            let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 0, seed: 3)
+            let example = try ItemGenerators.nearby(of: item, generator: skill.generator, seed: 3)
+            var prior: [TutorTurn] = []
+            var kinds: [TurnKind] = []
+            for _ in 0..<3 {
+                let turn = ScriptedFallbackPolicy().nextTurn(for: TutorContext(item: item, skillName: skill.kidName, attempts: [], priorTurns: prior, nearbyExample: example, doNotState: item.answerText))
+                XCTAssertFalse(turn.text.isEmpty); XCTAssertFalse(turn.chips.isEmpty)
+                kinds.append(turn.kind); prior.append(turn)
+            }
+            XCTAssertEqual(kinds, [.question, .question, .workedExample], skill.id)
+        }
+    }
+
+    func testEveryGeneratorIsKnownAndEverySkillRuns() throws {
+        for skill in try graph().skills {
+            XCTAssertTrue(ItemGenerators.known.contains(skill.generator), skill.id)
+            let s = try SessionEngine(skill: skill, graph: try graph(), profile: ChildProfile(nickname: "N", records: skill.prerequisites.reduce(into: [String: SkillRecord]()) { $0[$1] = SkillRecord(state: .passedAlone) }.merging([skill.id: SkillRecord(state: .current)]) { a, _ in a }), seed: 1)
+            try runWholeSession(s) { self.rightAnswer(for: $0) }
+            XCTAssertTrue(s.summary!.passedAlone, skill.id)
+        }
     }
 }

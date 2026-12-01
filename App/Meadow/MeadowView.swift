@@ -30,10 +30,16 @@ struct MeadowView: View {
     }
 
     /// Every skill in the graph gets a place: layers by depth, alternating sides within a layer.
-    private var positions: [String: CGPoint] {
+    /// Scene height grows with the number of layers, and the scene scrolls, so a longer track never overlaps.
+    private func sceneHeight(viewport: CGFloat) -> CGFloat {
+        let layers = (depths().values.max() ?? 0) + 1
+        return max(viewport, CGFloat(layers) * 128 + 130)
+    }
+
+    private func positions(height: CGFloat) -> [String: CGPoint] {
         let d = depths()
         let layers = (d.values.max() ?? 0) + 1
-        let step = layers > 1 ? min(0.27, 0.54 / CGFloat(layers - 1)) : 0
+        _ = layers
         var seen: [Int: Int] = [:]
         var result: [String: CGPoint] = [:]
         for skill in graph.skills {
@@ -41,7 +47,7 @@ struct MeadowView: View {
             let k = seen[level, default: 0]; seen[level] = k + 1
             let inLayer = graph.skills.filter { d[$0.id] == level }.count
             let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (0.16 + 0.68 * CGFloat(k + 1) / CGFloat(inLayer + 1))
-            result[skill.id] = CGPoint(x: x, y: 0.78 - CGFloat(level) * step)
+            result[skill.id] = CGPoint(x: x, y: (height - 110 - CGFloat(level) * 128) / height)
         }
         return result
     }
@@ -55,23 +61,32 @@ struct MeadowView: View {
             LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Color(red: 0.75, green: 0.89, blue: 0.64)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             GeometryReader { geo in
-                let size = CGSize(width: geo.size.width, height: max(geo.size.height - 150, 560))
-                ZStack {
-                    let positions = self.positions
-                    paths(in: size, positions: positions)
-                    ForEach(graph.skills) { skill in
-                        if let p = positions[skill.id] {
-                            FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: graph.todaySkill(for: profile)?.id == skill.id)
-                                .position(x: size.width * p.x, y: size.height * p.y)
+                let height = sceneHeight(viewport: geo.size.height - 170)
+                let size = CGSize(width: geo.size.width, height: height)
+                let positions = self.positions(height: height)
+                let today = graph.todaySkill(for: profile)?.id
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        ZStack {
+                            paths(in: size, positions: positions)
+                            ForEach(graph.skills) { skill in
+                                if let p = positions[skill.id] {
+                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id)
+                                        .position(x: size.width * p.x, y: size.height * p.y)
+                                        .id(skill.id)
+                                }
+                            }
+                            Text("More to grow").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
+                                .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.85)))
+                                .position(x: size.width * 0.5, y: 18)
+                                .accessibilityHidden(true)
                         }
+                        .frame(width: size.width, height: size.height)
+                        .padding(.top, 86)
                     }
-                    Text("More to grow").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
-                        .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.85)))
-                        .position(x: size.width * 0.5, y: 18)
-                        .accessibilityHidden(true)
+                    // Open on today's flower, so the track can be long and the kid still lands in the right place.
+                    .onAppear { if let today { proxy.scrollTo(today, anchor: .center) } }
                 }
-                .frame(width: size.width, height: size.height)
-                .padding(.top, 86)
             }
             VStack {
                 Text("Your meadow").font(.rounded(22, .heavy)).foregroundColor(Theme.ink)

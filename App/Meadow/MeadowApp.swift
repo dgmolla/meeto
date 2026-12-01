@@ -61,7 +61,15 @@ struct RootView: View {
     private func startSession() {
         do {
             guard let graph else { loadError = "Could not load the lessons."; return }
-            guard let profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
+            guard var profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
+            if let id = options.skillId, let target = graph.skill(id) {
+                // UI tests only: practice this skill with everything below it passed.
+                var records: [String: SkillRecord] = [:]
+                func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date()) } }
+                pass(target)
+                records[id] = SkillRecord(state: .current, lastCheck: Date())
+                profile.records = records
+            }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
             session = try SessionModel(skill: skill, graph: graph, profile: profile,
                                        seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))

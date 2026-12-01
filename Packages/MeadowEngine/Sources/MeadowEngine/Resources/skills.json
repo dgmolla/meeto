@@ -1,32 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
+  "note": "Draft map: these nodes are a proposal from docs/lesson-plans/skill-map.md, to be reviewed and split before they are final. Counts and thresholds are placeholders, tuned in the pilot.",
   "skills": [
-    {
-      "id": "count20",
-      "kidName": "Counting",
-      "parentName": "Count objects to 20",
-      "prerequisites": [],
-      "itemTypes": ["workspaceTap"],
-      "generator": "countObjects",
-      "doItAlone": { "items": 3, "required": 3 }
-    },
-    {
-      "id": "parts5",
-      "kidName": "Parts of 5",
-      "parentName": "Parts of 5",
-      "prerequisites": ["count20"],
-      "itemTypes": ["multipleChoice"],
-      "generator": "partsOfFive",
-      "doItAlone": { "items": 3, "required": 3 }
-    },
-    {
-      "id": "make10",
-      "kidName": "Making 10",
-      "parentName": "Make 10",
-      "prerequisites": ["parts5"],
-      "itemTypes": ["multipleChoice"],
-      "generator": "makeTen",
-      "doItAlone": { "items": 3, "required": 3 }
-    }
+    { "id": "count20", "kidName": "Counting", "parentName": "Count objects to 20", "prerequisites": [], "itemTypes": ["workspaceTap"], "generator": "countObjects", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "parts5", "kidName": "Parts of 5", "parentName": "Parts of 5", "prerequisites": ["count20"], "itemTypes": ["multipleChoice"], "generator": "partsOfFive", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "make10", "kidName": "Making 10", "parentName": "Make 10", "prerequisites": ["parts5"], "itemTypes": ["multipleChoice"], "generator": "makeTen", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "compare", "kidName": "More or less", "parentName": "Compare numbers: more, less, same", "prerequisites": ["count20"], "itemTypes": ["multipleChoice"], "generator": "compare", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "add10", "kidName": "Adding to 10", "parentName": "Add within 10", "prerequisites": ["make10"], "itemTypes": ["multipleChoice"], "generator": "addWithin10", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "sub10", "kidName": "Taking away", "parentName": "Subtract within 10", "prerequisites": ["add10"], "itemTypes": ["multipleChoice"], "generator": "subtractWithin10", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "add20", "kidName": "Adding to 20", "parentName": "Add within 20 by making 10", "prerequisites": ["add10", "make10"], "itemTypes": ["multipleChoice"], "generator": "addMakeTen", "doItAlone": { "items": 3, "required": 3 }, "draft": true },
+    { "id": "sub20", "kidName": "Taking away more", "parentName": "Subtract within 20", "prerequisites": ["sub10", "add20"], "itemTypes": ["multipleChoice"], "generator": "subtractWithin20", "doItAlone": { "items": 3, "required": 3 }, "draft": true }
   ]
 }
