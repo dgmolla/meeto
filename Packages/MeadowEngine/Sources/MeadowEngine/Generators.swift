@@ -186,7 +186,7 @@ public enum ItemGenerators {
         let avoid: Set<Int> = [item.target, item.workspace.filled]
         var candidate = try build(generator: generator, skillId: item.skillId, index: -1, rng: &rng, avoiding: avoid)
         var tries = 0
-        while candidate.allNumbers.contains(item.target) && tries < 300 {
+        while candidate.allNumbers.contains(item.target) && tries < 3000 {
             candidate = try build(generator: generator, skillId: item.skillId, index: -1, rng: &rng, avoiding: avoid)
             tries += 1
         }
