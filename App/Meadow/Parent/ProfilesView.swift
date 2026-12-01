@@ -35,7 +35,7 @@ struct ManageProfilesView: View {
                     TextField("Nickname", text: $nickname).textFieldStyle(.roundedBorder).roundedFont(20)
                         .textContentType(.nickname).textInputAutocapitalization(.words).autocorrectionDisabled()
                         .submitLabel(.done).onSubmit { save() }
-                        .onChange(of: nickname) { if $0.count > 20 { nickname = String($0.prefix(20)) } }   // the limit is enforced as they type
+                        .onChange(of: nickname) { new in if new.count > 20 { nickname = String(new.prefix(20)) } }   // single-parameter form: the deployment target is below iOS 17   // the limit is enforced as they type
                         .accessibilityIdentifier("nicknameField")
                     Stepper("Age guess: \(age)", value: $age, in: ProfileBook.ageRange).roundedFont(17, .semibold)
                         .accessibilityIdentifier("ageStepper")

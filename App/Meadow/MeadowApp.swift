@@ -61,6 +61,7 @@ struct RootView: View {
     }
 
     private func startSession() {
+        loadError = nil
         do {
             guard let graph else { loadError = "Could not load the lessons."; return }
             guard var profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
@@ -89,20 +90,27 @@ struct HomeView: View {
     var meadow: () -> Void
     var grownUps: () -> Void
 
+    @ViewBuilder private var profileButtons: some View {
+        ForEach(book.profiles) { p in
+            Button(p.nickname) { select(p.id) }
+                .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
+                .roundedFont(18, .heavy)
+                .lineLimit(1)
+                .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
+                .accessibilityIdentifier("profile-\(p.nickname)")
+        }
+    }
+
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
             GuideView(size: 100)
             Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
             if book.profiles.count > 1 {
-                HStack(spacing: 10) {
-                    ForEach(book.profiles) { p in
-                        Button(p.nickname) { select(p.id) }
-                            .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
-                            .roundedFont(18, .heavy)
-                            .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
-                            .accessibilityIdentifier("profile-\(p.nickname)")
-                    }
+                // Side by side when the names fit, stacked when they do not (long nicknames, large text).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { profileButtons }
+                    VStack(spacing: 10) { profileButtons }
                 }.padding(.horizontal, 20)
             } else if let only = book.profiles.first {
                 Text("Hi, \(only.nickname)!").roundedFont(22, .heavy).foregroundColor(Theme.ink).accessibilityIdentifier("hiName")
@@ -121,5 +129,6 @@ struct HomeView: View {
                 .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the kid screens (judgment call, see PR #45)
     }
 }

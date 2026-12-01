@@ -78,7 +78,7 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
 /// Up to three local child profiles on one device, and which one is active.
 /// A child has a profile, not an account. The minimum data is a nickname and an age guess.
 public struct ProfileBook: Codable, Equatable {
-    /// The MVP allows up to three kids per family (see the MVP scope in the GTM doc).
+    /// The MVP allows up to three kids per family (docs/validation-and-go-to-market.md line 24, MVP scope; docs/product/architecture.md section 2).
     public static let maxProfiles = 3
     /// The age guess range is a placeholder, only a starting guess for placement.
     public static let ageRange = 4...13
