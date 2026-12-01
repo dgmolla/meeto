@@ -22,8 +22,12 @@ public struct Skill: Codable, Equatable, Identifiable {
 
 /// The states a skill can be in for one child. `notChecked` is its own state and never counts as passed.
 public enum SkillState: String, Codable, Equatable {
-    case notChecked, locked, current, passedAlone, mastered, inReview
+    /// `inferred`: placement saw a harder skill done alone, so this one is likely known. It is never passed
+    /// until the kid does its own confirming item alone.
+    case notChecked, locked, current, passedAlone, mastered, inReview, inferred
     public var countsAsPassed: Bool { self == .passedAlone || self == .mastered || self == .inReview }
+    /// Planning may rely on an inferred prerequisite, because the confirming items catch a wrong inference.
+    public var satisfiesPrerequisite: Bool { countsAsPassed || self == .inferred }
 }
 
 public struct SkillRecord: Codable, Equatable {
@@ -85,11 +89,16 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     public var streak: Int
     /// The calendar day the streak last counted, so finishing twice in one day counts once.
     public var lastStreakDay: String?
+    /// What "let's see where you are" found, once the kid has done it. Nil for a kid who has not.
+    public var placement: PlacementResult?
 
-    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil) {
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil) {
         self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
-        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement
     }
+
+    /// A kid needs placement until it has run, unless they already have progress (older profiles).
+    public var needsPlacement: Bool { placement == nil && records.isEmpty }
 
     // Older stored profiles have no id or age guess.
     public init(from decoder: Decoder) throws {
@@ -100,6 +109,7 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
         records = try c.decodeIfPresent([String: SkillRecord].self, forKey: .records) ?? [:]
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         lastStreakDay = try c.decodeIfPresent(String.self, forKey: .lastStreakDay)
+        placement = try c.decodeIfPresent(PlacementResult.self, forKey: .placement)
     }
 }
 
@@ -211,9 +221,15 @@ public struct SkillGraph {
             if record.state == .passedAlone || record.state == .mastered, let due = record.reviewDue, due <= now { return .inReview }
             return record.state
         }
-        let prereqsPassed = skill.prerequisites.allSatisfy { profile.records[$0]?.state.countsAsPassed ?? false }
+        let prereqsPassed = skill.prerequisites.allSatisfy { profile.records[$0]?.state.satisfiesPrerequisite ?? false }
         if !skill.prerequisites.isEmpty && !prereqsPassed { return .locked }
         return .notChecked
+    }
+
+    /// Skills placement inferred but the kid has not yet done alone, in graph order. Each gets a light
+    /// confirming item in the warm-up of the first sessions.
+    public func confirmingSkills(for profile: ChildProfile) -> [Skill] {
+        skills.filter { profile.records[$0.id]?.state == .inferred }
     }
 
     /// Passed skills that are due again, most overdue first. A passed skill with no review date yet is due.

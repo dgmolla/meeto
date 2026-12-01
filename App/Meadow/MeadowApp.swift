@@ -11,6 +11,7 @@ struct MeadowApp: App {
 struct RootView: View {
     @State private var book = ProfileBook()
     @State private var session: SessionModel?
+    @State private var placement: PlacementModel?
     @State private var meadowProfile: ChildProfile?
     @State private var loadError: String?
     @State private var screen: Screen = .home
@@ -25,6 +26,8 @@ struct RootView: View {
             Theme.cream.ignoresSafeArea()
             if let graph, let meadowProfile {
                 MeadowView(graph: graph, profile: meadowProfile) { self.meadowProfile = nil }
+            } else if let placement {
+                PlacementView(model: placement) { self.placement = nil }
             } else if let session {
                 SessionView(model: session) { showMeadow in
                     let profile = session.profile
@@ -38,6 +41,7 @@ struct RootView: View {
                     HomeView(book: book, startError: loadError,
                              select: { id in try? book.select(id: id); store.save(book) },
                              start: { startSession() },
+                             startPlacement: { startPlacement() },
                              meadow: { meadowProfile = options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active },
                              grownUps: { screen = .gateForManage })
                 case .gateForManage:
@@ -58,6 +62,16 @@ struct RootView: View {
     private func persist(_ profile: ChildProfile) {
         try? book.update(profile)
         store.save(book)
+    }
+
+    private func startPlacement() {
+        loadError = nil
+        guard let graph, let profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
+        do {
+            let model = try PlacementModel(graph: graph, profile: profile, seed: options.seed ?? UInt64(Date().timeIntervalSince1970))
+            model.onCompleted = { persist($0) }
+            placement = model
+        } catch { loadError = "Could not start: \(error)" }
     }
 
     private func startSession() {
@@ -87,6 +101,7 @@ struct HomeView: View {
     var startError: String?
     var select: (String) -> Void
     var start: () -> Void
+    var startPlacement: () -> Void
     var meadow: () -> Void
     var grownUps: () -> Void
 
@@ -117,7 +132,12 @@ struct HomeView: View {
             }
             if let startError { Text(startError).roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
             Spacer()
-            if book.active != nil {
+            if book.active?.needsPlacement == true {
+                // A new kid starts with "let's see where you are", never a test and never invented progress.
+                Button("Let's see where you are") { startPlacement() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                    .accessibilityIdentifier("homePlacement").padding(.horizontal, 20)
+            } else if book.active != nil {
                 Button("Start today") { start() }
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                     .accessibilityIdentifier("homeStart").padding(.horizontal, 20)
