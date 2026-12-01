@@ -125,6 +125,28 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(s.phase, .practice)
     }
 
+    func testAskingForAHintMeansNoFlying() throws {
+        let records = ["count20": SkillRecord(state: .passedAlone, reviewDue: days(30)), "parts5": SkillRecord(state: .passedAlone, reviewDue: days(30)), "make10": SkillRecord(state: .current)]
+        let s = try engine(skill: "make10", records: records, at: day0)
+        try s.begin()
+        if s.phase == .teach { try s.finishTeach() }
+        _ = try s.requestHint(); try s.submit(right(s.currentItem!))
+        for _ in 1..<SessionConfig().flyingAfter { try s.submit(right(s.currentItem!)) }
+        XCTAssertEqual(s.phase, .practice, "help on the first item is not flying")
+    }
+
+    func testAMissedCheckOnADueReviewSkillMovesItBackToCurrent() throws {
+        let g = try graph()
+        var records: [String: SkillRecord] = [:]
+        for skill in g.skills { records[skill.id] = SkillRecord(state: .mastered, reviewDue: days(1), reviewCount: 1) }
+        let p = ChildProfile(nickname: "T", records: records)
+        let today = g.todaySkill(for: p, now: days(5))!
+        let s = try SessionEngine(skill: today, graph: g, profile: p, seed: 4, now: { self.days(5) })
+        try play(s, passCheck: false)
+        XCTAssertEqual(s.profile.records[today.id]?.state, .current)
+        XCTAssertEqual(s.profile.records[today.id]?.shaky, true)
+    }
+
     func testStayingOnTheSkillAfterOneMissAndSteppingBackAfterTwo() throws {
         let g = try graph()
         var profile = ChildProfile(nickname: "T", records: ["count20": SkillRecord(state: .passedAlone, reviewDue: days(40)), "parts5": SkillRecord(state: .passedAlone, reviewDue: days(40)), "make10": SkillRecord(state: .current)])

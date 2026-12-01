@@ -160,7 +160,7 @@ public final class SessionEngine {
                     profile.records[item.skillId] = record
                 }
             }
-            if phase == .practice, itemHadWrong { practiceAllClean = false }
+            if phase == .practice, itemHadWrong || usedHint { practiceAllClean = false }   // a hint is help: not flying
             if phase == .practice, !itemHadWrong { firstTry += 1 }
             if phase == .doItAlone, !itemHadWrong { checkCorrect += 1; firstTry += 1 }
             completed += 1
