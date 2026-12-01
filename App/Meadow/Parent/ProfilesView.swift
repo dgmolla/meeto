@@ -4,6 +4,7 @@ import MeadowEngine
 /// Adding and removing kids. Reached only through the parental gate.
 struct ManageProfilesView: View {
     @Binding var book: ProfileBook
+    var notifier: LocalNotifier
     var onSave: () -> Void
     var onClose: () -> Void
 
@@ -12,7 +13,7 @@ struct ManageProfilesView: View {
     @State private var age = 7
     @State private var error: String?
     @State private var pendingRemoval: ChildProfile?
-    @State private var summaryFor: ChildProfile?
+    @State private var openKid: ChildProfile?
 
     var body: some View {
         ScrollView {
@@ -30,26 +31,9 @@ struct ManageProfilesView: View {
                             .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
                             .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
                     }
-                    if p.placement != nil {
-                        Button("Where \(p.nickname) starts") { summaryFor = p }
-                            .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
-                            .accessibilityIdentifier("summary-\(p.nickname)")
-                    } else {
-                        Text("Placement not done yet").roundedFont(14).foregroundColor(Theme.muted)
-                    }
-                    // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
-                    if p.rewards.hasRestDay(Date()) {
-                        Text("Rest day today. The streak stays safe, and a session still earns its rewards.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                            .accessibilityIdentifier("restGranted-\(p.nickname)")
-                    } else {
-                        Button("Give \(p.nickname) a rest day today") {
-                            var changed = p
-                            changed.rewards.grantRestDay(Date())
-                            try? book.update(changed); onSave()
-                        }
+                    Button("Open \(p.nickname)'s page") { openKid = p }
                         .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
-                        .accessibilityIdentifier("rest-\(p.nickname)")
-                    }
+                        .accessibilityIdentifier("open-\(p.nickname)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
@@ -81,7 +65,12 @@ struct ManageProfilesView: View {
         .padding(20).foregroundColor(Theme.ink)
         .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
-        .sheet(item: $summaryFor) { PlacementSummaryView(profile: $0) { summaryFor = nil } }
+        .sheet(item: $openKid) { kid in
+            ParentKidView(profile: kid, notifier: notifier) { changed in
+                try? book.update(changed); onSave()
+                Reminders.sync(changed, notifier: notifier, now: AppClock.now)
+            } onClose: { openKid = nil }
+        }
         // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
         .alert("Remove \(pendingRemoval?.nickname ?? "this kid")?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } })) {
             Button("Cancel", role: .cancel) { pendingRemoval = nil }

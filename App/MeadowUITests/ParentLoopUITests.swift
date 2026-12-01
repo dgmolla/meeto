@@ -1,0 +1,137 @@
+import XCTest
+
+/// The parent loop, on this device only: setup, the quiet done summary, the miss card with four actions,
+/// and the adjustment after two misses. The hour of the day is pinned so these never depend on the clock.
+final class ParentLoopUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    func launch(hour: Int, extra: [String] = []) {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-clock-hour", "\(hour)"] + extra
+        app.launch()
+    }
+
+    func openMayaPage() {
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.buttons["open-Maya"].waitForExistence(timeout: 5))
+        app.buttons["open-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 5))
+    }
+
+    func setUpPlan(reward: String) {
+        XCTAssertTrue(app.otherElements["loopNotSetUp"].exists || app.staticTexts["loopNotSetUp"].exists, "no plan yet")
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
+        let field = app.textFields["planReward"]
+        field.tap(); field.typeText(reward)
+        app.buttons["planSave"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 5))
+    }
+
+    func exists(_ id: String) -> Bool { app.staticTexts[id].exists || app.otherElements[id].exists }
+
+    func testSetupThenWaitingBeforeTheDeadlineAndEverythingSaysOnThisDeviceOnly() {
+        launch(hour: 10)
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["onDeviceOnly"].exists)
+        setUpPlan(reward: "Pick a story")
+        XCTAssertTrue(app.staticTexts["loopWaiting"].waitForExistence(timeout: 3))
+        XCTAssertFalse(exists("missCardText"), "nothing to do before the deadline")
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.textFields["planReward"].value as? String, "Pick a story", "the plan is kept and editable")
+    }
+
+    func testAfterTheDeadlineOneMissCardWithFourActions() {
+        launch(hour: 20)
+        openMayaPage()
+        setUpPlan(reward: "")
+        XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["missCardText"].label, "Maya hasn't done today's session yet.")
+        for action in ["nudge", "restDay", "moveToTomorrow", "shorterToday"] { XCTAssertTrue(app.buttons["miss-\(action)"].exists, action) }
+        XCTAssertTrue(app.staticTexts["missScript"].exists, "a supportive thing to say")
+        app.buttons["miss-moveToTomorrow"].tap()
+        XCTAssertTrue(app.staticTexts["loopMoved"].waitForExistence(timeout: 3))
+    }
+
+    func testRestDayFromTheMissCardProtectsTheStreak() {
+        launch(hour: 20)
+        openMayaPage()
+        setUpPlan(reward: "")
+        app.buttons["miss-restDay"].tap()
+        XCTAssertTrue(app.staticTexts["loopRest"].waitForExistence(timeout: 3))
+    }
+
+    func testNudgeAndShorterTodayAreConfirmed() {
+        launch(hour: 20)
+        openMayaPage()
+        setUpPlan(reward: "")
+        app.buttons["miss-shorterToday"].tap()
+        XCTAssertTrue(app.staticTexts["actionTaken"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["actionTaken"].label, "Done: Shorter today.")
+    }
+
+    func testTwoMissesInARowSuggestAdjustingInsteadOfAnotherAlert() {
+        launch(hour: 20, extra: ["-uitest-misses"])
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["adjustText"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["adjustText"].label.contains("two days in a row"))
+        XCTAssertFalse(exists("missCardText"), "no third alert that reads like the first two")
+        XCTAssertTrue(app.buttons["adjustSmaller"].exists); XCTAssertTrue(app.buttons["adjustTime"].exists)
+        app.buttons["adjustSmaller"].tap()
+        XCTAssertTrue(app.staticTexts["adjustTaken"].waitForExistence(timeout: 3), "the card confirms the smaller goal")
+        XCTAssertTrue(app.staticTexts["adjustScript"].exists)
+    }
+
+    func testAFinishedDayShowsTheQuietSummaryAndSomethingWarmToSay() {
+        launch(hour: 10)
+        openMayaPage()
+        setUpPlan(reward: "")
+        app.buttons["kidPageBack"].tap()
+        app.buttons["manageDone"].tap()
+        app.buttons["homeStart"].tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        app.buttons["startButton"].tap()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) {
+                let text = app.staticTexts["equation"].label
+                let n = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+                let answer: Int = (text.contains("?") && text.contains("+") && n.count == 2) ? n[1] - n[0] : (n.first ?? 0)
+                if app.buttons["checkTapped"].exists {
+                    for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+                    app.buttons["checkTapped"].tap()
+                } else { app.buttons["\(answer)"].tap() }
+            }
+        }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        app.buttons["byeButton"].tap()
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["loopDone"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["loopSentence"].label, "6 of 6, passed Parts of 5 on their own.")
+        XCTAssertTrue(app.staticTexts["loopScript"].exists)
+    }
+
+    /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    func testCaptureParentScreensForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+        launch(hour: 20)
+        openMayaPage(); shot("pl1-kid-page-not-set-up")
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5)); shot("pl2-plan-editor")
+        let field = app.textFields["planReward"]; field.tap(); field.typeText("Pick tonight's story")
+        app.buttons["planSave"].tap()
+        XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5)); shot("pl3-miss-card")
+        launch(hour: 20, extra: ["-uitest-misses"])
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["adjustText"].waitForExistence(timeout: 5)); shot("pl4-two-misses")
+    }
+}

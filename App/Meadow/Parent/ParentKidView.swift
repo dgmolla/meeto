@@ -1,0 +1,190 @@
+import SwiftUI
+import MeadowEngine
+
+/// One kid's grown-up page: today's state with the miss card and its four actions, the daily plan,
+/// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
+struct ParentKidView: View {
+    @State var profile: ChildProfile
+    var notifier: LocalNotifier
+    var onChange: (ChildProfile) -> Void
+    var onClose: () -> Void
+
+    @State private var editingPlan = false
+    @State private var showSummary = false
+    private var now: Date { AppClock.now }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(profile.nickname).roundedFont(28, .heavy).accessibilityIdentifier("kidPageTitle")
+                Text("On this device only. No account, and nothing leaves this device.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                    .accessibilityIdentifier("onDeviceOnly")
+                todayCard
+                Button(profile.loop.setUp ? "Change \(profile.nickname)'s daily plan" : "Set up \(profile.nickname)'s daily plan") { editingPlan = true }
+                    .buttonStyle(PressableStyle()).roundedFont(18, .heavy).accessibilityIdentifier("openPlan")
+                if profile.placement != nil {
+                    Button("Where \(profile.nickname) starts") { showSummary = true }
+                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                        .accessibilityIdentifier("summary-\(profile.nickname)")
+                } else {
+                    Text("Placement not done yet").roundedFont(14).foregroundColor(Theme.muted)
+                }
+                // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
+                if profile.rewards.hasRestDay(now) {
+                    Text("Rest day today. The streak stays safe, and a session still earns its rewards.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                        .accessibilityIdentifier("restGranted-\(profile.nickname)")
+                } else {
+                    Button("Give \(profile.nickname) a rest day today") { apply { $0.rewards.grantRestDay(now) } }
+                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                        .accessibilityIdentifier("rest-\(profile.nickname)")
+                }
+                Button("Back") { onClose() }.roundedFont(20, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                    .accessibilityIdentifier("kidPageBack")
+            }
+            .padding(20)
+        }
+        .foregroundColor(Theme.ink)
+        .readableWidth()
+        .background(Theme.cream.ignoresSafeArea())
+        .onAppear { apply { $0.reconcileLoop(now: now) } }
+        .sheet(isPresented: $editingPlan) {
+            PlanEditorView(profile: profile) { plan in
+                apply { $0.saveParentPlan(plan, now: now) }
+                notifier.requestPermission()
+                editingPlan = false
+            } onCancel: { editingPlan = false }
+        }
+        .sheet(isPresented: $showSummary) { PlacementSummaryView(profile: profile) { showSummary = false } }
+    }
+
+    private func apply(_ change: (inout ChildProfile) -> Void) {
+        var p = profile
+        change(&p)
+        profile = p
+        onChange(p)
+    }
+
+    @ViewBuilder private var todayCard: some View {
+        let status = profile.loopStatus(now: now)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Today").roundedFont(14, .bold).foregroundColor(Theme.muted)
+            switch status {
+            case .notSetUp:
+                Text("Set up a daily goal to hear when \(profile.nickname) finishes, and once if not.").roundedFont(16, .semibold)
+                    .accessibilityIdentifier("loopNotSetUp")
+            case .waiting(let deadline):
+                Text("\(profile.nickname) has until \(deadline.formatted(date: .omitted, time: .shortened)).").roundedFont(18, .heavy)
+                    .accessibilityIdentifier("loopWaiting")
+            case .done(let sentence):
+                Text("\(profile.nickname) is done for today").roundedFont(18, .heavy).accessibilityIdentifier("loopDone")
+                Text(sentence).roundedFont(16, .semibold).accessibilityIdentifier("loopSentence")
+                WeekStrip(days: profile.rewards.week(today: now))
+                Text("Say something warm").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                Text("\"\(ParentScripts.warm[0])\"").roundedFont(16, .semibold).accessibilityIdentifier("loopScript")
+            case .restDay:
+                Text("Rest day today. The streak is safe.").roundedFont(18, .heavy).accessibilityIdentifier("loopRest")
+            case .movedToTomorrow:
+                Text("Today's plan moves to tomorrow.").roundedFont(18, .heavy).accessibilityIdentifier("loopMoved")
+            case .missed(let card):
+                Text(card.text).roundedFont(18, .heavy).accessibilityIdentifier("missCardText")
+                missButtons
+                if let taken = profile.loop.resolutions[Rewards.dayKey(now)] {
+                    Text("Done: \(label(taken)).").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("actionTaken")
+                }
+                Text("Rest day: today does not break the streak. Shorter today: fewer problems so it can still be finished.")
+                    .roundedFont(13).foregroundColor(Theme.muted)
+                Text("You could say").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                Text("\"\(card.script)\"").roundedFont(16, .semibold).accessibilityIdentifier("missScript")
+            case .adjust(let suggestion):
+                Text(suggestion.text).roundedFont(18, .heavy).accessibilityIdentifier("adjustText")
+                Text("Try one of these").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
+                    .buttonStyle(PressableStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
+                Button(suggestion.options[1]) { editingPlan = true }
+                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy)
+                    .accessibilityIdentifier("adjustTime")
+                if profile.smallerGoalActive(now: now) {
+                    Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
+                }
+                Text("You could say").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                Text("\"\(suggestion.script)\"").roundedFont(16, .semibold).accessibilityIdentifier("adjustScript")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
+    }
+
+    private var missButtons: some View {
+        VStack(spacing: 8) {
+            ForEach(MissAction.allCases, id: \.self) { action in
+                Button(label(action)) {
+                    apply { p in
+                        if let reminder = p.applyMissAction(action, now: now) {
+                            notifier.schedule(id: "nudge-\(p.id)", at: reminder.fireAt, title: "meadow", body: reminder.text)
+                        }
+                    }
+                }
+                .buttonStyle(PressableStyle(fill: action == .nudge ? Theme.green : .white, edge: action == .nudge ? Theme.greenEdge : Theme.tileEdge,
+                                            foreground: action == .nudge ? .white : Theme.ink))
+                .roundedFont(17, .heavy).accessibilityIdentifier("miss-\(action.rawValue)")
+            }
+        }
+    }
+
+    private func label(_ a: MissAction) -> String {
+        switch a { case .nudge: return "Nudge"; case .restDay: return "Rest day"; case .moveToTomorrow: return "Move to tomorrow"; case .shorterToday: return "Shorter today" }
+    }
+}
+
+/// The setup: goal (one session a day), deadline, quiet hours, reward. Per mockup 08.
+struct PlanEditorView: View {
+    @State var profile: ChildProfile
+    var onSave: (ParentPlan) -> Void
+    var onCancel: () -> Void
+    @State private var plan = ParentPlan()
+
+    private func binding(_ keyPath: WritableKeyPath<ParentPlan, TimeOfDay>) -> Binding<Date> {
+        Binding(get: { plan[keyPath: keyPath].on(Date()) },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); plan[keyPath: keyPath] = TimeOfDay(c.hour ?? 0, c.minute ?? 0) })
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("\(profile.nickname)'s daily goal").roundedFont(26, .heavy).accessibilityIdentifier("planTitle")
+                Text("On this device only.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                row("Goal") { Text("1 session a day").roundedFont(17, .semibold) }
+                row("Deadline") { DatePicker("Deadline", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
+                row("Reminder for \(profile.nickname)") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
+                row("Quiet hours") {
+                    HStack {
+                        DatePicker("Quiet hours start", selection: binding(\.quietStart), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietStart")
+                        Text("to")
+                        DatePicker("Quiet hours end", selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietEnd")
+                    }
+                }
+                row("Reward when done") {
+                    TextField("A story, a walk, a game night", text: $plan.reward).textFieldStyle(.roundedBorder).roundedFont(17)
+                        .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
+                        .accessibilityIdentifier("planReward")
+                }
+                Text("\(profile.nickname) gets a friendly reminder after school, never in quiet hours. You will hear from us two ways: a quiet note on this device when \(profile.nickname) finishes, and one alert if not by the deadline. Both stay on this device.")
+                    .roundedFont(15).foregroundColor(Theme.muted)
+                Button("Save") { onSave(plan) }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("planSave")
+                Button("Cancel") { onCancel() }.roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44).accessibilityIdentifier("planCancel")
+            }
+            .padding(20)
+        }
+        .foregroundColor(Theme.ink).readableWidth().background(Theme.cream.ignoresSafeArea())
+        .onAppear { plan = profile.loop.plan }
+    }
+
+    private func row<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        HStack {
+            Text(title).roundedFont(16, .bold)
+            Spacer()
+            content()
+        }
+        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
+    }
+}

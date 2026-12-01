@@ -122,6 +122,8 @@ final class PlacementUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
         let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
         app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.buttons["open-Leo"].waitForExistence(timeout: 5))
+        app.buttons["open-Leo"].tap()
         XCTAssertTrue(app.buttons["summary-Leo"].waitForExistence(timeout: 5))
         app.buttons["summary-Leo"].tap()
         XCTAssertTrue(app.staticTexts["summaryTitle"].waitForExistence(timeout: 5))

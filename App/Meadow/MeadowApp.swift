@@ -18,6 +18,8 @@ struct RootView: View {
     private let graph = try? SkillGraph.loadBundled()
     private let store = ProfileStore()
     private let options = LaunchOptions.current
+    private var notifier: LocalNotifier { options.silent ? Self.silentNotifier : SystemNotifier() }
+    private static let silentNotifier = SilentNotifier()
 
     enum Screen { case home, gateForManage, manage }
 
@@ -48,7 +50,7 @@ struct RootView: View {
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
-                    ManageProfilesView(book: $book, onSave: { store.save(book) }, onClose: { screen = .home })
+                    ManageProfilesView(book: $book, notifier: notifier, onSave: { store.save(book) }, onClose: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
@@ -56,12 +58,25 @@ struct RootView: View {
         .onAppear {
             Speaker.shared.enabled = !options.silent
             book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
+            // Open days are reconciled and the reminders re-planned each time the app opens.
+            if options.twoMisses, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
+                // UI tests: a plan set up two days ago, with both days missed.
+                let two = Calendar.current.date(byAdding: .day, value: -2, to: Date()) ?? Date()
+                maya.saveParentPlan(ParentPlan(), now: two)
+                maya.reconcileLoop(now: AppClock.now)
+                try? book.update(maya)
+            }
+            for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
+            store.save(book)
         }
     }
 
     private func persist(_ profile: ChildProfile) {
+        var profile = profile
+        Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)
         store.save(book)
+        Reminders.sync(profile, notifier: notifier, now: AppClock.now)   // a finished day cancels today's reminder and alert
     }
 
     private func startPlacement() {
@@ -89,7 +104,8 @@ struct RootView: View {
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
-                                         seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400))
+                                         seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
+                                         config: profile.sessionConfig(now: AppClock.now))
             model.onCompleted = { persist($0) }
             session = model
         } catch { loadError = "Could not start: \(error)" }
