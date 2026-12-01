@@ -28,7 +28,7 @@ The wedge is where it starts, not where it ends.
   Audio for pre-readers.
 - A progress map the kid can see.
   Streaks, stickers, one simple collectible.
-- Parent side: daily done / not-done push, weekly report, goal and reward setting.
+- Parent side, the full loop from [accountability](lesson-plans/accountability.md): goal, deadline, quiet hours and reward setting; a quiet done summary; one miss alert with its four actions; the two-misses adjustment; the Sunday weekly report; and the monthly conference view.
 
 Not in v1:
 
@@ -46,18 +46,17 @@ All prices are hypotheses to test, not recommendations.
 
 | Plan | Price | What to test |
 | --- | --- | --- |
-| Free | $0 | Placement, a daily session for the first 14 days, then 1 session a week for the same skill track, basic report |
-| Family | $12.99 a month or $89 a year | Unlimited sessions, full parent loop, up to 3 kids |
+| Free | $0 | Placement and the daily session with no session cap, one kid, the quiet done summary |
+| Family | $12.99 a month or $89 a year | Up to 3 kids, the miss alert actions, weekly report and monthly conference view |
 | Family + Coach (later) | $49-$79 a month | A weekly 10-minute human check-in. Still under half of Kumon. |
 
 Notes:
 
 - Sell annual on the web where possible.
   Prodigy's App Store prices run about 27% above its web price ([source][prodigy-price]).
-- The free tier must not break the daily habit before the family sees it work.
-  So the free tier keeps the daily session for a trial window (14 days is a placeholder to test), and limits other things after it, such as a single kid and the weekly report.
-  The cap applies after the habit is formed, never before.
-  Test the trial length and what to limit in the pilot.
+- The pilot tests the daily habit, so the free tier never caps sessions.
+  The paid tier is gated on parent-loop depth and number of kids instead.
+  Whether gating the miss alert actions hurts the habit or the accountability moat is itself a hypothesis to test.
 
 ## Go-to-market channels
 

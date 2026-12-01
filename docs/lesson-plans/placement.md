@@ -40,20 +40,25 @@ The result is a status per skill, set from what was actually observed:
 
 | Status | How a skill gets it |
 | --- | --- |
-| Shown | The kid did it alone with accuracy, or it is a prerequisite (an ancestor on the map) of a skill the kid did alone. |
+| Shown | The kid did it alone with accuracy during placement. |
+| Inferred | A prerequisite (an ancestor on the map) of a Shown skill. It is likely known, but not yet confirmed by its own independent work. |
 | Unverified | On a branch placement did not reach. It is not assumed passed. It is probed lightly in the first sessions, as a short check inside review. |
 | Current | A skill whose prerequisites are all Shown and which the kid did not yet do alone. The first one on the plan is the starting skill. |
 | Locked | Some prerequisite is not Shown yet. |
 
 Shown skills go on the spaced review queue.
-Unverified skills are never counted as mastered in the parent summary or in progress numbers.
+Inferred skills go on the queue too, as a light confirming item in the first sessions.
+An Inferred skill becomes passed only when the kid does that item alone.
+Until then the parent sees it as "likely known, being confirmed", not as passed.
+Unverified skills are never counted as passed or mastered in the parent summary or in progress numbers.
 
 ## Place low on purpose
 
 Kumon starts kids where they are fluent, below their apparent level, to build confidence.
 meadow does the same.
 
-- Placement lands below grade so the first week is mostly success.
+- Placement lands at what the kid showed, and for a kid who is behind that is usually below the age guess, so the first week is mostly success.
+  It is never forced below demonstrated skill.
 - If placement was too low, the plan moves forward sooner.
   That costs a few easy days.
 - If placement was too high, a behind kid fails in week one and quits.
@@ -85,7 +90,7 @@ After placement the parent gets a plain summary:
 
 - What the kid can already do alone.
 - The one skill they are starting on.
-- Why the start is below grade, if it is: the first week is meant to be mostly success.
+- Why the start is below the age guess, if the evidence put it there: the first week is meant to be mostly success.
 
 The last point matters.
 A parent who sees a 3rd grader starting on "making 10" with no explanation will assume the app is broken or their kid is failing.

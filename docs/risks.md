@@ -67,7 +67,7 @@ This is the risk most likely to kill the product.
 The whole design is aimed at it:
 
 - A session short enough to finish.
-- A first week that is mostly success, because placement is below grade.
+- A first week that is mostly success, because placement follows the evidence, which for a behind kid is usually below the age guess.
 - A game layer that rewards finishing.
 - A parent who knows the same day, with one useful action.
 - "Adjust, don't nag" after two misses, so a bad week shrinks the goal and does not end the habit.
@@ -83,7 +83,7 @@ The $5-$15 a month range for the budget-conscious parent is an estimate.
 
 - All pricing is a hypothesis until the fake-door test and the paid pilot.
 - The parent of a struggling kid has the highest urgency and will pay for proof of progress, so the 4-week re-check matters commercially as well as educationally.
-- Selling annual on the web where possible matters: Prodigy's App Store prices run about 27% above its web price.
+- Selling annual on the web where possible matters: Prodigy's App Store prices run about 27% above its web price ([source](https://www.thepricer.org/how-much-does-prodigy-membership-cost/)).
 
 See [validation and go-to-market](validation-and-go-to-market.md).
 

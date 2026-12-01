@@ -26,7 +26,7 @@ Three things repeat across all of them.
 
 - Tutoring has a pooled math effect of about 0.27 SD, and the effect is larger at 3 or more sessions a week ([Nickow, Oreopoulos & Quan, 2024][nickow]).
 - In one small 1997 study, the measurable difference between groups was minutes of daily practice: 20.6 against 4.7 ([Huntsinger & Jose][huntsinger]).
-- Supportive parenting beat harsh control on both grades and wellbeing ([Kim et al., 2013][kim]).
+- Supportive parenting was associated with better grades and wellbeing than harsh control in one adolescent study ([Kim et al., 2013][kim]).
 
 So the primary thing to measure is dosage: did the kid do the work, on most days, for weeks.
 Learning gain is the proof.
