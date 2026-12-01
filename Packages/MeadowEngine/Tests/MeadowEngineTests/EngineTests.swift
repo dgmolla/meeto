@@ -34,7 +34,7 @@ final class EngineTests: XCTestCase {
 
     func testBundledContentLoadsAsData() throws {
         let g = try graph()
-        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20"])
+        XCTAssertEqual(g.skills.map(\.id), ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r"])
         XCTAssertTrue(g.skills.allSatisfy { $0.draft == true }, "the nodes are the draft map")
         XCTAssertEqual(g.skill("make10")?.prerequisites, ["parts5"])
     }
@@ -388,7 +388,7 @@ final class EngineTests: XCTestCase {
 
     func testGeneratedArithmeticIsCorrectForEveryKind() throws {
         for skill in try graph().skills {
-            for i in 0..<60 {
+            for i in 0..<120 {
                 let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: i, seed: UInt64(i) &* 31)
                 let nums = item.equation.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
                 switch item.kind {
@@ -405,8 +405,34 @@ final class EngineTests: XCTestCase {
                     XCTAssertNotEqual(nums[0], nums[1])
                     XCTAssertEqual(item.target, item.kind == "compareMore" ? max(nums[0], nums[1]) : min(nums[0], nums[1]))
                     XCTAssertEqual(Set(item.choices), Set(nums))
+                case "add2", "add2Regroup":
+                    XCTAssertEqual(nums[0] + nums[1], item.target, item.equation)
+                    XCTAssertTrue(item.target <= 99)
+                    let carries = nums[0] % 10 + nums[1] % 10 >= 10
+                    XCTAssertEqual(carries, item.kind == "add2Regroup", item.equation)
+                    XCTAssertEqual(item.workspace.blocks, [nums[0], nums[1]])
+                case "sub2", "sub2Regroup":
+                    XCTAssertEqual(nums[0] - nums[1], item.target, item.equation)
+                    XCTAssertGreaterThan(item.target, 0)
+                    let borrows = nums[0] % 10 < nums[1] % 10
+                    XCTAssertEqual(borrows, item.kind == "sub2Regroup", item.equation)
+                case "tensDigit":
+                    XCTAssertEqual(nums[0] / 10, item.target)
+                case "onesDigit":
+                    XCTAssertEqual(nums[0] % 10, item.target)
                 default: break
                 }
+            }
+        }
+    }
+
+    /// A safe worked example must exist for every skill across many seeds, so a session never fails to teach.
+    func testANearbyExampleExistsForEverySkillAcrossManySeeds() throws {
+        for skill in try graph().skills {
+            for seed in UInt64(1)...1500 {
+                let item = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: Int(seed % 12), seed: seed)
+                let example = try ItemGenerators.nearby(of: item, generator: skill.generator, seed: seed)
+                XCTAssertFalse(example.allNumbers.contains(item.target), "\(skill.id) seed \(seed)")
             }
         }
     }

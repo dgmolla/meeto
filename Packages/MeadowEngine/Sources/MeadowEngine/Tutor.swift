@@ -86,6 +86,45 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
                     let g = ex.workspace.groups
                     return "Here is an example that is worked out: \(ex.workspace.total) take away \(g[1]) leaves \(ex.target)." + ready },
                 chips: ["Let me count", "I'm not sure"])
+        case "tensDigit", "onesDigit":
+            let tens = item.kind == "tensDigit"
+            return Script(
+                first: tens ? "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the tens?" : "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the ones?",
+                second: tens ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time.",
+                example: { ex in "Here is an example that is worked out: \(ex.operands[0]) has \(ex.operands[0] / 10) tens and \(ex.operands[0] % 10) ones." + ready },
+                chips: ["Let me count", "I'm not sure"])
+        case "add2":
+            return Script(
+                first: "Add the ones first. Then add the tens. What do you get when you put them together?",
+                second: "Count the little dots in both numbers. Then count the tall sticks in both numbers. Put the two counts together.",
+                example: { ex in
+                    let o = ex.operands
+                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(o[0] % 10 + o[1] % 10) and the tens make \((o[0] / 10 + o[1] / 10) * 10). Together that is \(ex.target)." + ready },
+                chips: ["Let me try", "I'm not sure"])
+        case "add2Regroup":
+            return Script(
+                first: "Add the ones first. Are there enough ones to make a new ten?",
+                second: "When the ones make ten or more, trade ten ones for a new tall stick. Then add the tall sticks.",
+                example: { ex in
+                    let o = ex.operands, ones = o[0] % 10 + o[1] % 10
+                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(ones). Trade ten of them for a new ten, so \(ones - 10) ones are left. The tens make \((o[0] / 10 + o[1] / 10 + 1) * 10), so the answer is \(ex.target)." + ready },
+                chips: ["Let me try", "I'm not sure"])
+        case "sub2":
+            return Script(
+                first: "Take away the ones first. Then take away the tens. What is left?",
+                second: "Take away the little dots first, then the tall sticks. Count what is left.",
+                example: { ex in
+                    let o = ex.operands
+                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). The ones leave \(o[0] % 10 - o[1] % 10) and the tens leave \((o[0] / 10 - o[1] / 10) * 10). So \(ex.target) is left." + ready },
+                chips: ["Let me try", "I'm not sure"])
+        case "sub2Regroup":
+            return Script(
+                first: "Look at the ones. Are there enough ones to take away? If not, what could you trade?",
+                second: "Trade a tall stick for ten little dots. Then take away the ones, and then the tens. Count what is left.",
+                example: { ex in
+                    let o = ex.operands, ones = o[0] % 10 + 10
+                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). There are not enough ones, so trade a ten for ten ones. That makes \(ones) ones, and \(ones - o[1] % 10) are left. The tens leave \((o[0] / 10 - 1 - o[1] / 10) * 10). So \(ex.target) is left." + ready },
+                chips: ["Let me try", "I'm not sure"])
         default: // fillTo
             return Script(
                 first: "Look at the empty spots. Can you count them out loud with me?",
