@@ -52,6 +52,11 @@ final class SessionFlowTests: XCTestCase {
         XCTFail("no wrong choice found")
     }
 
+    /// True if the text contains the answer as a whole number (so "10" does not contain "1").
+    func statesNumber(_ text: String, _ answer: Int) -> Bool {
+        text.components(separatedBy: CharacterSet.decimalDigits.inverted).contains("\(answer)")
+    }
+
     func progress() -> String { (app.otherElements["progressBar"].value as? String) ?? "" }
 
     /// Answers correctly through warm-up and the teach step until practice begins.
@@ -84,11 +89,11 @@ final class SessionFlowTests: XCTestCase {
         let answer = correctAnswer()!
         answerWrong()
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3), "the talk-through opens inside the session")
-        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"), "never states the answer")
+        XCTAssertFalse(statesNumber(app.staticTexts["tutorText"].label, answer), "never states the answer")
         XCTAssertEqual(app.staticTexts["equation"].label, equation, "same item")
         // A reply moves to the next, narrower question.
         app.buttons["tutorReply-0"].tap()
-        XCTAssertFalse(app.staticTexts["tutorText"].label.contains("\(answer)"))
+        XCTAssertFalse(statesNumber(app.staticTexts["tutorText"].label, answer))
         // Then the worked example, which offers "Try again".
         app.buttons["tutorReply-0"].tap()
         XCTAssertTrue(app.buttons["tutorReply-0"].label == "Try again" || app.staticTexts["tutorText"].label.contains("example"))
@@ -142,5 +147,44 @@ final class SessionFlowTests: XCTestCase {
         shot("08-do-it-alone")
         while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 3)); shot("09-close")
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 3)); shot("10-meadow")
+    }
+
+    // MARK: The meadow
+
+    /// A skill not yet checked is its own dotted seed and never looks passed.
+    func testMeadowNeverShowsAnUncheckedSkillAsPassed() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
+        app.launch()
+        app.buttons["homeMeadow"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        let passedStates: Set<String> = ["passedAlone", "mastered", "inReview"]
+        let count20 = app.staticTexts["flower-count20"].firstMatch
+        XCTAssertTrue(count20.waitForExistence(timeout: 3))
+        XCTAssertEqual(count20.value as? String, "notChecked")
+        for id in ["count20", "parts5", "make10"] {
+            let value = (app.staticTexts["flower-\(id)"].firstMatch.value as? String) ?? ""
+            XCTAssertFalse(passedStates.contains(value), "\(id) is \(value)")
+        }
+    }
+
+    /// After finishing, the meadow shows the skill that was passed, and it is not a menu.
+    func testMeadowAfterDoneShowsPassedSkillAndIsNotAMenu() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["flower-parts5"].firstMatch.value as? String, "passedAlone")
+        XCTAssertEqual(app.staticTexts["flower-make10"].firstMatch.value as? String, "current")
+        app.staticTexts["flower-make10"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].exists, "tapping a flower does not start a lesson")
+        XCTAssertFalse(app.buttons["startButton"].exists)
     }
 }

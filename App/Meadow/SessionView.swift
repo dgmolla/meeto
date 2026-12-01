@@ -3,7 +3,7 @@ import MeadowEngine
 
 struct SessionView: View {
     @ObservedObject var model: SessionModel
-    var onFinish: () -> Void
+    var onFinish: (Bool) -> Void
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -279,7 +279,7 @@ struct TutorSheet: View {
 
 struct CloseView: View {
     @ObservedObject var model: SessionModel
-    var onFinish: () -> Void
+    var onFinish: (Bool) -> Void
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
@@ -295,10 +295,14 @@ struct CloseView: View {
                 }
             }
             Spacer()
-            Button("Bye for today") { onFinish() }
+            Button("See my meadow") { onFinish(true) }
                 .buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                .accessibilityIdentifier("meadowButton")
+            Button("Bye for today") { onFinish(false) }
+                .font(.rounded(18, .heavy)).foregroundColor(Theme.greenEdge)
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("byeButton")
-                .padding(.bottom, 24)
+                .padding(.bottom, 16)
         }
         .padding(.horizontal, 20)
         .foregroundColor(Theme.ink)
