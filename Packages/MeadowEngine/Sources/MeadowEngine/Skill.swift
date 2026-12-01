@@ -91,10 +91,13 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     public var lastStreakDay: String?
     /// What "let's see where you are" found, once the kid has done it. Nil for a kid who has not.
     public var placement: PlacementResult?
+    /// Stickers, the growing flower, finished days and parent-granted rest days.
+    public var rewards: RewardBook
 
-    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil) {
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil, rewards: RewardBook = RewardBook()) {
         self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
-        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement; self.rewards = rewards
+        self.rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)   // a stored run is rebuilt as finished days
     }
 
     /// A kid needs placement until it has run, unless they already have progress (older profiles).
@@ -110,6 +113,8 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         lastStreakDay = try c.decodeIfPresent(String.self, forKey: .lastStreakDay)
         placement = try c.decodeIfPresent(PlacementResult.self, forKey: .placement)
+        rewards = try c.decodeIfPresent(RewardBook.self, forKey: .rewards) ?? RewardBook()
+        rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)
     }
 }
 

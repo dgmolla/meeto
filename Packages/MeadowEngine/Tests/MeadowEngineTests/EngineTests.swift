@@ -198,8 +198,8 @@ final class EngineTests: XCTestCase {
     func testMissingTheCheckStaysOnTheSkillWithNoStreakPenalty() throws {
         var p = ChildProfile(nickname: "N", records: [
             "count20": SkillRecord(state: .passedAlone), "parts5": SkillRecord(state: .passedAlone, lastCheck: Date()),
-            "make10": SkillRecord(state: .current, lastCheck: Date())], streak: 4)
-        p.streak = 4
+            "make10": SkillRecord(state: .current, lastCheck: Date())], streak: 4,
+            lastStreakDay: Rewards.dayKey(Calendar.current.date(byAdding: .day, value: -1, to: Date())!))
         let s = try makeSession(profile: p)
         try runWholeSession(s) { self.wrongAnswer(for: $0) }
         XCTAssertFalse(s.summary!.passedAlone)
