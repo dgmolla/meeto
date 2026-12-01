@@ -248,4 +248,40 @@ final class EngineTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         XCTAssertEqual(try JSONDecoder().decode(ChildProfile.self, from: data), p)
     }
+
+    func testCheckItemsAreFreshAndDistinctFromPractice() throws {
+        let g = try graph()
+        for seed in 0..<100 {
+            let s = try SessionEngine(skill: g.skill("make10")!, graph: g, profile: PlacementStub.synthetic(), seed: UInt64(seed))
+            try s.begin()
+            if s.phase == .warmUp { while s.phase == .warmUp { try s.submit(rightAnswer(for: s.currentItem!)) } }
+            if s.phase == .teach { try s.finishTeach() }
+            var practice: [String] = []
+            while s.phase == .practice { practice.append(s.currentItem!.equation); try s.submit(rightAnswer(for: s.currentItem!)) }
+            var check: [String] = []
+            while s.phase == .doItAlone { check.append(s.currentItem!.equation); try s.submit(rightAnswer(for: s.currentItem!)) }
+            XCTAssertTrue(Set(practice).isDisjoint(with: check), "seed \(seed)")
+            XCTAssertEqual(Set(check).count, check.count, "seed \(seed)")
+        }
+    }
+
+    func testTeachAppearsAgainAfterAMissedCheckButNotAfterAPass() throws {
+        let missed = try makeSession()
+        try runWholeSession(missed) { self.wrongAnswer(for: $0) }
+        XCTAssertEqual(missed.profile.records["make10"]?.shaky, true)
+        let g = try graph()
+        let next = try SessionEngine(skill: g.skill("make10")!, graph: g, profile: missed.profile, seed: 9)
+        XCTAssertNotNil(next.teachExample, "teach again for a skill that was shaky")
+
+        let passed = try makeSession()
+        try runWholeSession(passed) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(passed.profile.records["make10"]?.shaky, false)
+        XCTAssertNil(try SessionEngine(skill: g.skill("make10")!, graph: g, profile: passed.profile, seed: 9).teachExample)
+    }
+
+    func testAProfileSavedBeforeTheShakyFieldStillDecodes() throws {
+        let json = #"{"nickname":"N","streak":0,"records":{"parts5":{"state":"current"}}}"#.data(using: .utf8)!
+        let p = try JSONDecoder().decode(ChildProfile.self, from: json)
+        XCTAssertEqual(p.records["parts5"]?.shaky, false)
+    }
 }

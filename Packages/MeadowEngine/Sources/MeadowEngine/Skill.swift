@@ -28,8 +28,20 @@ public struct SkillRecord: Codable, Equatable {
     public var state: SkillState
     public var lastCheck: Date?
     public var reviewDue: Date?
-    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil) {
-        self.state = state; self.lastCheck = lastCheck; self.reviewDue = reviewDue
+    /// True after a missed do-it-alone check, so the next session teaches again before practice.
+    public var shaky: Bool
+
+    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil, shaky: Bool = false) {
+        self.state = state; self.lastCheck = lastCheck; self.reviewDue = reviewDue; self.shaky = shaky
+    }
+
+    // Older stored profiles have no `shaky` key.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        state = try c.decode(SkillState.self, forKey: .state)
+        lastCheck = try c.decodeIfPresent(Date.self, forKey: .lastCheck)
+        reviewDue = try c.decodeIfPresent(Date.self, forKey: .reviewDue)
+        shaky = try c.decodeIfPresent(Bool.self, forKey: .shaky) ?? false
     }
 }
 

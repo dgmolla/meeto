@@ -66,10 +66,21 @@ public final class SessionEngine {
         for i in 0..<config.practiceItems {
             practiceItems.append(try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: i, seed: seed))
         }
+        // The do-it-alone check uses fresh items: none repeats a practice item or another check item.
+        var seen = Set(practiceItems.map(\.equation))
+        var attempt: UInt64 = 0
         for i in 0..<skill.doItAlone.items {
-            checkItems.append(try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 100 + i, seed: seed &+ 29))
+            var candidate: Item
+            repeat {
+                candidate = try ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: 100 + i, seed: seed &+ 29 &+ attempt &* 104_729)
+                attempt += 1
+            } while seen.contains(candidate.equation) && attempt < 200
+            seen.insert(candidate.equation)
+            checkItems.append(candidate)
         }
-        if profile.records[skill.id]?.lastCheck == nil, let first = practiceItems.first {
+        // Teach only when the skill is new or was shaky.
+        let record = profile.records[skill.id]
+        if record?.lastCheck == nil || record?.shaky == true, let first = practiceItems.first {
             teachExample = try ItemGenerators.nearby(of: first, generator: skill.generator, seed: seed)
         }
     }
@@ -181,6 +192,7 @@ public final class SessionEngine {
         let total = practiceItems.count + checkItems.count
         var record = profile.records[skill.id] ?? SkillRecord(state: .current)
         record.lastCheck = now()
+        record.shaky = !passed
         if passed, record.state == .current || record.state == .notChecked { record.state = .passedAlone }
         profile.records[skill.id] = record
         // Finishing the day counts, whatever the check said. A miss costs no streak.
