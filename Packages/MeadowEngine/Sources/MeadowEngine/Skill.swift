@@ -93,10 +93,12 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     public var placement: PlacementResult?
     /// Stickers, the growing flower, finished days and parent-granted rest days.
     public var rewards: RewardBook
+    /// The parent loop for this kid: plan, misses, what the grown-up did. On this device only.
+    public var loop: LoopState
 
-    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil, rewards: RewardBook = RewardBook()) {
+    public init(id: String = UUID().uuidString, nickname: String, ageGuess: Int? = nil, records: [String: SkillRecord] = [:], streak: Int = 0, lastStreakDay: String? = nil, placement: PlacementResult? = nil, rewards: RewardBook = RewardBook(), loop: LoopState = LoopState()) {
         self.id = id; self.nickname = nickname; self.ageGuess = ageGuess
-        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement; self.rewards = rewards
+        self.records = records; self.streak = streak; self.lastStreakDay = lastStreakDay; self.placement = placement; self.rewards = rewards; self.loop = loop
         self.rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)   // a stored run is rebuilt as finished days
     }
 
@@ -115,6 +117,7 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
         placement = try c.decodeIfPresent(PlacementResult.self, forKey: .placement)
         rewards = try c.decodeIfPresent(RewardBook.self, forKey: .rewards) ?? RewardBook()
         rewards.migrateLegacyStreak(count: streak, lastDay: lastStreakDay)
+        loop = try c.decodeIfPresent(LoopState.self, forKey: .loop) ?? LoopState()
     }
 }
 

@@ -276,6 +276,7 @@ public final class SessionEngine {
         let sentence = passed
             ? "\(firstTry) of \(total), passed \(skill.parentName) on their own."
             : "\(firstTry) of \(total), still working on \(skill.parentName)."
+        profile.recordDoneForParent(sentence: sentence, now: now())
         summary = SessionSummary(firstTryCorrect: firstTry, totalItems: total, passedAlone: passed, parentSentence: sentence, streak: profile.streak, earned: earned)
         return .close
     }

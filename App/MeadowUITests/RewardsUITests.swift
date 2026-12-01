@@ -58,6 +58,8 @@ final class RewardsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
         let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
         app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.buttons["open-Maya"].waitForExistence(timeout: 5))
+        app.buttons["open-Maya"].tap()
         XCTAssertTrue(app.buttons["rest-Maya"].waitForExistence(timeout: 5))
         app.buttons["rest-Maya"].tap()
         XCTAssertTrue(app.staticTexts["restGranted-Maya"].waitForExistence(timeout: 3))

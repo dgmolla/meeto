@@ -18,9 +18,9 @@ final class SessionModel: ObservableObject {
     var onCompleted: ((ChildProfile) -> Void)?
     private let engine: SessionEngine
 
-    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64) throws {
+    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64, config: SessionConfig = SessionConfig()) throws {
         self.skill = skill
-        self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, seed: seed)
+        self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed)
         sync()
     }
 
