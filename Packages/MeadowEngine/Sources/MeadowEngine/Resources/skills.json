@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "count20",
+      "kidName": "Counting",
+      "parentName": "Count objects to 20",
+      "prerequisites": [],
+      "itemTypes": ["workspaceTap"],
+      "generator": "countObjects",
+      "doItAlone": { "items": 3, "required": 3 }
+    },
+    {
+      "id": "parts5",
+      "kidName": "Parts of 5",
+      "parentName": "Parts of 5",
+      "prerequisites": ["count20"],
+      "itemTypes": ["multipleChoice"],
+      "generator": "partsOfFive",
+      "doItAlone": { "items": 3, "required": 3 }
+    },
+    {
+      "id": "make10",
+      "kidName": "Making 10",
+      "parentName": "Make 10",
+      "prerequisites": ["parts5"],
+      "itemTypes": ["multipleChoice"],
+      "generator": "makeTen",
+      "doItAlone": { "items": 3, "required": 3 }
+    }
+  ]
+}
