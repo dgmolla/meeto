@@ -194,6 +194,21 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["startButton"].exists)
     }
 
+    /// The daily plan: a due skill comes back as warm-up, and a clean recall makes it mastered.
+    func testColdRecallMastersTheSkill() {
+        startSession()
+        XCTAssertTrue(app.staticTexts["From yesterday"].waitForExistence(timeout: 5), "a passed skill with no review date is due")
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["flower-count20"].firstMatch.value as? String, "mastered", "recalled with no help")
+    }
+
     // MARK: The v1 track, facts within 20
 
     /// Plays a whole session on a skill, answering from what is on screen, and reaches Done.

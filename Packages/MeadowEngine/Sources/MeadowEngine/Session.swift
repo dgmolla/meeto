@@ -7,7 +7,13 @@ public enum SessionPhase: String, Equatable {
 public struct SessionConfig {
     /// Placeholders. Counts and thresholds are tuned in the pilot, not guessed here.
     public var practiceItems = 5
-    public var maxWarmUpItems = 1
+    public var maxWarmUpItems = 2
+    /// A shaky warm-up shrinks today's new work to this many practice items, so the session still finishes.
+    public var shrunkPracticeItems = 3
+    /// A kid who gets this many practice items right first try in a row at the start is flying: on to the check.
+    public var flyingAfter = 3
+    /// This many missed do-it-alone checks in a row step the plan back one prerequisite.
+    public var stepBackAfterMisses = 2
     public init() {}
 }
 
@@ -39,6 +45,7 @@ public final class SessionEngine {
     private let policy: TutorPolicy
     private let seed: UInt64
     private let now: () -> Date
+    private let config: SessionConfig
 
     private var warmUpItems: [Item] = []
     private var practiceItems: [Item] = []
@@ -49,6 +56,10 @@ public final class SessionEngine {
     private var attempts: [Answer] = []
     private var turns: [TutorTurn] = []
     private var itemHadWrong = false
+    private var usedHint = false
+    /// Warm-up and practice bookkeeping for the plan's adjustments.
+    private var warmUpShaky = false
+    private var practiceAllClean = true
 
     private var firstTry = 0
     private var checkCorrect = 0
@@ -59,7 +70,8 @@ public final class SessionEngine {
         self.skill = skill; self.graph = graph; self.profile = profile
         self.policy = policy; self.seed = seed; self.now = now
         // Warm-up: review items from skills already passed, not today's skill.
-        let reviewSkills = graph.skills.filter { $0.id != skill.id && graph.state(of: $0.id, in: profile).countsAsPassed }
+        self.config = config
+        let reviewSkills = graph.dueReviewSkills(for: profile, now: now()).filter { $0.id != skill.id }
         for (i, review) in reviewSkills.prefix(config.maxWarmUpItems).enumerated() {
             warmUpItems.append(try ItemGenerators.make(generator: review.generator, skillId: review.id, index: i, seed: seed &+ 11))
         }
@@ -121,6 +133,8 @@ public final class SessionEngine {
             else if teachExample != nil { phase = .teach }
             else { phase = .practice }
         case .warmUp:
+            // Shaky review today means less new work today, so the session still finishes.
+            if warmUpShaky { practiceItems = Array(practiceItems.prefix(config.shrunkPracticeItems)) }
             phase = teachExample != nil ? .teach : .practice
         case .teach: phase = .practice
         case .practice: phase = checkItems.isEmpty ? finishSession() : .doItAlone
@@ -129,7 +143,7 @@ public final class SessionEngine {
         }
     }
 
-    private func resetItemState() { attempts = []; turns = []; itemHadWrong = false }
+    private func resetItemState() { attempts = []; turns = []; itemHadWrong = false; usedHint = false }
 
     // MARK: Answers and the hint ladder
 
@@ -137,6 +151,16 @@ public final class SessionEngine {
     public func submit(_ answer: Answer) throws -> SubmitOutcome {
         guard let item = currentItem else { throw EngineError.invalidPhase }
         if item.check(answer) {
+            if phase == .warmUp {
+                // Cold recall: only an answer with no wrong try and no hint counts as remembered.
+                let remembered = !itemHadWrong && !usedHint
+                if !remembered { warmUpShaky = true }
+                if var record = profile.records[item.skillId] {
+                    record.applyColdRecall(success: remembered, at: now(), intervalsInDays: ReviewSchedule.intervalsInDays)
+                    profile.records[item.skillId] = record
+                }
+            }
+            if phase == .practice, itemHadWrong || usedHint { practiceAllClean = false }   // a hint is help: not flying
             if phase == .practice, !itemHadWrong { firstTry += 1 }
             if phase == .doItAlone, !itemHadWrong { checkCorrect += 1; firstTry += 1 }
             completed += 1
@@ -156,6 +180,7 @@ public final class SessionEngine {
     /// The `?` button. Returns the next rung, or nil where no hint exists (the do-it-alone check).
     public func requestHint() throws -> TutorTurn? {
         guard hintAvailable else { return nil }
+        usedHint = true
         return try tutorTurn()
     }
 
@@ -182,6 +207,11 @@ public final class SessionEngine {
         case .doItAlone: count = checkItems.count
         default: return
         }
+        // Flying: the first few practice items all right first try move the kid on to the check sooner.
+        if phase == .practice, practiceAllClean, cursor == config.flyingAfter, cursor < practiceItems.count {
+            practiceItems = Array(practiceItems.prefix(cursor))
+            advanceFrom(.practice); return
+        }
         if cursor >= count { advanceFrom(phase) }
     }
 
@@ -197,8 +227,26 @@ public final class SessionEngine {
         let total = practiceItems.count + checkItems.count
         var record = profile.records[skill.id] ?? SkillRecord(state: .current)
         record.lastCheck = now()
-        record.shaky = !passed
-        if passed, record.state == .current || record.state == .notChecked { record.state = .passedAlone }
+        if record.state.countsAsPassed {
+            // Extra practice on a due review skill: the check is its cold recall.
+            record.applyColdRecall(success: passed, at: now(), intervalsInDays: ReviewSchedule.intervalsInDays)
+        } else {
+            record.shaky = !passed
+            if passed {
+                record.state = .passedAlone; record.missedChecks = 0; record.reviewCount = 0
+                record.reviewDue = Calendar.current.date(byAdding: .day, value: ReviewSchedule.intervalsInDays[0], to: now())
+            } else {
+                record.missedChecks += 1
+            }
+        }
+        // Struggling: enough misses in a row step the plan back one prerequisite, to be taught again.
+        if !passed, record.state == .current, record.missedChecks >= config.stepBackAfterMisses,
+           let back = skill.prerequisites.first(where: { profile.records[$0]?.state.countsAsPassed ?? false }) {
+            var earlier = profile.records[back] ?? SkillRecord(state: .current)
+            earlier.state = .current; earlier.shaky = true; earlier.reviewDue = nil; earlier.reviewCount = 0
+            profile.records[back] = earlier
+            record.missedChecks = 0
+        }
         profile.records[skill.id] = record
         // Passing adds a tiny next step: skills whose prerequisites are now all passed become current tomorrow.
         // A skill with no record stays "not checked yet" until then; it is never shown as passed.
@@ -224,8 +272,7 @@ extension ChildProfile {
     /// current, without anything being lost.
     public mutating func recordColdRecall(skillId: String, correct: Bool, at date: Date = Date()) {
         guard var record = records[skillId], record.state.countsAsPassed else { return }
-        record.state = correct ? .mastered : .current
-        record.lastCheck = date
+        record.applyColdRecall(success: correct, at: date, intervalsInDays: ReviewSchedule.intervalsInDays)
         records[skillId] = record
     }
 }

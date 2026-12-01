@@ -32,9 +32,14 @@ public struct SkillRecord: Codable, Equatable {
     public var reviewDue: Date?
     /// True after a missed do-it-alone check, so the next session teaches again before practice.
     public var shaky: Bool
+    /// How many cold-recall checks the skill has passed in a row. Picks the next review interval.
+    public var reviewCount: Int
+    /// Do-it-alone checks missed in a row on this skill. Enough misses step the plan back one prerequisite.
+    public var missedChecks: Int
 
-    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil, shaky: Bool = false) {
+    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil, shaky: Bool = false, reviewCount: Int = 0, missedChecks: Int = 0) {
         self.state = state; self.lastCheck = lastCheck; self.reviewDue = reviewDue; self.shaky = shaky
+        self.reviewCount = reviewCount; self.missedChecks = missedChecks
     }
 
     // Older stored profiles have no `shaky` key.
@@ -44,7 +49,30 @@ public struct SkillRecord: Codable, Equatable {
         lastCheck = try c.decodeIfPresent(Date.self, forKey: .lastCheck)
         reviewDue = try c.decodeIfPresent(Date.self, forKey: .reviewDue)
         shaky = try c.decodeIfPresent(Bool.self, forKey: .shaky) ?? false
+        reviewCount = try c.decodeIfPresent(Int.self, forKey: .reviewCount) ?? 0
+        missedChecks = try c.decodeIfPresent(Int.self, forKey: .missedChecks) ?? 0
     }
+
+    /// A cold-recall result. Passing with no help makes the skill mastered and schedules the next, longer
+    /// review. Failing moves it back to current, with nothing lost and nobody punished.
+    public mutating func applyColdRecall(success: Bool, at date: Date, intervalsInDays: [Int]) {
+        lastCheck = date
+        if success {
+            state = .mastered; shaky = false; missedChecks = 0
+            let days = intervalsInDays.isEmpty ? 3 : intervalsInDays[min(reviewCount + 1, intervalsInDays.count - 1)]   // entry 0 was the wait before the first cold recall
+            reviewDue = Calendar.current.date(byAdding: .day, value: days, to: date)
+            reviewCount += 1
+        } else {
+            state = .current; shaky = true; reviewCount = 0; reviewDue = nil
+        }
+    }
+}
+
+/// Spaced-review timing. Placeholders: the real intervals are tuned in the pilot, not guessed here.
+public enum ReviewSchedule {
+    /// Days until a skill is due again, by how many cold recalls it has passed in a row. The first
+    /// entry is the wait before the first cold recall.
+    public static let intervalsInDays = [3, 7, 21, 60]
 }
 
 /// One child's local profile. Synthetic data only in v0; nothing leaves the device.
@@ -176,17 +204,32 @@ public struct SkillGraph {
 
     /// The state to show for a skill. A skill with no record is `notChecked` unless a prerequisite
     /// is known to be unmet, in which case it is `locked`. Unchecked skills are never shown as passed.
-    public func state(of id: String, in profile: ChildProfile) -> SkillState {
+    public func state(of id: String, in profile: ChildProfile, now: Date = Date()) -> SkillState {
         guard let skill = byId[id] else { return .notChecked }
-        if let record = profile.records[id] { return record.state }
+        if let record = profile.records[id] {
+            // A passed or mastered skill whose review date has come shows as "in review" (a watered flower).
+            if record.state == .passedAlone || record.state == .mastered, let due = record.reviewDue, due <= now { return .inReview }
+            return record.state
+        }
         let prereqsPassed = skill.prerequisites.allSatisfy { profile.records[$0]?.state.countsAsPassed ?? false }
         if !skill.prerequisites.isEmpty && !prereqsPassed { return .locked }
         return .notChecked
     }
 
-    /// The skill to practice today: the first skill, in graph order, that is `current`.
-    public func todaySkill(for profile: ChildProfile) -> Skill? {
-        skills.first { state(of: $0.id, in: profile) == .current }
+    /// Passed skills that are due again, most overdue first. A passed skill with no review date yet is due.
+    public func dueReviewSkills(for profile: ChildProfile, now: Date = Date()) -> [Skill] {
+        let due: [(Skill, Date)] = skills.compactMap { skill in
+            guard let record = profile.records[skill.id], record.state.countsAsPassed else { return nil }
+            if let when = record.reviewDue { return when <= now ? (skill, when) : nil }
+            return (skill, .distantPast)
+        }
+        return due.enumerated().sorted { ($0.element.1, $0.offset) < ($1.element.1, $1.offset) }.map(\.element.0)
+    }
+
+    /// The skill to practice today: the first skill, in graph order, that is `current`. When nothing is
+    /// current (everything reachable is passed), the most overdue review skill, so review never runs dry.
+    public func todaySkill(for profile: ChildProfile, now: Date = Date()) -> Skill? {
+        skills.first { state(of: $0.id, in: profile, now: now) == .current } ?? dueReviewSkills(for: profile, now: now).first
     }
 }
 
