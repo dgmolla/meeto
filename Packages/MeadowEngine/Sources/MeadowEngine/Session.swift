@@ -195,6 +195,14 @@ public final class SessionEngine {
         record.shaky = !passed
         if passed, record.state == .current || record.state == .notChecked { record.state = .passedAlone }
         profile.records[skill.id] = record
+        // Passing adds a tiny next step: skills whose prerequisites are now all passed become current tomorrow.
+        // A skill with no record stays "not checked yet" until then; it is never shown as passed.
+        if passed {
+            for next in graph.skills where profile.records[next.id] == nil && !next.prerequisites.isEmpty
+                && next.prerequisites.allSatisfy({ profile.records[$0]?.state.countsAsPassed ?? false }) {
+                profile.records[next.id] = SkillRecord(state: .current)
+            }
+        }
         // Finishing the day counts, whatever the check said. A miss costs no streak.
         profile.streak += 1
         let sentence = passed

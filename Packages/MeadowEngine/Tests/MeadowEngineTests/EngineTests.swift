@@ -284,4 +284,18 @@ final class EngineTests: XCTestCase {
         let p = try JSONDecoder().decode(ChildProfile.self, from: json)
         XCTAssertEqual(p.records["parts5"]?.shaky, false)
     }
+
+    func testPassingAddsTheNextStepAndAMissDoesNot() throws {
+        let g = try graph()
+        let start = PlacementStub.synthetic()   // count20 passed, parts5 current, make10 not checked
+        let passed = try SessionEngine(skill: g.skill("parts5")!, graph: g, profile: start, seed: 4)
+        try runWholeSession(passed) { self.rightAnswer(for: $0) }
+        XCTAssertEqual(passed.profile.records["make10"]?.state, .current)
+        XCTAssertEqual(g.todaySkill(for: passed.profile)?.id, "make10")
+
+        let missed = try SessionEngine(skill: g.skill("parts5")!, graph: g, profile: start, seed: 4)
+        try runWholeSession(missed) { self.wrongAnswer(for: $0) }
+        XCTAssertNil(missed.profile.records["make10"])
+        XCTAssertEqual(g.todaySkill(for: missed.profile)?.id, "parts5")
+    }
 }

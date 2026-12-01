@@ -1,0 +1,186 @@
+import SwiftUI
+import MeadowEngine
+
+/// The skill graph as a meadow of flowers. A flower is a skill, a path of stepping stones is a dependency.
+/// State is shown by growth, never by locks or grey-out. A skill not yet checked is its own dotted seed
+/// and never looks passed. The meadow is not a menu: tapping a flower only says its name.
+struct MeadowView: View {
+    let graph: SkillGraph
+    let profile: ChildProfile
+    var onClose: () -> Void
+
+    private let positions: [String: CGPoint] = [
+        "count20": CGPoint(x: 0.50, y: 0.78),
+        "parts5": CGPoint(x: 0.28, y: 0.52),
+        "make10": CGPoint(x: 0.60, y: 0.24),
+    ]
+    private let petals: [String: Color] = [
+        "count20": Color(red: 0.95, green: 0.55, blue: 0.51),
+        "parts5": Color(red: 0.78, green: 0.71, blue: 0.94),
+        "make10": Color(red: 0.97, green: 0.81, blue: 0.35),
+    ]
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Color(red: 0.75, green: 0.89, blue: 0.64)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            GeometryReader { geo in
+                let size = CGSize(width: geo.size.width, height: max(geo.size.height - 150, 560))
+                ZStack {
+                    paths(in: size)
+                    ForEach(graph.skills) { skill in
+                        if let p = positions[skill.id] {
+                            FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petals[skill.id] ?? .pink, isToday: graph.todaySkill(for: profile)?.id == skill.id)
+                                .position(x: size.width * p.x, y: size.height * p.y)
+                        }
+                    }
+                    Text("More to grow").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.85)))
+                        .position(x: size.width * 0.5, y: 18)
+                        .accessibilityHidden(true)
+                }
+                .frame(width: size.width, height: size.height)
+                .padding(.top, 86)
+            }
+            VStack {
+                Text("Your meadow").font(.rounded(22, .heavy)).foregroundColor(Theme.ink)
+                    .padding(.horizontal, 20).padding(.vertical, 8).background(Capsule().fill(Theme.paper)).shadow(color: .black.opacity(0.1), radius: 6, y: 3)
+                    .accessibilityIdentifier("meadowTitle")
+                Spacer()
+                Button("Back") { onClose() }.buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                    .accessibilityIdentifier("meadowBack").padding(.horizontal, 20).padding(.bottom, 24)
+            }.padding(.top, 8)
+        }
+    }
+
+    /// Stepping stones between a skill and each of its prerequisites. Forks and joins follow the skill graph.
+    private func paths(in size: CGSize) -> some View {
+        ForEach(graph.skills) { skill in
+            ForEach(skill.prerequisites, id: \.self) { pre in
+                if let a = positions[pre], let b = positions[skill.id] {
+                    let done = graph.state(of: pre, in: profile).countsAsPassed
+                    StepStones(from: CGPoint(x: size.width * a.x, y: size.height * a.y - 12),
+                               to: CGPoint(x: size.width * b.x, y: size.height * b.y - 12), done: done)
+                }
+            }
+        }
+    }
+}
+
+struct StepStones: View {
+    var from: CGPoint
+    var to: CGPoint
+    var done: Bool
+    var body: some View {
+        let mid = CGPoint(x: (from.x + to.x) / 2 + (to.x > from.x ? -24 : 24), y: (from.y + to.y) / 2)
+        ForEach(1..<7, id: \.self) { i in
+            let t = CGFloat(i) / 7
+            let x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * mid.x + t * t * to.x
+            let y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * mid.y + t * t * to.y
+            Ellipse().fill(done ? Color(red: 0.95, green: 0.86, blue: 0.63) : Color(red: 0.91, green: 0.86, blue: 0.72))
+                .frame(width: 22, height: 14)
+                .shadow(color: Color(red: 0.80, green: 0.73, blue: 0.49), radius: 0, x: 0, y: 3)
+                .position(x: x, y: y)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct FlowerNode: View {
+    let skill: Skill
+    let state: SkillState
+    let petal: Color
+    let isToday: Bool
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if isToday { Text("today").font(.rounded(13, .heavy)).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
+            FlowerArt(state: state, petal: petal).frame(width: 74, height: 96)
+            Text(skill.kidName).font(.rounded(14, .heavy)).foregroundColor(Theme.ink)
+                .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Theme.paper))
+                .overlay(Capsule().stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
+        }
+        .onTapGesture { Speaker.shared.say(skill.kidName) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(skill.kidName)
+        .accessibilityValue(state.rawValue)
+        .accessibilityIdentifier("flower-\(skill.id)")
+        .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+/// One flower per state: growth, never a lock or a grey-out.
+struct FlowerArt: View {
+    let state: SkillState
+    let petal: Color
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            switch state {
+            case .mastered: bloom(radius: 14, ring: 16); bee
+            case .passedAlone: bloom(radius: 12, ring: 14)
+            case .inReview: bloom(radius: 12, ring: 14); drop
+            case .current: glow; bud
+            case .locked: mound
+            case .notChecked: dottedSeed
+            }
+        }
+    }
+
+    private var stem: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.25, green: 0.60, blue: 0.32)).frame(width: 5, height: 46)
+            Ellipse().fill(Color(red: 0.43, green: 0.73, blue: 0.39)).frame(width: 22, height: 10).rotationEffect(.degrees(-25)).offset(x: -13, y: -14)
+            Ellipse().fill(Color(red: 0.43, green: 0.73, blue: 0.39)).frame(width: 22, height: 10).rotationEffect(.degrees(25)).offset(x: 14, y: -22)
+        }
+    }
+
+    private func bloom(radius: CGFloat, ring: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            stem
+            ZStack {
+                ForEach(0..<6) { i in
+                    Circle().fill(petal).frame(width: radius * 1.9, height: radius * 1.9)
+                        .offset(x: ring * CGFloat(cos(Double(i) * .pi / 3)), y: ring * CGFloat(sin(Double(i) * .pi / 3)))
+                }
+                Circle().fill(Theme.butter).frame(width: radius * 1.7, height: radius * 1.7)
+            }.offset(y: -44)
+        }
+    }
+
+    private var bee: some View {
+        GuideView(size: 26).offset(x: 24, y: -86)
+    }
+
+    private var drop: some View {
+        Image(systemName: "drop.fill").foregroundColor(Color(red: 0.56, green: 0.82, blue: 0.93)).font(.system(size: 20)).offset(x: 26, y: -84)
+    }
+
+    private var glow: some View {
+        Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.95, blue: 0.69), Color(red: 1, green: 0.95, blue: 0.69).opacity(0)], center: .center, startRadius: 2, endRadius: 40))
+            .frame(width: 84, height: 84).offset(y: -34)
+    }
+
+    private var bud: some View {
+        ZStack(alignment: .bottom) {
+            stem
+            Capsule().fill(Color(red: 0.56, green: 0.82, blue: 0.54)).frame(width: 24, height: 38)
+                .overlay(Capsule().stroke(Color(red: 0.31, green: 0.65, blue: 0.38), lineWidth: 2))
+                .overlay(alignment: .top) { Capsule().fill(petal).frame(width: 14, height: 14) }
+                .offset(y: -42)
+        }
+    }
+
+    private var mound: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse().fill(Color(red: 0.72, green: 0.54, blue: 0.35)).frame(width: 60, height: 22).offset(y: 6)
+            Ellipse().fill(Color(red: 0.82, green: 0.64, blue: 0.44)).frame(width: 60, height: 22)
+            Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 12, height: 22).offset(y: -12)
+        }.offset(y: -4)
+    }
+
+    private var dottedSeed: some View {
+        Circle().strokeBorder(Color(red: 0.43, green: 0.37, blue: 0.24), style: StrokeStyle(lineWidth: 3, dash: [3, 5]))
+            .frame(width: 40, height: 40).offset(y: -10)
+    }
+}
