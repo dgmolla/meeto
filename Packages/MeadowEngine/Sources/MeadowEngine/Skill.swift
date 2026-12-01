@@ -63,7 +63,29 @@ public struct SkillGraph {
 
     public init(skills: [Skill]) {
         self.skills = skills
-        self.byId = Dictionary(uniqueKeysWithValues: skills.map { ($0.id, $0) })
+        // The first skill wins on a duplicate id; `validate()` reports duplicates instead of crashing.
+        self.byId = Dictionary(skills.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Checks content before it is used: unique ids, known prerequisites, and no cycles.
+    public func validate() throws {
+        var seen = Set<String>()
+        for s in skills {
+            if !seen.insert(s.id).inserted { throw EngineError.invalidContent("duplicate skill id \(s.id)") }
+        }
+        for s in skills {
+            for p in s.prerequisites where byId[p] == nil { throw EngineError.invalidContent("\(s.id) has unknown prerequisite \(p)") }
+        }
+        enum Mark { case visiting, done }
+        var marks: [String: Mark] = [:]
+        func visit(_ id: String) throws {
+            if marks[id] == .done { return }
+            if marks[id] == .visiting { throw EngineError.invalidContent("prerequisite cycle at \(id)") }
+            marks[id] = .visiting
+            for p in byId[id]?.prerequisites ?? [] { try visit(p) }
+            marks[id] = .done
+        }
+        for s in skills { try visit(s.id) }
     }
 
     public static func loadBundled() throws -> SkillGraph {
@@ -72,7 +94,9 @@ public struct SkillGraph {
         }
         struct File: Codable { let version: Int; let skills: [Skill] }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
-        return SkillGraph(skills: file.skills)
+        let graph = SkillGraph(skills: file.skills)
+        try graph.validate()
+        return graph
     }
 
     public func skill(_ id: String) -> Skill? { byId[id] }
@@ -96,6 +120,7 @@ public struct SkillGraph {
 public enum EngineError: Error, Equatable {
     case missingContent(String)
     case unknownGenerator(String)
+    case invalidContent(String)
     case invalidPhase
 }
 

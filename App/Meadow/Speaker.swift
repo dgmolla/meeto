@@ -26,7 +26,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synth.speak(u)
     }
 
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        if !synthesizer.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { release(synthesizer) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { release(synthesizer) }
+
+    /// Deactivate once nothing is speaking, so other audio is not left ducked.
+    private func release(_ synthesizer: AVSpeechSynthesizer) {
+        DispatchQueue.main.async {
+            if !synthesizer.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        }
     }
 }

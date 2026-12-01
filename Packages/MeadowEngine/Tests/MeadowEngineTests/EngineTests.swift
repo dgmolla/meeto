@@ -316,4 +316,19 @@ final class EngineTests: XCTestCase {
         try runWholeSession(nextDay) { self.rightAnswer(for: $0) }
         XCTAssertEqual(nextDay.profile.streak, 2)
     }
+
+    // MARK: Content validation
+
+    private func skill(_ id: String, _ pre: [String] = []) -> Skill {
+        Skill(id: id, kidName: id, parentName: id, prerequisites: pre, itemTypes: [.multipleChoice], generator: "makeTen", doItAlone: DoItAloneSpec(items: 3, required: 3))
+    }
+
+    func testBundledGraphIsValid() throws { try graph().validate() }
+
+    func testValidationRejectsDuplicatesUnknownPrerequisitesAndCycles() throws {
+        XCTAssertThrowsError(try SkillGraph(skills: [skill("a"), skill("a")]).validate())
+        XCTAssertThrowsError(try SkillGraph(skills: [skill("a", ["zzz"])]).validate())
+        XCTAssertThrowsError(try SkillGraph(skills: [skill("a", ["b"]), skill("b", ["a"])]).validate())
+        XCTAssertNoThrow(try SkillGraph(skills: [skill("a"), skill("b", ["a"]), skill("c", ["a", "b"])]).validate())
+    }
 }
