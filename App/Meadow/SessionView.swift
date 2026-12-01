@@ -401,12 +401,12 @@ struct PlaceValueBlocks: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
             if hundreds > 0 {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
                     ForEach(0..<hundreds, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
                     }
-                }.frame(width: CGFloat(min(hundreds, 5)) * 25, alignment: .leading)
+                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
             }
             HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
                 ForEach(0..<tens, id: \.self) { _ in
