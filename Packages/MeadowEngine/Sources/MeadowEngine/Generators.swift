@@ -2,7 +2,7 @@ import Foundation
 
 /// Deterministic, seeded item generation. The same seed always gives the same items.
 public enum ItemGenerators {
-    public static let known: Set<String> = ["makeTen", "partsOfFive", "countObjects", "compare", "addWithin10", "subtractWithin10", "addMakeTen", "subtractWithin20"]
+    public static let known: Set<String> = ["makeTen", "partsOfFive", "countObjects", "compare", "addWithin10", "subtractWithin10", "addMakeTen", "subtractWithin20", "placeValue", "add2", "add2Regroup", "sub2", "sub2Regroup"]
 
     public static func make(generator: String, skillId: String, index: Int, seed: UInt64) throws -> Item {
         var rng = SeededGenerator(seed: seed &+ UInt64(index + 1) &* 7919)
@@ -19,8 +19,81 @@ public enum ItemGenerators {
         case "addMakeTen": return addition(kind: "addMakeTen", skillId: skillId, index: index, rng: &rng, avoiding: avoiding, sum: 11...20, minAddend: 2, crossTen: true)
         case "subtractWithin10": return subtraction(kind: "subtractWithin10", skillId: skillId, index: index, rng: &rng, avoiding: avoiding, from: 4...10)
         case "subtractWithin20": return subtraction(kind: "subtractWithin20", skillId: skillId, index: index, rng: &rng, avoiding: avoiding, from: 11...20)
+        case "placeValue": return placeValue(skillId: skillId, index: index, rng: &rng, avoiding: avoiding)
+        case "add2": return twoDigitAdd(regroup: false, skillId: skillId, index: index, rng: &rng, avoiding: avoiding)
+        case "add2Regroup": return twoDigitAdd(regroup: true, skillId: skillId, index: index, rng: &rng, avoiding: avoiding)
+        case "sub2": return twoDigitSub(regroup: false, skillId: skillId, index: index, rng: &rng, avoiding: avoiding)
+        case "sub2Regroup": return twoDigitSub(regroup: true, skillId: skillId, index: index, rng: &rng, avoiding: avoiding)
         default: throw EngineError.unknownGenerator(generator)
         }
+    }
+
+    /// Plausible wrong answers for a 2-digit result: off by one, off by ten, the digits swapped.
+    private static func plausible(answer: Int, rng: inout SeededGenerator) -> (choices: [Int], correct: Int) {
+        var pool = Set<Int>()
+        for d in [1, -1, 10, -10, 2, -2, 20, -20] { let v = answer + d; if v >= 0 && v != answer && v < 100 { pool.insert(v) } }
+        let swapped = (answer % 10) * 10 + answer / 10
+        if swapped != answer && answer >= 10 { pool.insert(swapped) }
+        var list = Array(pool).sorted(); list.shuffle(using: &rng)
+        var opts = Array(list.prefix(3)) + [answer]
+        opts.shuffle(using: &rng)
+        return (opts, opts.firstIndex(of: answer)!)
+    }
+
+    /// "How many tens (or ones) in n?", shown as blocks.
+    static func placeValue(skillId: String, index: Int, rng: inout SeededGenerator, avoiding: Set<Int>) -> Item {
+        var n: Int, askTens: Bool, answer: Int
+        repeat {
+            n = Int.random(in: 11...99, using: &rng)
+            askTens = Bool.random(using: &rng)
+            answer = askTens ? n / 10 : n % 10
+        } while n % 10 == n / 10 || avoiding.contains(answer) || avoiding.contains(n)
+        var pool = Array(0...9).filter { $0 != answer }; pool.shuffle(using: &rng)
+        var opts = Array(pool.prefix(3)) + [answer]; opts.shuffle(using: &rng)
+        return Item(
+            id: "\(skillId)-\(index)", skillId: skillId, kind: askTens ? "tensDigit" : "onesDigit", type: .multipleChoice,
+            prompt: askTens ? "How many tens?" : "How many ones?", equation: "\(n)",
+            workspace: Workspace(filled: n / 10, total: n, blocks: [n]),
+            choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
+    }
+
+    /// 2-digit add, with or without carrying the ones.
+    static func twoDigitAdd(regroup: Bool, skillId: String, index: Int, rng: inout SeededGenerator, avoiding: Set<Int>) -> Item {
+        var a: Int, b: Int
+        repeat {
+            let aT = Int.random(in: 1...8, using: &rng), bT = Int.random(in: 1...8 - 0, using: &rng)
+            let aO = Int.random(in: 0...9, using: &rng), bO = Int.random(in: 0...9, using: &rng)
+            a = aT * 10 + aO; b = bT * 10 + bO
+        } while (aTensOnes(a, b, regroup)) || a + b > 99 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
+        let answer = a + b
+        let o = plausible(answer: answer, rng: &rng)
+        return Item(
+            id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "add2Regroup" : "add2", type: .multipleChoice,
+            prompt: regroup ? "Add. The ones make a new ten." : "Add the ones, then the tens", equation: "\(a) + \(b) = ?",
+            workspace: Workspace(filled: a, total: a + b, blocks: [a, b]),
+            choices: o.choices, correctChoice: o.correct, target: answer)
+    }
+
+    private static func aTensOnes(_ a: Int, _ b: Int, _ regroup: Bool) -> Bool {
+        let carries = a % 10 + b % 10 >= 10
+        return regroup ? !carries : carries
+    }
+
+    /// 2-digit subtract, with or without trading a ten for ten ones.
+    static func twoDigitSub(regroup: Bool, skillId: String, index: Int, rng: inout SeededGenerator, avoiding: Set<Int>) -> Item {
+        var a: Int, b: Int
+        repeat {
+            a = Int.random(in: 20...99, using: &rng)
+            b = Int.random(in: 11...a - 1, using: &rng)
+            if b % 10 == 0 { b += 1 }
+        } while b >= a || ((a % 10 < b % 10) != regroup) || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a - b)
+        let answer = a - b
+        let o = plausible(answer: answer, rng: &rng)
+        return Item(
+            id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "sub2Regroup" : "sub2", type: .multipleChoice,
+            prompt: regroup ? "Take away. Trade a ten for ten ones." : "Take away the ones, then the tens", equation: "\(a) \u{2212} \(b) = ?",
+            workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]),
+            choices: o.choices, correctChoice: o.correct, target: answer)
     }
 
     private static func options(answer: Int, range: ClosedRange<Int>, rng: inout SeededGenerator) -> (choices: [Int], correct: Int) {
@@ -117,6 +190,8 @@ public enum ItemGenerators {
             candidate = try build(generator: generator, skillId: item.skillId, index: -1, rng: &rng, avoiding: avoid)
             tries += 1
         }
+        // Never fall through with an example that shows the answer.
+        guard !candidate.allNumbers.contains(item.target) else { throw EngineError.invalidContent("no safe worked example for \(item.id)") }
         return candidate
     }
 }

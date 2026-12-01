@@ -205,7 +205,14 @@ struct ProblemPanel: View {
         VStack(spacing: 12) {
             Text(item.prompt).font(.rounded(16, .semibold)).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("prompt")
-            if item.kindIsCompare {
+            if !item.workspace.blocks.isEmpty {
+                // Place-value blocks: a tall stick is a ten, a little dot is a one.
+                HStack(alignment: .bottom, spacing: 14) {
+                    ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
+                        PlaceValueBlocks(number: n)
+                    }
+                }
+            } else if item.kindIsCompare {
                 // Two groups, each in its own block, so the kid can compare them side by side.
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
@@ -331,5 +338,30 @@ struct CloseView: View {
         }
         .padding(.horizontal, 20)
         .foregroundColor(Theme.ink)
+    }
+}
+
+
+/// A number drawn as tens sticks and ones dots.
+struct PlaceValueBlocks: View {
+    var number: Int
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(0..<(number / 10), id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 48)
+                        .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(11), spacing: 3), count: 3), spacing: 3) {
+                ForEach(0..<(number % 10), id: \.self) { _ in
+                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 11, height: 11)
+                }
+            }.frame(width: 42, alignment: .leading)
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(number / 10) tens and \(number % 10) ones")
     }
 }

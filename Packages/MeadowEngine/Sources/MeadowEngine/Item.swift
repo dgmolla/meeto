@@ -21,9 +21,11 @@ public struct Workspace: Equatable, Codable {
     public let groups: [Int]
     /// When true the last group is shown as taken away (subtraction).
     public let takeAway: Bool
+    /// Numbers drawn as place-value blocks (tens sticks and ones dots). Empty for dot problems.
+    public let blocks: [Int]
 
-    public init(filled: Int, total: Int, groups: [Int] = [], takeAway: Bool = false) {
-        self.filled = filled; self.total = total; self.groups = groups; self.takeAway = takeAway
+    public init(filled: Int, total: Int, groups: [Int] = [], takeAway: Bool = false, blocks: [Int] = []) {
+        self.filled = filled; self.total = total; self.groups = groups; self.takeAway = takeAway; self.blocks = blocks
     }
 }
 
@@ -51,6 +53,11 @@ public struct Item: Equatable, Identifiable, Codable {
         }
     }
 
+    /// The numbers written in the equation, in order.
+    public var operands: [Int] {
+        equation.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+    }
+
     /// The correct answer as text. Used only as a do-not-state constraint for the tutor.
     public var answerText: String { String(target) }
 
@@ -59,7 +66,19 @@ public struct Item: Equatable, Identifiable, Codable {
         var s: Set<Int> = [target]
         if kind != "countObjects" { s.insert(workspace.total); s.insert(workspace.filled) }   // a tap item's grid size is not shown in text
         for g in workspace.groups { s.insert(g) }
-        for n in (prompt + " " + equation).components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap({ Int($0) }) { s.insert(n) }
+        // Place-value problems: a worked example shows the digits and the partial sums too.
+        for n in workspace.blocks { s.insert(n); s.insert(n / 10); s.insert(n % 10) }
+        let nums = workspace.blocks
+        let ops = operands
+        if nums.count == 2 {
+            let o = nums[0] % 10 + nums[1] % 10, t = nums[0] / 10 + nums[1] / 10
+            s.formUnion([o, o - 10, t, t + 1, t * 10, (t + 1) * 10, o % 10, o / 10])
+        }
+        if nums.count == 1, kind.hasPrefix("sub2"), ops.count >= 2 {
+            let a = nums[0], b = ops[1]
+            let o = a % 10 - b % 10, t = a / 10 - b / 10
+            s.formUnion([b, b / 10, b % 10, o, t, t * 10, (t - 1) * 10, a % 10 + 10, a % 10 + 10 - b % 10, a / 10 - 1])
+        }
         return s
     }
 }
