@@ -16,7 +16,7 @@ App code and the Xcode project wait until this doc has merged.
 | Android later, not now. Keep the pedagogy engine portable. | Decided Dec 1, 2026 | Dawit |
 | E2E tests on the iOS Simulator with XCUITest | Decided Dec 1, 2026 | Dawit |
 | Talk-through tutor policy: constrained or open, on-device or server, kid voice, transcripts | **Open** | Dawit |
-| Hints are written by an LLM, not a fixed tree (the model never grades, never states the answer, never marks Passed) | Decided Dec 1, 2026 (direction) | Dawit |
+| Hints are written by an LLM, not a fixed tree (the model never grades, never states the answer, never marks Passed). Whether any hint is free-form stays open. | Direction stated Dec 1, 2026 | Dawit |
 | Item types are small reusable building blocks, so a new lesson is content data | Decided Dec 1, 2026 | Dawit |
 | Long-form response: whether a kid ever types or writes free text | **Open** | Dawit |
 | One app with a parent mode, or a separate parent companion app | **Open** | Dawit, depends on Apple |
@@ -55,7 +55,7 @@ App code and the Xcode project wait until this doc has merged.
 graph TD
   UI["SwiftUI screens: kid session, meadow, parent mode"] --> ENG
   UI --> PLAT["iOS services: audio, notifications, StoreKit, parental gate"]
-  ENG["Engine package: session, items, hints, tutor policy, skill graph, plan, review"] --> CONTENT["Content data: skills, items, hint trees"]
+  ENG["Engine package: session, items, hints, tutor policy, skill graph, plan, review"] --> CONTENT["Content data: skills, item banks, tutor material"]
   ENG --> STORE["Local store: child profile, skill state, practice record"]
   PARENT["Parent module"] --> ENG
   SYNC["Sync, later"] --> STORE
@@ -133,14 +133,14 @@ The screen shows what the engine says.
 An item type is a building block the engine knows how to present, answer-check and hint.
 A lesson is built from item types, so new lessons plug in as data.
 
-| Item type | Content shape | How the kid answers | How the engine checks | v0 |
-| --- | --- | --- | --- | --- |
-| Multiple choice | A prompt, objects to show, 2 to 4 choices, the correct choice | Taps one choice | Compares the choice id | In v0 (the `7 + ? = 10` tiles) |
-| Number answer | A prompt and the correct number or numbers | Taps a number or fills a digit pad | Compares numbers exactly | In v0 if a mockup uses a digit pad; otherwise later |
-| Tap, count or manipulate objects | A workspace (for example dots) and a target state | Touches or drags objects | Checks the final workspace state | In v0 (touch the empty spots) |
-| Constructed or long-form response | A prompt and a way to judge a worked answer | Writes or builds a longer answer | Not defined yet | **Later. Open, see below.** |
+| Item type | Content shape | How the kid answers | How the engine checks | In the hint ladder and talk-through | Renderer | v0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Multiple choice | A prompt, objects to show, 2 to 4 choices, the correct choice | Taps one choice | Compares the choice id | The tutor asks about the prompt and objects, never the choice. Retry shows the same choices. | `ChoiceItemView` | In v0 (the `7 + ? = 10` tiles) |
+| Number answer | A prompt and the correct number or numbers | Taps a number or fills a digit pad | Compares numbers exactly | Same as multiple choice, and the tutor never states the number | `NumberItemView` | Later. The v0 mockups use choices and touch, not a digit pad. |
+| Tap, count or manipulate objects | A workspace (for example dots) and a target state | Touches or drags objects | Checks the final workspace state | The tutor can ask the kid to act on the workspace; the engine sends the workspace state back as context | `WorkspaceItemView` | In v0 (touch the empty spots) |
+| Constructed or long-form response | A prompt and a way to judge a worked answer | Writes or builds a longer answer | Not defined yet | Not defined yet | Not defined yet | **Later. Open, see below.** |
 
-For every item type the doc fixes the same five things: content shape, how the kid answers, how the engine checks, how it sits in the hint ladder and the talk-through, and which one SwiftUI renderer shows it.
+The table fixes the same five things for every item type (renderer names are placeholders): content shape, how the kid answers, how the engine checks, how it sits in the hint ladder and the talk-through, and which one SwiftUI renderer shows it.
 Screens contain no checking logic.
 The catalog starts small on purpose.
 
@@ -201,7 +201,7 @@ The wrong-answer path is unchanged: the solution is never shown, and the tutor d
 The README, the AI rules in [Engagement vs rigor](engagement-vs-rigor.md) and the COPPA and AI sections of [Risks](../risks.md) say AI only picks and phrases hints from reviewed hint trees, and that there is no open chat with the child.
 LLM-written hints change the first rule.
 A free-form talk-through also touches the second.
-**The tutor policy is open, for Dawit**, unless he closes it.
+**The tutor policy is open, for Dawit.**
 Those three docs are not edited in this PR.
 What, if anything, still constrains the LLM is also open: the engine-known answer it must not state, the skill and item context, the kid's last answer, and perhaps a reviewed set of strategies or misconceptions instead of a scripted tree.
 
@@ -314,7 +314,7 @@ A failed cold recall moves a flower back to current without anything looking los
 
 | Entity | Fields | Kind |
 | --- | --- | --- |
-| Skill | id, kid-words name, parent-words name, prerequisites, item generator id, hint tree id, do-it-alone spec, review schedule | Static content, versioned, shipped with the app |
+| Skill | id, kid-words name, parent-words name, prerequisites, item generator id, item-type ids, tutor material id, do-it-alone spec, review schedule | Static content, versioned, shipped with the app |
 | SkillState (per child) | state, last check date, review due date, evidence | User data |
 
 Thresholds stay unset.
