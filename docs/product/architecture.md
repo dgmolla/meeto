@@ -85,7 +85,7 @@ Both setups must work, as in the Devices table of [iOS parent app and screen-tim
 | Setup | Architecture implication |
 | --- | --- |
 | Kid has their own device | Kid reminders are local. Parent alerts reach another device, so they need a server. |
-| Shared family iPad | Everything must work on one device with no server. A Guided Access walkthrough is the fallback that needs no entitlement. |
+| Shared family iPad | A session and the local child profile work on one device with no server and no network. The parent account, sync and alerts need a connection and attach when the device is online (see section 6). A Guided Access walkthrough is the fallback that needs no entitlement. |
 
 ## 3. Session engine
 
@@ -247,7 +247,7 @@ The skill map says they should be tuned in the pilot.
 ### Open and scaling
 
 - Whether the parent also sees the meadow, or only plain words, is **open**.
-- The draft map has about 20 v1 nodes plus later tracks.
+- The draft map has 15 named v1 nodes plus later tracks.
   The view shows only the v1 track and the near frontier at once.
   iPad supports pan and zoom.
   The kid's current flower is always centered.
@@ -256,6 +256,9 @@ The skill map says they should be tuned in the pilot.
 
 - A parent-owned account with up to 3 child profiles in the MVP (see MVP scope in [Validation and go-to-market](../validation-and-go-to-market.md)).
 - The child has a profile, not an account (see [Risks](../risks.md)).
+- The parent account is created during parent setup, which needs a connection once.
+  After that, a session needs neither the account nor the network: the child profile lives on the device, and the account and profile link when the device is online.
+  Until then, nothing leaves the device.
 - Minimum child data: nickname, age guess, practice record.
 - **A session runs fully offline.**
   That covers the engine, content and the session's audio.
@@ -293,7 +296,7 @@ This doc adds no new notification types.
 | Quiet done summary or daily digest | Server push to the parent |
 | Miss alert with four actions (nudge, rest day, move to tomorrow, shrink goal) | Server push to the parent. The nudge needs a push to the kid's device on another device. |
 | Two-misses adjustment | Server push to the parent |
-| Sunday report and monthly view | In-app, plus a push if the report is computed server-side |
+| Sunday report and monthly view | In-app, delivered as the quiet digest, never as an alert. A proposal: it does not count as the one alert a day, and a miss alert on the same day takes precedence. |
 
 At most one alert a day to the parent, and only when action is needed.
 Timing and wording are a design proposal to test.
@@ -317,7 +320,9 @@ This is a proposal.
 In v0:
 
 - The engine package with 2 or 3 skills from the v1 track (for example count to 20, parts of 5, make 10) as content data.
-- One kid profile stored locally.
+- One kid profile stored locally on the device.
+  v0 is a development build that runs on synthetic practice data and sends nothing off the device.
+  The parental consent flow comes before any real child practice data is collected or synced (see section 6).
 - The six-part session for those skills, with the hint ladder and the v0 talk-through (hint tree, tap answers).
 - The do-it-alone check.
 - The close with the parent sentence.
@@ -351,6 +356,8 @@ Other rules:
   That also gives VoiceOver support, which matters for a kids app.
 - Item generation is seeded, so tests are repeatable.
 - The HTML mockups in `mockups/` are the visual reference, not shared code.
+  One exception: the kid skill screen in `mockups/10-skill-progress.html` on `main` still shows the older no-graph direction.
+  The meadow map in the open mockup refresh (issue #16, PR #18) replaces it and is the reference for that screen.
 - Whether the review runner should later screenshot Simulator runs is a later issue.
   The runner is not changed here.
 
