@@ -333,6 +333,57 @@ final class EngineTests: XCTestCase {
         XCTAssertNoThrow(try SkillGraph(skills: [skill("a"), skill("b", ["a"]), skill("c", ["a", "b"])]).validate())
     }
 
+    // MARK: Profiles (up to three, local, nickname and age guess only)
+
+    func testProfileBookAllowsThreeAndNoMore() throws {
+        var book = ProfileBook()
+        for n in ["Maya", "Leo", "Ana"] { try book.add(nickname: n, ageGuess: 7) }
+        XCTAssertFalse(book.canAdd)
+        XCTAssertThrowsError(try book.add(nickname: "Zed", ageGuess: 7)) { XCTAssertEqual($0 as? ProfileBook.BookError, .full) }
+        XCTAssertEqual(book.profiles.count, 3)
+        XCTAssertEqual(book.active?.nickname, "Maya", "the first profile is active")
+    }
+
+    func testProfileBookValidatesNicknameAndAge() throws {
+        var book = ProfileBook()
+        XCTAssertThrowsError(try book.add(nickname: "   ", ageGuess: 7))
+        XCTAssertThrowsError(try book.add(nickname: String(repeating: "a", count: 21), ageGuess: 7))
+        XCTAssertThrowsError(try book.add(nickname: "Maya", ageGuess: 2))
+        XCTAssertThrowsError(try book.add(nickname: "Maya", ageGuess: 40))
+        XCTAssertEqual(try book.add(nickname: "  Maya  ", ageGuess: nil).nickname, "Maya", "trimmed; the age guess is optional")
+    }
+
+    func testProfileBookSelectRemoveAndUpdate() throws {
+        var book = ProfileBook()
+        let a = try book.add(nickname: "A", ageGuess: 6)
+        let b = try book.add(nickname: "B", ageGuess: 8)
+        try book.select(id: b.id)
+        XCTAssertEqual(book.active?.nickname, "B")
+        var changed = b; changed.streak = 3
+        try book.update(changed)
+        XCTAssertEqual(book.active?.streak, 3)
+        try book.remove(id: b.id)
+        XCTAssertEqual(book.active?.id, a.id, "removing the active profile falls back to another")
+        XCTAssertThrowsError(try book.select(id: "nope"))
+    }
+
+    func testProfilesKeepTheirOwnProgress() throws {
+        var book = ProfileBook()
+        let a = try book.add(nickname: "A", ageGuess: 6, records: ["count20": SkillRecord(state: .passedAlone)])
+        let b = try book.add(nickname: "B", ageGuess: 8)
+        XCTAssertNotEqual(a.id, b.id)
+        XCTAssertEqual(book.profiles[0].records["count20"]?.state, .passedAlone)
+        XCTAssertTrue(book.profiles[1].records.isEmpty)
+        let data = try JSONEncoder().encode(book)
+        XCTAssertEqual(try JSONDecoder().decode(ProfileBook.self, from: data), book)
+    }
+
+    func testOldSingleProfileStillDecodesWithAnIdAndNoAge() throws {
+        let json = #"{"nickname":"N","streak":2,"records":{}}"#.data(using: .utf8)!
+        let p = try JSONDecoder().decode(ChildProfile.self, from: json)
+        XCTAssertFalse(p.id.isEmpty); XCTAssertNil(p.ageGuess); XCTAssertEqual(p.streak, 2)
+    }
+
     // MARK: v1 facts within 20
 
     func testGeneratedArithmeticIsCorrectForEveryKind() throws {

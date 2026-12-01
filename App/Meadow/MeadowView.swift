@@ -76,7 +76,7 @@ struct MeadowView: View {
                                         .id(skill.id)
                                 }
                             }
-                            Text("More to grow").font(.rounded(13, .semibold)).foregroundColor(Theme.muted)
+                            Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
                                 .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.85)))
                                 .position(x: size.width * 0.5, y: 18)
                                 .accessibilityHidden(true)
@@ -89,11 +89,11 @@ struct MeadowView: View {
                 }
             }
             VStack {
-                Text("Your meadow").font(.rounded(22, .heavy)).foregroundColor(Theme.ink)
+                Text("Your meadow").roundedFont(22, .heavy).foregroundColor(Theme.ink)
                     .padding(.horizontal, 20).padding(.vertical, 8).background(Capsule().fill(Theme.paper)).shadow(color: .black.opacity(0.1), radius: 6, y: 3)
                     .accessibilityIdentifier("meadowTitle")
                 Spacer()
-                Button("Back") { onClose() }.buttonStyle(PressableStyle()).font(.rounded(22, .heavy))
+                Button("Back") { onClose() }.buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                     .accessibilityIdentifier("meadowBack").padding(.horizontal, 20).padding(.bottom, 24)
             }.padding(.top, 8)
         }
@@ -140,9 +140,9 @@ struct FlowerNode: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if isToday { Text("today").font(.rounded(13, .heavy)).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
+            if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
             FlowerArt(state: state, petal: petal).frame(width: 74, height: 96)
-            Text(skill.kidName).font(.rounded(14, .heavy)).foregroundColor(Theme.ink)
+            Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
                 .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Theme.paper))
                 .overlay(Capsule().stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
         }
