@@ -15,10 +15,13 @@ struct MeadowView: View {
     /// Depth of a skill: the longest chain of prerequisites below it. Earliest skills sit at the bottom.
     private func depths() -> [String: Int] {
         var memo: [String: Int] = [:]
+        var visiting = Set<String>()   // a cycle guard: validated content has none, but a bad edge must not crash
         func depth(_ id: String) -> Int {
             if let d = memo[id] { return d }
+            if !visiting.insert(id).inserted { return 0 }
             let pre = graph.skill(id)?.prerequisites ?? []
             let d = pre.isEmpty ? 0 : (pre.map(depth).max() ?? 0) + 1
+            visiting.remove(id)
             memo[id] = d
             return d
         }
@@ -37,7 +40,7 @@ struct MeadowView: View {
             let level = d[skill.id] ?? 0
             let k = seen[level, default: 0]; seen[level] = k + 1
             let inLayer = graph.skills.filter { d[$0.id] == level }.count
-            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (k % 2 == 0 ? 0.28 : 0.72)
+            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (0.16 + 0.68 * CGFloat(k + 1) / CGFloat(inLayer + 1))
             result[skill.id] = CGPoint(x: x, y: 0.78 - CGFloat(level) * step)
         }
         return result
