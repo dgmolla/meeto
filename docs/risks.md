@@ -67,7 +67,7 @@ This is the risk most likely to kill the product.
 The whole design is aimed at it:
 
 - A session short enough to finish.
-- A first week that is mostly success, because placement is below grade.
+- A first week that is mostly success, because placement follows the evidence, which for a behind kid is usually below the age guess.
 - A game layer that rewards finishing.
 - A parent who knows the same day, with one useful action.
 - "Adjust, don't nag" after two misses, so a bad week shrinks the goal and does not end the habit.

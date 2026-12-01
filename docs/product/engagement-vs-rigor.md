@@ -46,7 +46,7 @@ Speed still matters as a mastery gate (it is half of how Kumon decides a child i
 
 - Most items should be ones the kid can get right.
 - New material is a small slice.
-- Placement starts below grade, so week one is mostly success.
+- Placement follows the evidence, which for a kid who is behind is usually below the age guess, so week one is mostly success.
 
 The kid in the research wants to "win, collect, and feel smart", and quits on "boredom, shame or long sessions".
 Short sessions and a high success rate deal with shame and length directly.
@@ -89,7 +89,7 @@ Design constraints that follow from who the user is:
 - Parent-facing wording is supportive too.
   Alerts suggest what to say.
 
-This follows Kumon's guidance that parents never scold errors, and the finding that supportive monitoring beats harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
+This follows Kumon's guidance that parents never scold errors, and a study of adolescents that associated supportive parenting with better outcomes than harsh control ([Kim et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3641860/)).
 
 ## Competition and social features
 
