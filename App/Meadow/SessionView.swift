@@ -190,6 +190,10 @@ struct ChoiceTile: View {
     }
 }
 
+extension Item {
+    var kindIsCompare: Bool { kind == "compareMore" || kind == "compareLess" }
+}
+
 struct ProblemPanel: View {
     var item: Item
     var tapped: Set<Int>
@@ -200,13 +204,28 @@ struct ProblemPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             Text(item.prompt).font(.rounded(16, .semibold)).foregroundColor(Theme.muted)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: item.type == .workspaceTap ? 7 : 5), spacing: 8) {
+                .accessibilityIdentifier("prompt")
+            if item.kindIsCompare {
+                // Two groups, each in its own block, so the kid can compare them side by side.
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 6) {
+                            ForEach(0..<count, id: \.self) { _ in DotView(kind: index == 0 ? .filled : .blue, size: 34) }
+                        }
+                        .padding(8).frame(maxWidth: .infinity, alignment: .top)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.7)))
+                        .accessibilityLabel("Group \(index + 1)")
+                    }
+                }
+            } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: item.type == .workspaceTap || item.workspace.total > 10 ? 7 : 5), spacing: 8) {
                 ForEach(0..<item.workspace.total, id: \.self) { slot in
-                    DotView(kind: kind(slot), size: item.type == .workspaceTap ? 34 : 40)
+                    DotView(kind: kind(slot), size: item.type == .workspaceTap || item.workspace.total > 10 ? 34 : 40)
                         .onTapGesture { if interactive { onTap(slot) } }
                         .accessibilityIdentifier("slot-\(slot)")
                         .accessibilityLabel(kind(slot) == .empty ? "Empty spot" : "Filled")
                 }
+            }
             }
             Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
                 .font(.rounded(54, .heavy)).minimumScaleFactor(0.6).lineLimit(1)
@@ -221,6 +240,12 @@ struct ProblemPanel: View {
     private var spokenEquation: String { item.equation.replacingOccurrences(of: "?", with: "what").replacingOccurrences(of: "+", with: "plus").replacingOccurrences(of: "=", with: "equals") }
 
     private func kind(_ slot: Int) -> DotView.Kind {
+        if let groups = Optional(item.workspace.groups), !groups.isEmpty {
+            let firstGroup = slot < groups[0]
+            if firstGroup { return .filled }
+            if item.workspace.takeAway { return .away }
+            return item.kindIsCompare ? .blue : .tapped
+        }
         if item.type == .workspaceTap { return tapped.contains(slot) ? .tapped : .empty }
         if slot < item.workspace.filled { return .filled }
         if tapped.contains(slot) || (revealAnswer && slot < item.workspace.filled + item.target) { return .tapped }

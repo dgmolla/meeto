@@ -22,24 +22,27 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["startButton"].tap()
     }
 
-    /// The correct answer, read from the equation shown on screen.
+    /// The correct answer, read from the problem shown on screen (the equation and the prompt).
     func correctAnswer() -> Int? {
         let text = app.staticTexts["equation"].label
         let numbers = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        if text.contains("?"), numbers.count == 2 { return numbers[1] - numbers[0] }   // "f + ? = total"
-        if numbers.count == 1 { return numbers[0] }                                    // "Tap n"
+        if text.contains("?"), text.contains("+"), numbers.count == 2, text.firstIndex(of: "?")! > text.firstIndex(of: "=")! { return numbers[0] + numbers[1] }   // "a + b = ?"
+        if text.contains("?"), text.contains("+"), numbers.count == 2 { return numbers[1] - numbers[0] }                                                         // "f + ? = total"
+        if text.contains("\u{2212}"), numbers.count == 2 { return numbers[0] - numbers[1] }                                                                      // "a - b = ?"
+        if numbers.count == 2 { return app.staticTexts["prompt"].label.contains("more") ? max(numbers[0], numbers[1]) : min(numbers[0], numbers[1]) }          // compare
+        if numbers.count == 1 { return numbers[0] }                                                                                                              // "Tap n"
         return nil
     }
 
     func answerCorrectly() {
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
-        if app.staticTexts["equation"].label.contains("+") {
+        if app.buttons["checkTapped"].exists {
+            for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+            app.buttons["checkTapped"].tap()
+        } else {
             let tile = app.buttons["\(answer)"]
             XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
             tile.tap()
-        } else {
-            for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
-            app.buttons["checkTapped"].tap()
         }
     }
 
@@ -187,5 +190,67 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["meadowTitle"].exists, "tapping a flower does not start a lesson")
         XCTAssertFalse(app.buttons["homeStart"].exists, "still on the meadow, not back at a lesson start")
         XCTAssertFalse(app.buttons["startButton"].exists)
+    }
+
+    // MARK: The v1 track, facts within 20
+
+    /// Plays a whole session on a skill, answering from what is on screen, and reaches Done.
+    func playWholeSession(skill: String) {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill]
+        app.launch()
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5), skill)
+    }
+
+    func testCompareSessionReachesDone() { playWholeSession(skill: "compare") }
+    func testAddWithin20SessionReachesDone() { playWholeSession(skill: "add20") }
+    func testSubtractWithin20SessionReachesDone() { playWholeSession(skill: "sub20") }
+
+    /// The meadow shows the whole draft v1 track with no code change beyond content.
+    func testMeadowListsEveryNodeAndNoUncheckedOneLooksPassed() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
+        app.launch()
+        app.buttons["homeMeadow"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        let passed: Set<String> = ["passedAlone", "mastered", "inReview"]
+        for id in ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20"] {
+            let flower = app.buttons["flower-\(id)"].firstMatch
+            XCTAssertTrue(flower.waitForExistence(timeout: 3), id)
+            XCTAssertFalse(passed.contains((flower.value as? String) ?? ""), id)
+        }
+    }
+
+    /// Review screenshots of the new problem shapes and the longer meadow. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    func testCaptureV1TrackForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+        for skill in ["compare", "add20", "sub20"] {
+            app.terminate()
+            app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill]
+            app.launch()
+            startSession()
+            var guardCount = 0
+            while !(app.buttons["hintButton"].exists && app.buttons["choice-0"].exists && !app.staticTexts["From yesterday"].exists) && guardCount < 20 { guardCount += 1; if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap() } else if app.staticTexts["equation"].exists { answerCorrectly() } }
+            XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+            shot("v1-\(skill)-item")
+            answerWrong()
+            XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3))
+            shot("v1-\(skill)-hint")
+        }
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
+        app.launch()
+        app.buttons["homeMeadow"].tap()
+        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        shot("v1-meadow-top")
     }
 }
