@@ -12,7 +12,6 @@ struct RootView: View {
     @State private var book = ProfileBook()
     @State private var session: SessionModel?
     @State private var placement: PlacementModel?
-    @State private var meadowProfile: ChildProfile?
     @State private var loadError: String?
     @State private var screen: Screen = .home
     private let graph = try? SkillGraph.loadBundled()
@@ -26,25 +25,23 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Theme.cream.ignoresSafeArea()
-            if let graph, let meadowProfile {
-                MeadowView(graph: graph, profile: meadowProfile) { self.meadowProfile = nil }
-            } else if let placement {
+            if let placement {
                 PlacementView(model: placement) { self.placement = nil }
             } else if let session {
-                SessionView(model: session) { showMeadow in
-                    let profile = session.profile
-                    persist(profile)
+                SessionView(model: session) {
+                    // Finishing lands back on the meadow home, which shows the day's growth.
+                    persist(session.profile)
                     self.session = nil
-                    if showMeadow { meadowProfile = profile }
                 }
             } else {
                 switch screen {
                 case .home:
-                    HomeView(book: book, startError: loadError,
+                    HomeView(book: book, graph: graph,
+                             profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
+                             startError: loadError,
                              select: { id in try? book.select(id: id); store.save(book) },
                              start: { startSession() },
                              startPlacement: { startPlacement() },
-                             meadow: { meadowProfile = options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active },
                              grownUps: { screen = .gateForManage })
                 case .gateForManage:
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
@@ -136,59 +133,123 @@ struct RootView: View {
     }
 }
 
+/// Home is the meadow: today's flower in view, the streak on top and one big button at the bottom.
+/// With no kid yet it is the plain welcome (first-run flow comes in its own PR).
 struct HomeView: View {
     var book: ProfileBook
+    var graph: SkillGraph?
+    var profile: ChildProfile?
     var startError: String?
     var select: (String) -> Void
     var start: () -> Void
     var startPlacement: () -> Void
-    var meadow: () -> Void
     var grownUps: () -> Void
+
+    var body: some View {
+        Group {
+            if let graph, let profile { meadowHome(graph: graph, profile: profile) } else { welcome }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the kid screens (judgment call, see PR #45)
+    }
+
+    private func meadowHome(graph: SkillGraph, profile: ChildProfile) -> some View {
+        ZStack {
+            MeadowScene(graph: graph, profile: profile, topInset: book.profiles.count > 1 ? 118 : 96, bottomInset: 132)
+            // A soft fade so the scene slides under the status bar and the controls instead of colliding with them.
+            VStack {
+                LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Color(red: 0.87, green: 0.90, blue: 0.95).opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 150).ignoresSafeArea(edges: .top)
+                Spacer()
+            }.allowsHitTesting(false).accessibilityHidden(true)
+            VStack(spacing: 0) {
+                VStack(spacing: 8) {
+                    HStack(alignment: .center) {
+                        StreakChip(streak: profile.rewards.streak(today: AppClock.now))
+                        Spacer(minLength: 8)
+                        Button("Grown-ups") { grownUps() }
+                            .roundedFont(15, .semibold).foregroundColor(Theme.muted)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(Capsule().fill(Color.white.opacity(0.7)))
+                            .accessibilityIdentifier("homeGrownUps")
+                    }
+                    if book.profiles.count > 1 {
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { profileButtons } }
+                    } else {
+                        Text("Hi, \(profile.nickname)!").roundedFont(18, .heavy).foregroundColor(Theme.ink)
+                            .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Theme.paper.opacity(0.9)))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("hiName")
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 8)
+                Spacer()
+                VStack(spacing: 8) {
+                    if let startError { Text(startError).roundedFont(15).foregroundColor(Theme.ink).multilineTextAlignment(.center) }
+                    if profile.needsPlacement {
+                        // A new kid starts with "let's see where you are", never a test and never invented progress.
+                        Button("Let's see where you are") { startPlacement() }
+                            .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
+                    } else {
+                        Button("Next lesson") { start() }
+                            .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homeStart")
+                    }
+                }
+                .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
+                .background(LinearGradient(colors: [Color(red: 0.75, green: 0.89, blue: 0.64).opacity(0), Color(red: 0.75, green: 0.89, blue: 0.64).opacity(0.95)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom))
+            }
+        }
+    }
 
     @ViewBuilder private var profileButtons: some View {
         ForEach(book.profiles) { p in
             Button(p.nickname) { select(p.id) }
                 .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
-                .roundedFont(18, .heavy)
+                .roundedFont(16, .heavy)
                 .lineLimit(1)
                 .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
                 .accessibilityIdentifier("profile-\(p.nickname)")
         }
     }
 
-    var body: some View {
+    /// No kid on this device yet.
+    private var welcome: some View {
         VStack(spacing: 18) {
             Spacer()
             GuideView(size: 100)
             Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
-            if book.profiles.count > 1 {
-                // Side by side when the names fit, stacked when they do not (long nicknames, large text).
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { profileButtons }
-                    VStack(spacing: 10) { profileButtons }
-                }.padding(.horizontal, 20)
-            } else if let only = book.profiles.first {
-                Text("Hi, \(only.nickname)!").roundedFont(22, .heavy).foregroundColor(Theme.ink).accessibilityIdentifier("hiName")
-            }
             if let startError { Text(startError).roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
             Spacer()
-            if book.active?.needsPlacement == true {
-                // A new kid starts with "let's see where you are", never a test and never invented progress.
-                Button("Let's see where you are") { startPlacement() }
-                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                    .accessibilityIdentifier("homePlacement").padding(.horizontal, 20)
-            } else if book.active != nil {
-                Button("Start today") { start() }
-                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                    .accessibilityIdentifier("homeStart").padding(.horizontal, 20)
-                Button("My meadow") { meadow() }
-                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
-                    .accessibilityIdentifier("homeMeadow")
-            }
             Button("Grown-ups") { grownUps() }
                 .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the kid screens (judgment call, see PR #45)
+    }
+}
+
+/// The streak at the top of the meadow: a small sun and "N days in a row". Zero reads gently; it never shows loss.
+struct StreakChip: View {
+    var streak: Int
+    private var text: String { streak == 0 ? "Start your streak" : "\(streak) \(streak == 1 ? "day" : "days") in a row" }
+    var body: some View {
+        HStack(spacing: 8) {
+            SunGlyph().frame(width: 26, height: 26)
+            Text(text).roundedFont(16, .heavy).foregroundColor(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 12).frame(minHeight: 44)
+        .background(Capsule().fill(Theme.paper).shadow(color: .black.opacity(0.1), radius: 4, y: 2))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityIdentifier("streakLabel")
+    }
+}
+
+struct SunGlyph: View {
+    var body: some View {
+        ZStack {
+            ForEach(0..<8) { i in
+                Capsule().fill(Theme.orange).frame(width: 3, height: 7).offset(y: -11).rotationEffect(.degrees(Double(i) * 45))
+            }
+            Circle().fill(Theme.butter).frame(width: 14, height: 14)
+        }
     }
 }

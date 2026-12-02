@@ -91,8 +91,7 @@ final class PlacementUITests: XCTestCase {
         app.buttons["placementDone"].tap()
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5), "after placement there is a first day")
         XCTAssertFalse(app.buttons["homePlacement"].exists, "placement runs once")
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         // A kid who got everything right did the harder skills alone; the ones below them are likely known, not passed.
         let values = ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20"].map { app.buttons["flower-\($0)"].firstMatch.value as? String ?? "" }
         XCTAssertTrue(values.contains("passedAlone"), "something was done alone during placement: \(values)")
@@ -105,8 +104,7 @@ final class PlacementUITests: XCTestCase {
         runPlacement(correct: false)
         app.buttons["placementDone"].tap()
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["flower-count20"].firstMatch.value as? String, "current", "the floor is the first skill")
         let passed: Set<String> = ["passedAlone", "mastered", "inReview"]
         for id in ["parts5", "make10", "compare", "add10"] {
@@ -150,8 +148,7 @@ final class PlacementUITests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["placementDoneTitle"].waitForExistence(timeout: 5)); shot("pl4-done")
         app.buttons["placementDone"].tap()
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5)); shot("pl5-meadow")
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5)); shot("pl5-meadow")
         app.terminate(); app.launch()
         app.buttons["homeGrownUps"].tap()
         XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))

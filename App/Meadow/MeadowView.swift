@@ -4,10 +4,12 @@ import MeadowEngine
 /// The skill graph as a meadow of flowers. A flower is a skill, a path of stepping stones is a dependency.
 /// State is shown by growth, never by locks or grey-out. A skill not yet checked is its own dotted seed
 /// and never looks passed. The meadow is not a menu: tapping a flower only says its name.
-struct MeadowView: View {
+struct MeadowScene: View {
     let graph: SkillGraph
     let profile: ChildProfile
-    var onClose: () -> Void
+    /// Room kept clear at the top and bottom for the controls that sit over the scene on the home screen.
+    var topInset: CGFloat = 86
+    var bottomInset: CGFloat = 120
 
     private let palette: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
                                      Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
@@ -33,7 +35,14 @@ struct MeadowView: View {
     /// Scene height grows with the number of layers, and the scene scrolls, so a longer track never overlaps.
     private func sceneHeight(viewport: CGFloat) -> CGFloat {
         let layers = (depths().values.max() ?? 0) + 1
-        return max(viewport, CGFloat(layers) * 128 + 130)
+        return max(viewport, CGFloat(layers) * 150 + 130)
+    }
+
+    /// How many skills share this skill's row decides how wide its name pill may be.
+    private func labelWidth(for id: String, width: CGFloat) -> CGFloat {
+        let d = depths()
+        let inRow = graph.skills.filter { d[$0.id] == d[id] }.count
+        return min(150, max(96, width / CGFloat(max(inRow, 1)) - 22))
     }
 
     private func positions(height: CGFloat) -> [String: CGPoint] {
@@ -46,8 +55,8 @@ struct MeadowView: View {
             let level = d[skill.id] ?? 0
             let k = seen[level, default: 0]; seen[level] = k + 1
             let inLayer = graph.skills.filter { d[$0.id] == level }.count
-            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (inLayer == 2 ? (k == 0 ? 0.27 : 0.73) : 0.16 + 0.68 * CGFloat(k + 1) / CGFloat(inLayer + 1))   // two to a row sit far enough apart that their labels never overlap
-            result[skill.id] = CGPoint(x: x, y: (height - 110 - CGFloat(level) * 128) / height)
+            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (inLayer == 2 ? (k == 0 ? 0.27 : 0.73) : 0.2 + 0.6 * CGFloat(k) / CGFloat(inLayer - 1))   // rows of two or three spread across the width so their labels never overlap
+            result[skill.id] = CGPoint(x: x, y: (height - 110 - CGFloat(level) * 150) / height)
         }
         return result
     }
@@ -61,19 +70,19 @@ struct MeadowView: View {
             LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Color(red: 0.75, green: 0.89, blue: 0.64)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             GeometryReader { geo in
-                let height = sceneHeight(viewport: geo.size.height - 170)
+                let height = sceneHeight(viewport: geo.size.height - topInset - bottomInset)
                 let size = CGSize(width: geo.size.width, height: height)
                 let positions = self.positions(height: height)
-                let today = graph.todaySkill(for: profile)?.id
+                let today = graph.todaySkill(for: profile, now: AppClock.now)?.id
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         ZStack {
                             paths(in: size, positions: positions)
                             ForEach(graph.skills) { skill in
                                 if let p = positions[skill.id] {
-                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id)
+                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id,
+                                               labelWidth: labelWidth(for: skill.id, width: size.width))
                                         .position(x: size.width * p.x, y: size.height * p.y)
-                                        .id(skill.id)
                                 }
                             }
                             Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
@@ -82,20 +91,20 @@ struct MeadowView: View {
                                 .accessibilityHidden(true)
                         }
                         .frame(width: size.width, height: size.height)
-                        .padding(.top, 86)
+                        // A 1 pt anchor at today's flower: a positioned view fills the whole scene, so it cannot be scrolled to.
+                        .background(alignment: .top) {
+                            VStack(spacing: 0) {
+                                Color.clear.frame(height: max(0, size.height * (today.flatMap { positions[$0]?.y } ?? 0.5)))
+                                Color.clear.frame(height: 1).id("today-anchor")
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        .padding(.top, topInset).padding(.bottom, bottomInset)
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear { if let today { proxy.scrollTo(today, anchor: .center) } }
+                    .onAppear { if let today { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: 0.5)) } } }
                 }
             }
-            VStack {
-                Text("Your meadow").roundedFont(22, .heavy).foregroundColor(Theme.ink)
-                    .padding(.horizontal, 20).padding(.vertical, 8).background(Capsule().fill(Theme.paper)).shadow(color: .black.opacity(0.1), radius: 6, y: 3)
-                    .accessibilityIdentifier("meadowTitle")
-                Spacer()
-                Button("Back") { onClose() }.buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                    .accessibilityIdentifier("meadowBack").padding(.horizontal, 20).padding(.bottom, 24)
-            }.padding(.top, 8)
         }
     }
 
@@ -137,13 +146,15 @@ struct FlowerNode: View {
     let state: SkillState
     let petal: Color
     let isToday: Bool
+    /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
+    var labelWidth: CGFloat = 150
 
     var body: some View {
         VStack(spacing: 4) {
             if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
             FlowerArt(state: state, petal: petal).frame(width: 74, height: 96)
             Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                .multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: 150)   // long names wrap instead of colliding
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
                 .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
         }
