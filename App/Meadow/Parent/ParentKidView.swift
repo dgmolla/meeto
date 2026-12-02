@@ -7,10 +7,13 @@ struct ParentKidView: View {
     @State var profile: ChildProfile
     var notifier: LocalNotifier
     var onChange: (ChildProfile) -> Void
+    var onRecheck: (ChildProfile) -> Void = { _ in }
     var onClose: () -> Void
 
     @State private var editingPlan = false
     @State private var showSummary = false
+    @State private var showWeekly = false
+    @State private var showMonthly = false
     private var now: Date { AppClock.now }
 
     var body: some View {
@@ -22,6 +25,14 @@ struct ParentKidView: View {
                 todayCard
                 Button(profile.loop.setUp ? "Change \(profile.nickname)'s daily plan" : "Set up \(profile.nickname)'s daily plan") { editingPlan = true }
                     .buttonStyle(PressableStyle()).roundedFont(18, .heavy).accessibilityIdentifier("openPlan")
+                if WeeklyReport.isReportDay(now) {
+                    Text("It's Sunday: \(profile.nickname)'s week is ready.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge)
+                        .accessibilityIdentifier("sundayReady")
+                }
+                Button("\(profile.nickname)'s week") { showWeekly = true }
+                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy).accessibilityIdentifier("openWeekly")
+                Button("\(profile.nickname)'s month") { showMonthly = true }
+                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy).accessibilityIdentifier("openMonthly")
                 if profile.placement != nil {
                     Button("Where \(profile.nickname) starts") { showSummary = true }
                         .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
@@ -53,6 +64,10 @@ struct ParentKidView: View {
                 notifier.requestPermission()
                 editingPlan = false
             } onCancel: { editingPlan = false }
+        }
+        .sheet(isPresented: $showWeekly) { WeeklyReportView(profile: profile) { showWeekly = false } }
+        .sheet(isPresented: $showMonthly) {
+            MonthlyReportView(profile: profile, onRecheck: { showMonthly = false; onRecheck(profile) }) { showMonthly = false }
         }
         .sheet(isPresented: $showSummary) { PlacementSummaryView(profile: profile) { showSummary = false } }
     }

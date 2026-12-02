@@ -13,8 +13,11 @@ final class PlacementModel: ObservableObject {
     private(set) var profile: ChildProfile
     var onCompleted: ((ChildProfile) -> Void)?
 
-    init(graph: SkillGraph, profile: ChildProfile, seed: UInt64) throws {
+    let isRecheck: Bool
+
+    init(graph: SkillGraph, profile: ChildProfile, seed: UInt64, isRecheck: Bool = false) throws {
         self.profile = profile
+        self.isRecheck = isRecheck
         engine = try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, seed: seed)
     }
 
@@ -27,7 +30,7 @@ final class PlacementModel: ObservableObject {
         tappedSlots = []
         progress = engine.progress
         if engine.isFinished {
-            engine.apply(to: &profile)
+            if isRecheck { profile.recheck = engine.result } else { engine.apply(to: &profile) }   // a re-check measures; it never replaces progress
             item = nil; phase = .done
             onCompleted?(profile)
         } else {
@@ -63,9 +66,9 @@ struct PlacementView: View {
         VStack(spacing: 20) {
             Spacer()
             DottedSeed().frame(width: 97, height: 128).accessibilityHidden(true)
-            Text("Let's see where you are").roundedFont(32, .heavy).multilineTextAlignment(.center)
+            Text(model.isRecheck ? "Let's see how far you've come" : "Let's see where you are").roundedFont(32, .heavy).multilineTextAlignment(.center)
                 .accessibilityIdentifier("placementTitle")
-            SpeakButton(text: "Let's see where you are. Show me what you know. No hints and no red marks. Some will be easy.")
+            SpeakButton(text: "\(model.isRecheck ? "Let's see how far you've come" : "Let's see where you are"). Show me what you know. No hints and no red marks. Some will be easy.")
             Text("Show me what you know.\nNo hints and no red marks. Some will be easy.")
                 .roundedFont(18, .bold).multilineTextAlignment(.center)
             Spacer()
@@ -114,9 +117,9 @@ struct PlacementView: View {
         VStack(spacing: 18) {
             Spacer()
             GuideView(size: 100)
-            Text("Great start!").roundedFont(36, .heavy).accessibilityIdentifier("placementDoneTitle")
-            SpeakButton(text: "Great start! Your first day is waiting.")
-            Text("Thanks for showing me.\nYour first day is waiting.").roundedFont(18, .bold).multilineTextAlignment(.center)
+            Text(model.isRecheck ? "Look how far you've come!" : "Great start!").roundedFont(36, .heavy).accessibilityIdentifier("placementDoneTitle")
+            SpeakButton(text: model.isRecheck ? "Look how far you've come! Thanks for showing me." : "Great start! Your first day is waiting.")
+            Text(model.isRecheck ? "Thanks for showing me.\nSee you at the next session." : "Thanks for showing me.\nYour first day is waiting.").roundedFont(18, .bold).multilineTextAlignment(.center)
             Card {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
