@@ -11,8 +11,11 @@ public struct TutorTurn: Equatable, Codable {
     public let text: String
     /// Reply chips. Never contain the item's answer.
     public let chips: [String]
-    public init(kind: TurnKind, text: String, chips: [String] = []) {
-        self.kind = kind; self.text = text; self.chips = chips
+    /// For a worked example: the steps to walk through, and the nearby example they are about (never the kid's item).
+    public let walkthrough: [WalkStep]
+    public let example: Item?
+    public init(kind: TurnKind, text: String, chips: [String] = [], walkthrough: [WalkStep] = [], example: Item? = nil) {
+        self.kind = kind; self.text = text; self.chips = chips; self.walkthrough = walkthrough; self.example = example
     }
 }
 
@@ -42,119 +45,82 @@ public protocol TutorPolicy {
 public struct ScriptedFallbackPolicy: TutorPolicy {
     public init() {}
 
-    private struct Script { let first: String; let second: String; let example: (Item) -> String; let chips: [String] }
+    private struct Script { let first: String; let second: String; let chips: [String] }
 
     private func script(for item: Item) -> Script {
-        let ready = " Now it's your turn. Try yours again."
         switch item.kind {
         case "countObjects":
             return Script(
                 first: "Let's look at the objects together. Can you tap them one at a time?",
                 second: "Tap each object once and say the next number as you go. Where do you stop?",
-                example: { ex in "Here is an example that is worked out: to tap \(ex.target), touch each object and count up to \(ex.target)." + ready },
                 chips: ["Let me count", "I'm not sure"])
         case "compareMore", "compareLess":
             let more = item.kind == "compareMore"
             return Script(
                 first: more ? "Look at both groups of dots. Point to each group. Which looks bigger?" : "Look at both groups of dots. Point to each group. Which looks smaller?",
                 second: more ? "Count the first group out loud, then count the second group. Which count got bigger?" : "Count the first group out loud, then count the second group. Which count stayed smaller?",
-                example: { ex in
-                    let g = ex.workspace.groups
-                    return "Here is an example that is worked out: a group of \(g[0]) dots and a group of \(g[1]) dots. \(more ? max(g[0], g[1]) : min(g[0], g[1])) is \(more ? "more" : "less")." + ready },
                 chips: ["Let me look", "I'm not sure"])
         case "addWithin10":
             return Script(
                 first: "Look at the two groups of dots. How many are there altogether? Can you count them all?",
                 second: "Start at the first group's number and count on, a dot at a time. Where do you stop?",
-                example: { ex in
-                    let g = ex.workspace.groups
-                    return "Here is an example that is worked out: \(g[0]) dots and \(g[1]) dots together make \(ex.target) dots." + ready },
                 chips: ["Let me count", "I'm not sure"])
         case "addMakeTen":
             return Script(
                 first: "Look at the first group. How many more dots would fill it up to 10?",
                 second: "Move that many dots over to fill the group up to 10. Then count the dots you have left over. What do you have now?",
-                example: { ex in
-                    let g = ex.workspace.groups
-                    return "Here is an example that is worked out: \(g[0]) and \(g[1]) together make \(ex.target). First fill \(g[0]) up to 10, then count on the rest." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "subtractWithin10", "subtractWithin20":
             return Script(
                 first: "Look at all the dots. Some are taken away. Can you count the dots that are left?",
                 second: "Start with all the dots and take them away a dot at a time. Count what is left.",
-                example: { ex in
-                    let g = ex.workspace.groups
-                    return "Here is an example that is worked out: \(ex.workspace.total) take away \(g[1]) leaves \(ex.target)." + ready },
                 chips: ["Let me count", "I'm not sure"])
         case "tensDigit", "onesDigit":
             let tens = item.kind == "tensDigit"
             return Script(
                 first: tens ? "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the tens?" : "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the ones?",
                 second: tens ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time.",
-                example: { ex in "Here is an example that is worked out: \(ex.operands[0]) has \(ex.operands[0] / 10) tens and \(ex.operands[0] % 10) ones." + ready },
                 chips: ["Let me count", "I'm not sure"])
         case "hundredsDigit", "tens3Digit", "ones3Digit":
             let word = item.kind == "hundredsDigit" ? "hundreds" : (item.kind == "tens3Digit" ? "tens" : "ones")
             return Script(
                 first: "Look at the blocks. The big flats are hundreds, the tall sticks are tens and the little dots are ones. Which do you count to find the \(word)?",
                 second: item.kind == "hundredsDigit" ? "Count only the big flats, a flat at a time. Each flat is a group of one hundred." : (item.kind == "tens3Digit" ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time."),
-                example: { ex in
-                    let n = ex.operands[0]
-                    return "Here is an example that is worked out: \(n) has \(n / 100) hundreds, \(n / 10 % 10) tens and \(n % 10) ones." + ready },
                 chips: ["Let me count", "I'm not sure"])
         case "add3":
             return Script(
                 first: "Add the ones first. Then add the tens. Then add the hundreds. Do any of them make a new group?",
                 second: "Work from the little dots to the big flats. When ten of something is reached, trade it for one of the next size up.",
-                example: { ex in
-                    let o = ex.operands
-                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(o[0] % 10 + o[1] % 10), the tens make \(o[0] / 10 % 10 + o[1] / 10 % 10) and the hundreds make \(o[0] / 100 + o[1] / 100). After trading any group of ten up, the answer is \(ex.target)." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "sub3":
             return Script(
                 first: "Take away the ones first, then the tens, then the hundreds. Are there enough in each place?",
                 second: "If a place does not have enough, trade one from the next size up. Then take away and count what is left.",
-                example: { ex in
-                    let o = ex.operands
-                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). Take away \(o[1] % 10) ones, then \(o[1] / 10 % 10 * 10) for the tens, then \(o[1] / 100 * 100) for the hundreds, trading when a place runs short. What is left is \(ex.target)." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "add2":
             return Script(
                 first: "Add the ones first. Then add the tens. What do you get when you put them together?",
                 second: "Count the little dots in both numbers. Then count the tall sticks in both numbers. Put the two counts together.",
-                example: { ex in
-                    let o = ex.operands
-                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(o[0] % 10 + o[1] % 10) and the tens make \((o[0] / 10 + o[1] / 10) * 10). Together that is \(ex.target)." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "add2Regroup":
             return Script(
                 first: "Add the ones first. Are there enough ones to make a new ten?",
                 second: "When the ones make ten or more, trade ten ones for a new tall stick. Then add the tall sticks.",
-                example: { ex in
-                    let o = ex.operands, ones = o[0] % 10 + o[1] % 10
-                    return "Here is an example that is worked out: \(o[0]) + \(o[1]). The ones make \(ones). Trade ten of them for a new ten, so \(ones - 10) ones are left. The tens make \((o[0] / 10 + o[1] / 10 + 1) * 10), so the answer is \(ex.target)." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "sub2":
             return Script(
                 first: "Take away the ones first. Then take away the tens. What is left?",
                 second: "Take away the little dots first, then the tall sticks. Count what is left.",
-                example: { ex in
-                    let o = ex.operands
-                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). The ones leave \(o[0] % 10 - o[1] % 10) and the tens leave \((o[0] / 10 - o[1] / 10) * 10). So \(ex.target) is left." + ready },
                 chips: ["Let me try", "I'm not sure"])
         case "sub2Regroup":
             return Script(
                 first: "Look at the ones. Are there enough ones to take away? If not, what could you trade?",
                 second: "Trade a tall stick for ten little dots. Then take away the ones, and then the tens. Count what is left.",
-                example: { ex in
-                    let o = ex.operands, ones = o[0] % 10 + 10
-                    return "Here is an example that is worked out: \(o[0]) take away \(o[1]). There are not enough ones, so trade a ten for ten ones. That makes \(ones) ones, and \(ones - o[1] % 10) are left. The tens leave \((o[0] / 10 - 1 - o[1] / 10) * 10). So \(ex.target) is left." + ready },
                 chips: ["Let me try", "I'm not sure"])
         default: // fillTo
             return Script(
                 first: "Look at the empty spots. Can you count them out loud with me?",
                 second: "Touch each empty spot in turn and say the next number. Where do you land?",
-                example: { ex in "Here is an example that is worked out: \(ex.workspace.filled) are filled, so \(ex.target) more spots fill it up to \(ex.workspace.total)." + ready },
                 chips: ["Let me count", "I'm not sure"])
         }
     }
@@ -164,7 +130,10 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
         switch min(context.priorTurns.count, 3) {
         case 0: return TutorTurn(kind: .question, text: s.first, chips: s.chips)
         case 1: return TutorTurn(kind: .question, text: s.second, chips: ["Show me how to count", s.chips[1]])
-        default: return TutorTurn(kind: .workedExample, text: s.example(context.nearbyExample), chips: ["Try again"])
+        default:
+            // The worked-example rung is a walkthrough: steps with a highlight each, over a nearby example. No numbers in the text.
+            return TutorTurn(kind: .workedExample, text: "Watch one together first. Then try yours again.", chips: ["Try again"],
+                             walkthrough: WorkedExample.steps(for: context.nearbyExample), example: context.nearbyExample)
         }
     }
 }

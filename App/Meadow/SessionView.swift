@@ -55,19 +55,13 @@ struct OpenView: View {
 struct TeachView: View {
     @ObservedObject var model: SessionModel
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Badge("Watch one first")
             if let ex = model.teachExample {
-                ProblemPanel(item: ex, tapped: [], interactive: false, revealAnswer: true)
-                TutorBubble(text: "Here is an example that is worked out. Then you try a close one, with a different number.")
+                WalkthroughView(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
             }
-            Spacer()
-            Button("My turn") { model.finishTeach() }
-                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                .accessibilityIdentifier("teachDone")
-                .padding(.bottom, 24)
         }
-        .padding(.horizontal, 20).padding(.top, 12)
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
         .foregroundColor(Theme.ink)
     }
 }
@@ -92,7 +86,20 @@ struct ItemScreen: View {
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
             if let turn = model.tutorTurn, model.phase != .doItAlone {
-                TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                if turn.kind == .workedExample, let example = turn.example {
+                    // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
+                    ZStack {
+                        LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                        VStack(spacing: 14) {
+                            Badge("Watch one first")
+                            WalkthroughView(example: example, steps: turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
+                        }
+                        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+                    }
+                    .transition(.opacity)
+                } else {
+                    TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                }
             }
         }
         .foregroundColor(Theme.ink)
@@ -205,20 +212,28 @@ struct ProblemPanel: View {
     var tapped: Set<Int>
     var interactive: Bool
     var revealAnswer = false
+    /// Set only inside a walkthrough: which part of the picture the current step points at.
+    /// A walkthrough shows the picture alone; the walkthrough view carries the words.
+    var walk: WalkHighlight? = nil
     var onTap: (Int) -> Void = { _ in }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(item.prompt).roundedFont(16, .semibold).foregroundColor(Theme.muted)
-                .accessibilityIdentifier("prompt")
+            if walk == nil {
+                Text(item.prompt).roundedFont(16, .semibold).foregroundColor(Theme.muted)
+                    .accessibilityIdentifier("prompt")
+            }
             // Picture items are one VoiceOver element describing the whole picture; tap items keep their slots.
             workspaceView
                 .accessibilityElement(children: item.type == .workspaceTap ? .contain : .ignore)
                 .accessibilityLabel(item.type == .workspaceTap ? "" : pictureDescription)
-            Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
-                .roundedFont(54, .heavy).minimumScaleFactor(0.6).lineLimit(1)
-                .accessibilityIdentifier("equation")
-            SpeakButton(text: "\(item.prompt). \(spokenEquation)")
+            if walk == nil {
+                Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
+                    .roundedFont(54, .heavy).minimumScaleFactor(0.6).lineLimit(1)
+                    .accessibilityIdentifier("equation")
+                SpeakButton(text: "\(item.prompt). \(spokenEquation)")
+            }
         }
         .padding(16).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.paper))
@@ -248,7 +263,7 @@ struct ProblemPanel: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
             layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n)
+                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }())
                 }
             }
         } else if item.kindIsCompare {
@@ -260,6 +275,8 @@ struct ProblemPanel: View {
                     }
                     .padding(8).frame(maxWidth: .infinity, alignment: .top)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.7)))
+                    .opacity(litGroup(index) ? 1 : 0.3)
+                    .modifier(Pulse(active: pointsAtGroup(index) && !reduceMotion))
                     .accessibilityLabel("Group \(index + 1)")
                 }
             }
@@ -289,6 +306,31 @@ struct ProblemPanel: View {
             .accessibilityIdentifier("slot-\(slot)")
             .accessibilityLabel(kind(slot) == .empty ? "Empty spot" : "Filled")
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
+            .opacity(litSlot(slot) ? 1 : 0.28)
+            .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
+    }
+
+    // MARK: Walkthrough highlighting
+
+    private var pointsAtDots: Bool {
+        switch walk { case .dots?, .group?, .takenAway?: return true; default: return false }
+    }
+
+    private func pointsAtGroup(_ g: Int) -> Bool { if case .group(let w)? = walk { return w == g } else { return false } }
+
+    private func litGroup(_ g: Int) -> Bool {
+        switch walk { case .group(let w)?: return w == g; default: return true }
+    }
+
+    private func litSlot(_ slot: Int) -> Bool {
+        guard let walk else { return true }
+        let first = item.workspace.groups.first ?? 0
+        switch walk {
+        case .none, .allGroups, .place: return true
+        case .dots(let r): return r.contains(slot)
+        case .group(let g): return g == 0 ? slot < first : slot >= first
+        case .takenAway(let n): return slot >= item.workspace.total - n
+        }
     }
 
     private var spokenEquation: String { item.equation.replacingOccurrences(of: "?", with: "what").replacingOccurrences(of: "+", with: "plus").replacingOccurrences(of: "=", with: "equals") }
@@ -297,10 +339,17 @@ struct ProblemPanel: View {
         if let groups = Optional(item.workspace.groups), !groups.isEmpty {
             let firstGroup = slot < groups[0]
             if firstGroup { return .filled }
-            if item.workspace.takeAway { return .away }
+            if item.workspace.takeAway {
+                // In a walkthrough the dots to take away start solid and are crossed out when the step says so.
+                if case .dots(let r)? = walk, r.contains(slot) { return .filled }
+                return .away
+            }
             return item.kindIsCompare ? .blue : .tapped
         }
-        if item.type == .workspaceTap { return tapped.contains(slot) ? .tapped : .empty }
+        if item.type == .workspaceTap {
+            if case .dots(let r)? = walk { return r.contains(slot) ? .tapped : .empty }
+            return tapped.contains(slot) ? .tapped : .empty
+        }
         if slot < item.workspace.filled { return .filled }
         if tapped.contains(slot) || (revealAnswer && slot < item.workspace.filled + item.target) { return .tapped }
         return .empty
@@ -404,6 +453,11 @@ struct CloseView: View {
 /// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
 struct PlaceValueBlocks: View {
     var number: Int
+    /// In a walkthrough: the place being talked about. The other places soften.
+    var highlight: WalkPlace? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
+    private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
     private var hundreds: Int { number / 100 }
     private var tens: Int { number / 10 % 10 }
     private var ones: Int { number % 10 }
@@ -417,6 +471,7 @@ struct PlaceValueBlocks: View {
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
                     }
                 }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
+                .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
             HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
                 ForEach(0..<tens, id: \.self) { _ in
@@ -424,11 +479,13 @@ struct PlaceValueBlocks: View {
                         .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
                 }
             }
+            .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(11), spacing: 3), count: 3), spacing: 3) {
                 ForEach(0..<ones, id: \.self) { _ in
                     Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 11, height: 11)
                 }
             }.frame(width: 42, alignment: .leading)
+            .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))

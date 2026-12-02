@@ -77,6 +77,7 @@ struct RootView: View {
             }
             for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
             store.save(book)
+            if options.autostart { startSession(); session?.begin() }
         }
     }
 
@@ -118,9 +119,9 @@ struct RootView: View {
             if let id = options.skillId, let target = graph.skill(id) {
                 // UI tests only: practice this skill with everything below it passed.
                 var records: [String: SkillRecord] = [:]
-                func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date()) } }
+                func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date(), reviewDue: options.teach ? Date().addingTimeInterval(30 * 86_400) : nil) } }
                 pass(target)
-                records[id] = SkillRecord(state: .current, lastCheck: Date())
+                records[id] = SkillRecord(state: .current, lastCheck: options.teach ? nil : Date())
                 profile.records = records
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }

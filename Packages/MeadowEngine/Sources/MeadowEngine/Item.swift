@@ -90,6 +90,8 @@ public struct Item: Equatable, Identifiable, Codable {
             let o = a % 10 - b % 10, t = a / 10 - b / 10
             s.formUnion([b, b / 10, b % 10, o, t, t * 10, (t - 1) * 10, a % 10 + 10, a % 10 + 10 - b % 10, a / 10 - 1])
         }
+        // Whatever a worked-example walkthrough of this item would say or show, in digits or words.
+        s.formUnion(WorkedExample.numbers(in: WorkedExample.steps(for: self)))
         return s
     }
 }
