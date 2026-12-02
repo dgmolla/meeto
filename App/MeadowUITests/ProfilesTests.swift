@@ -39,16 +39,12 @@ final class ProfilesTests: XCTestCase {
 
     func testNoKidFirstAddingTheFirstOneNeedsTheGate() {
         launch(noProfiles: true)
-        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["homeStart"].exists, "there is nobody to start for yet")
-        app.buttons["homeGrownUps"].tap()
-        passGate()
-        addKid("Leo")
-        app.buttons["manageDone"].tap()
-        XCTAssertTrue(app.staticTexts["hiName"].waitForExistence(timeout: 3))
-        XCTAssertEqual(app.staticTexts["hiName"].label, "Hi, Leo!")
-        XCTAssertTrue(app.buttons["homePlacement"].exists, "a new kid starts with let's see where you are")
-        XCTAssertFalse(app.buttons["homeStart"].exists, "no lesson before placement, and no invented progress")
+        XCTAssertFalse(app.textFields["nicknameField"].exists, "the form is behind the gate")
+        app.buttons["welcomeStart"].tap()
+        FirstRun.passGate(app)
+        XCTAssertTrue(app.textFields["nicknameField"].waitForExistence(timeout: 5))
     }
 
     func testAWrongGateAnswerDoesNotOpenTheGrownUpScreen() {
