@@ -17,7 +17,7 @@ final class DotPicturesUITests: XCTestCase {
         var rows: [Int: Int] = [:]   // y position -> dots in that row
         for slot in 0..<20 {
             let f = app.otherElements["slot-\(slot)"].firstMatch.frame
-            XCTAssertGreaterThanOrEqual(f.width, 44, "slot \(slot)"); XCTAssertGreaterThanOrEqual(f.height, 44, "slot \(slot)")
+            XCTAssertGreaterThanOrEqual(f.width, 43.9, "slot \(slot)"); XCTAssertGreaterThanOrEqual(f.height, 43.9, "slot \(slot)")   // 44 pt, allowing for float rounding
             rows[Int(f.minY.rounded())] = (rows[Int(f.minY.rounded())] ?? 0) + 1
         }
         XCTAssertEqual(rows.count, 4, "20 dots are two ten frames of two rows")
@@ -32,11 +32,14 @@ final class DotPicturesUITests: XCTestCase {
     func testTappingSevenStillWorks() {
         launch(skill: "count20", seed: 20)   // tap 7
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 8))
-        XCTAssertEqual(app.staticTexts["equation"].label, "7")
-        for slot in 0..<7 { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+        XCTAssertEqual(app.staticTexts["prompt"].label, "Tap 7 dots")
+        XCTAssertEqual(app.staticTexts["equation"].label, "0 of 7")
+        for slot in 0..<3 { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+        XCTAssertEqual(app.staticTexts["equation"].label, "3 of 7", "a running count of taps")
+        for slot in 3..<7 { app.otherElements["slot-\(slot)"].firstMatch.tap() }
         app.buttons["checkTapped"].tap()
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
-        XCTAssertNotEqual(app.staticTexts["equation"].label, "7", "the next problem")
+        XCTAssertNotEqual(app.staticTexts["equation"].label, "7 of 7", "the next problem")
     }
 
     /// Review screenshots, before and after. Skipped unless MEADOW_SCREENSHOT_DIR is set.

@@ -12,12 +12,7 @@ final class RewardsUITests: XCTestCase {
     }
 
     func correctAnswer() -> Int? {
-        let text = app.staticTexts["equation"].label
-        let numbers = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        if text.contains("?"), text.contains("+"), numbers.count == 2, text.firstIndex(of: "?")! > text.firstIndex(of: "=")! { return numbers[0] + numbers[1] }
-        if text.contains("?"), text.contains("+"), numbers.count == 2 { return numbers[1] - numbers[0] }
-        if numbers.count == 1 { return numbers[0] }
-        return nil
+        ProblemReader.answer(app)
     }
 
     func playToTheClose() {

@@ -102,9 +102,7 @@ final class ParentLoopUITests: XCTestCase {
             if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) {
-                let text = app.staticTexts["equation"].label
-                let n = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-                let answer: Int = (text.contains("?") && text.contains("+") && n.count == 2) ? n[1] - n[0] : (n.first ?? 0)
+                let answer = ProblemReader.answer(app) ?? 0
                 if app.buttons["checkTapped"].exists {
                     for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
                     app.buttons["checkTapped"].tap()

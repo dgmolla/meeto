@@ -73,14 +73,7 @@ final class ReportsUITests: XCTestCase {
             count += 1
             if app.staticTexts["equation"].waitForExistence(timeout: 2) {
                 XCTAssertFalse(app.buttons["hintButton"].exists, "no hints in the re-check")
-                let text = app.staticTexts["equation"].label
-                let n = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-                let prompt = app.staticTexts["prompt"].label
-                var answer = n.first ?? 0
-                if text.contains("?") && text.contains("+") && n.count == 2 { answer = text.firstIndex(of: "?")! > text.firstIndex(of: "=")! ? n[0] + n[1] : n[1] - n[0] }
-                else if text.contains("\u{2212}") && n.count == 2 { answer = n[0] - n[1] }
-                else if n.count == 2 { answer = prompt.contains("more") ? max(n[0], n[1]) : min(n[0], n[1]) }
-                else if n.count == 1 { switch prompt { case "How many hundreds?": answer = n[0] / 100; case "How many tens?": answer = n[0] / 10 % 10; case "How many ones?": answer = n[0] % 10; default: break } }
+                let answer = ProblemReader.answer(app) ?? 0
                 if app.buttons["checkTapped"].exists { for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }; app.buttons["checkTapped"].tap() }
                 else { app.buttons["\(answer)"].tap() }
             }

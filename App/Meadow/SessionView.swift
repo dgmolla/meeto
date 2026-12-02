@@ -226,7 +226,9 @@ struct ProblemPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             if walk == nil {
-                Text(item.prompt).roundedFont(16, .semibold).foregroundColor(Theme.muted)
+                // The question is the most visible thing on the panel: big and dark, the numbers underneath it.
+                Text(item.prompt).roundedFont(26, .heavy).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("prompt")
             }
             // Picture items are one VoiceOver element describing the whole picture; tap items keep their slots.
@@ -234,10 +236,11 @@ struct ProblemPanel: View {
                 .accessibilityElement(children: item.type == .workspaceTap ? .contain : .ignore)
                 .accessibilityLabel(item.type == .workspaceTap ? "" : pictureDescription)
             if walk == nil {
-                Text(revealAnswer ? "\(item.equation.replacingOccurrences(of: "?", with: String(item.target)))" : item.equation)
-                    .roundedFont(54, .heavy).minimumScaleFactor(0.6).lineLimit(1)
+                // The numbers support the question. A tap item shows how far along the count is.
+                Text(isTap ? "\(tapped.count) of \(item.target)" : (revealAnswer ? item.equation.replacingOccurrences(of: "?", with: String(item.target)) : item.equation))
+                    .roundedFont(40, .heavy).foregroundColor(Theme.ink.opacity(0.78)).minimumScaleFactor(0.6).lineLimit(1)
                     .accessibilityIdentifier("equation")
-                SpeakButton(text: "\(item.prompt). \(spokenEquation)")
+                SpeakButton(text: item.spokenLine)
             }
         }
         .padding(16).frame(maxWidth: .infinity)
@@ -327,7 +330,6 @@ struct ProblemPanel: View {
         }
     }
 
-    private var spokenEquation: String { item.equation.replacingOccurrences(of: "?", with: "what").replacingOccurrences(of: "+", with: "plus").replacingOccurrences(of: "=", with: "equals") }
 
     private func kind(_ slot: Int) -> DotView.Kind {
         if let groups = Optional(item.workspace.groups), !groups.isEmpty {
