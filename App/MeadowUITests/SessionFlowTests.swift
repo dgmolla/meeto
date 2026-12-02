@@ -76,8 +76,18 @@ final class SessionFlowTests: XCTestCase {
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["parentSentence"].label.contains("passed Parts of 5"), app.staticTexts["parentSentence"].label)
+        XCTAssertFalse(app.staticTexts["parentSentence"].exists, "nothing for the grown-up on the kid's close screen")
+        XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.lowercased().contains("grown-up") }, "no grown-up copy on the kid's close")
         XCTAssertTrue(app.staticTexts["streakLabel"].label.contains("1 day"))
+        // The one-sentence summary lives under Grown-ups.
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: 5))
+        app.buttons["homeGrownUps"].tap()
+        FirstRun.passGate(app)
+        XCTAssertTrue(app.buttons["open-Maya"].waitForExistence(timeout: 5)); app.buttons["open-Maya"].tap()
+        let sentence = app.staticTexts["lastSessionSentence"].exists ? app.staticTexts["lastSessionSentence"] : app.staticTexts["loopSentence"]
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+        XCTAssertTrue(sentence.label.contains("passed Parts of 5"), sentence.label)
     }
 
     func testWrongAnswerThenTalkThroughThenWorkedExampleThenRetrySameItem() {

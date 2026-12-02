@@ -45,7 +45,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["weekStrip"].exists || app.staticTexts["weekStrip"].exists, "the week strip")
         XCTAssertEqual(app.staticTexts["flowerCaption"].label, "Your flower grew today")
         XCTAssertTrue(app.otherElements["stickerEarned"].exists || app.images["stickerEarned"].exists || app.staticTexts["stickerEarned"].exists, "a sticker")
-        XCTAssertTrue(app.staticTexts["parentSentence"].exists)
+        XCTAssertFalse(app.staticTexts["parentSentence"].exists, "the grown-up sentence is not on the kid's screen")
         XCTAssertTrue(app.buttons["meadowButton"].isHittable)
     }
 

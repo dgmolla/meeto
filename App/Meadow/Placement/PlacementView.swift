@@ -120,13 +120,6 @@ struct PlacementView: View {
             Text(model.isRecheck ? "Look how far you've come!" : "Great start!").roundedFont(36, .heavy).accessibilityIdentifier("placementDoneTitle")
             SpeakButton(text: model.isRecheck ? "Look how far you've come! Thanks for showing me." : "Great start! Your first day is waiting.")
             Text(model.isRecheck ? "Thanks for showing me.\nSee you at the next session." : "Thanks for showing me.\nYour first day is waiting.").roundedFont(18, .bold).multilineTextAlignment(.center)
-            Card {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                    Text("Short is on purpose. Skills we have not seen yet are not counted as known, and they are checked gently in the first sessions. The full summary is under Grown-ups.")
-                        .roundedFont(16, .semibold)
-                }
-            }
             Spacer()
             Button("See you soon") { onFinish() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
