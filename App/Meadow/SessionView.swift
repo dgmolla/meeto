@@ -70,6 +70,8 @@ struct ItemScreen: View {
     @ObservedObject var model: SessionModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 14) {
@@ -85,6 +87,8 @@ struct ItemScreen: View {
                 }
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+            // While the walkthrough covers the screen, VoiceOver must not reach the kid's own problem underneath.
+            .accessibilityHidden(walkthroughShowing)
             if let turn = model.tutorTurn, model.phase != .doItAlone {
                 if turn.kind == .workedExample, let example = turn.example {
                     // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
@@ -97,6 +101,7 @@ struct ItemScreen: View {
                         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
                     }
                     .transition(.opacity)
+                    .accessibilityAddTraits(.isModal)
                 } else {
                     TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 }
@@ -267,40 +272,29 @@ struct ProblemPanel: View {
                 }
             }
         } else if item.kindIsCompare {
-            // Two groups, each in its own block, so the kid can compare them side by side.
-            HStack(alignment: .top, spacing: 14) {
+            // Two groups, each in its own ten frame, side by side so the kid can compare them.
+            HStack(alignment: .top, spacing: 12) {
                 ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 6) {
-                        ForEach(0..<count, id: \.self) { _ in DotView(kind: index == 0 ? .filled : .blue, size: 34) }
+                    TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { _ in
+                        DotView(kind: index == 0 ? .filled : .blue, size: 18)
                     }
-                    .padding(8).frame(maxWidth: .infinity, alignment: .top)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.7)))
+                    .padding(4)
                     .opacity(litGroup(index) ? 1 : 0.3)
                     .modifier(Pulse(active: pointsAtGroup(index) && !reduceMotion))
                     .accessibilityLabel("Group \(index + 1)")
                 }
             }
         } else {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columnCount), spacing: 8) {
-            ForEach(0..<item.workspace.total, id: \.self) { slot in
-                slotView(slot)
-            }
-        }
+            // Dots in rows of five and frames of ten. Tap items keep 44 pt hit regions: five across is 236 pt.
+            TenFrames(total: item.workspace.total, cell: CGSize(width: 44, height: 44)) { slot in slotView(slot) }
         }
     }
 
     private var isTap: Bool { item.type == .workspaceTap }
 
-    /// Tap items use 44 pt targets, so six to a row; other dot pictures use five or seven.
-    private var columnCount: Int {
-        if isTap { return 6 }
-        return item.workspace.total > 10 ? 7 : 5
-    }
-
     private func slotView(_ slot: Int) -> some View {
-        let big = isTap || item.workspace.total > 10
-        return DotView(kind: kind(slot), size: big ? 34 : 40)
-            .frame(minWidth: 44, minHeight: isTap ? 44 : 0)   // buttons.md > a hit region of at least 44x44 pt
+        return DotView(kind: kind(slot), size: 36)
+            .frame(width: 44, height: 44)   // buttons.md > a hit region of at least 44x44 pt
             .contentShape(Rectangle())
             .onTapGesture { if interactive { onTap(slot) } }
             .accessibilityIdentifier("slot-\(slot)")
@@ -480,11 +474,12 @@ struct PlaceValueBlocks: View {
                 }
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(11), spacing: 3), count: 3), spacing: 3) {
+            // Ones in rows of five, like every other dot picture.
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
                 ForEach(0..<ones, id: \.self) { _ in
-                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 11, height: 11)
+                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 10, height: 10)
                 }
-            }.frame(width: 42, alignment: .leading)
+            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * 13, alignment: .leading)
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
         .padding(8)
