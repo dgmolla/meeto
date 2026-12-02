@@ -20,7 +20,8 @@ public enum WalkPlace: String, Equatable, Codable { case hundreds, tens, ones }
 /// One step of a worked example: something to look at, said in a short line, with the running result.
 public struct WalkStep: Equatable, Codable {
     public let caption: String
-    /// What is spoken. Numbers are written the way they are said, never as symbols.
+    /// What is spoken. By default the caption: operations are spelled in words ("take away"), numbers are digits that speech reads as numbers.
+    /// The running result is shown only; it can carry symbols such as the minus sign, which are never spoken.
     public let spoken: String
     public let highlight: WalkHighlight
     /// The running result shown big under the picture, when there is one.
