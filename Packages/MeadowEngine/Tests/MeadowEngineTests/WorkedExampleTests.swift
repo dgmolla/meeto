@@ -111,3 +111,48 @@ final class WorkedExampleTests: XCTestCase {
         XCTAssertEqual(WorkedExample.steps(for: ex), WorkedExample.steps(for: ex))
     }
 }
+
+/// Borrowing must never go through a negative number, especially across a zero in the tens place.
+final class WalkthroughBorrowingTests: XCTestCase {
+    func sub3(_ a: Int, _ b: Int) -> Item {
+        Item(id: "t", skillId: "add3", kind: "sub3", type: .multipleChoice, prompt: "", equation: "\(a) \u{2212} \(b) = ?",
+             workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]), choices: [a - b, 1, 2, 3], correctChoice: 0, target: a - b)
+    }
+
+    func testBorrowingAcrossAZeroTradesAHundredFirst() {
+        let steps = WorkedExample.steps(for: sub3(305, 148))
+        let said = steps.map(\.caption)
+        XCTAssertTrue(said[0].contains("no tens to trade"), said.joined(separator: " | "))
+        XCTAssertTrue(said[1].contains("Trade a ten for ten ones"))
+        XCTAssertEqual(steps.last?.running, "157")
+        for step in steps { XCTAssertFalse(step.caption.contains("-"), step.caption); XCTAssertFalse((step.running ?? "").contains("-")) }
+    }
+
+    func testEveryThreeDigitSubtractionWalksThroughNonNegativeNumbersAndEndsOnTheResult() {
+        for a in stride(from: 201, through: 999, by: 7) {
+            for b in stride(from: 101, to: a, by: 13) {
+                let ex = sub3(a, b)
+                let steps = WorkedExample.steps(for: ex)
+                for step in steps {
+                    XCTAssertFalse(step.caption.contains("-"), "\(a) - \(b): \(step.caption)")
+                    XCTAssertFalse((step.running ?? "").contains("-"), "\(a) - \(b)")
+                }
+                XCTAssertEqual(steps.last?.running, "\(a - b)", "\(a) - \(b)")
+                // The per-place results add back up to the answer.
+                let places = steps.filter { $0.caption.hasPrefix("Take away the") }.compactMap { Int($0.running ?? "") }
+                XCTAssertEqual(places.count, 3)
+                XCTAssertEqual(places[2] * 100 + places[1] * 10 + places[0], a - b, "\(a) - \(b)")
+            }
+        }
+    }
+
+    func testTwoDigitTradesStayNonNegativeToo() throws {
+        for seed in UInt64(1)...300 {
+            let ex = try ItemGenerators.make(generator: "sub2Regroup", skillId: "sub2r", index: 0, seed: seed)
+            let steps = WorkedExample.steps(for: ex)
+            let places = steps.filter { $0.caption.hasPrefix("Take away the") }.compactMap { Int($0.running ?? "") }
+            XCTAssertEqual(places.count, 2)
+            XCTAssertEqual(places[1] * 10 + places[0], ex.target, ex.equation)
+        }
+    }
+}

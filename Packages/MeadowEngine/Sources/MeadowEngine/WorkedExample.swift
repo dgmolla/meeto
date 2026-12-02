@@ -169,8 +169,12 @@ public enum WorkedExample {
         var ao = a % 10, at = a / 10 % 10, ah = a / 100
         if !three { at = a / 10 }
         let bo = b % 10, bt = three ? b / 10 % 10 : b / 10, bh = b / 100
-        // ones
+        // ones: when there are not enough, trade a ten for ten ones. With no tens to trade, trade a hundred for ten tens first.
         if ao < bo {
+            if three, at == 0 {
+                out.append(WalkStep(caption: "There are no tens to trade. Trade a hundred for ten tens first.", highlight: .place(.hundreds), running: "10"))
+                at = 10; ah -= 1
+            }
             out.append(WalkStep(caption: "\(ao) ones are not enough to take away \(bo). Trade a ten for ten ones.", highlight: .place(.ones), running: "\(ao + 10)"))
             ao += 10; at -= 1
         }
