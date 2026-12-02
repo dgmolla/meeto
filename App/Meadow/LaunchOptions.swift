@@ -15,6 +15,10 @@ struct LaunchOptions {
     var clockHour: Int?
     /// `-uitest-misses`: Maya has a daily plan and missed the two days before today (UI tests only).
     var twoMisses = false
+    /// `-uitest-teach`: the target skill is new, so its session opens with the teach step (UI tests and screenshots only).
+    var teach = false
+    /// `-uitest-autostart`: begin today's session as soon as the app opens (screenshots only).
+    var autostart = false
     /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
     var report = false
 
@@ -35,6 +39,8 @@ struct LaunchOptions {
         o.noProfiles = args.contains("-uitest-noprofiles")
         o.uncheckedProfile = args.contains("unchecked") && args.contains("-uitest-profile")
         o.twoMisses = args.contains("-uitest-misses")
+        o.teach = args.contains("-uitest-teach")
+        o.autostart = args.contains("-uitest-autostart")
         o.report = args.contains("-uitest-report")
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }

@@ -45,7 +45,7 @@ final class SessionModel: ObservableObject {
             tutorTurn = nil; lastWrongChoice = nil
         case .wrong(let turn):
             tutorTurn = turn
-            if let turn { Speaker.shared.say(turn.text) }
+            if let turn, turn.kind != .workedExample { Speaker.shared.say(turn.text) }   // the walkthrough speaks its own steps
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()
@@ -56,7 +56,7 @@ final class SessionModel: ObservableObject {
     func askForHint() {
         guard let turn = try? engine.requestHint() else { return }
         tutorTurn = turn
-        Speaker.shared.say(turn.text)
+        if turn.kind != .workedExample { Speaker.shared.say(turn.text) }
     }
 
     func replay() { if let t = tutorTurn { Speaker.shared.say(t.text) } }

@@ -74,6 +74,7 @@ final class SessionFlowTests: XCTestCase {
     /// Answers correctly through warm-up and the teach step until practice begins.
     func reachPractice() {
         while !app.buttons["hintButton"].exists || app.staticTexts["From yesterday"].exists {
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].exists { answerCorrectly() } else { _ = app.staticTexts["equation"].waitForExistence(timeout: 2) }
         }
@@ -86,6 +87,7 @@ final class SessionFlowTests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
             guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
@@ -106,11 +108,16 @@ final class SessionFlowTests: XCTestCase {
         // A reply moves to the next, narrower question.
         app.buttons["tutorReply-0"].tap()
         XCTAssertFalse(statesNumber(app.staticTexts["tutorText"].label, answer))
-        // Then the worked example, which offers "Try again".
+        // Then the worked example: a walkthrough with a highlighted step each, ending on "Try again".
         app.buttons["tutorReply-0"].tap()
-        XCTAssertTrue(app.buttons["tutorReply-0"].label == "Try again" || app.staticTexts["tutorText"].label.contains("example"))
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3), "the worked example walks through steps")
+        var steps = 1
+        while app.buttons["walkNext"].exists && steps < 30 { app.buttons["walkNext"].tap(); steps += 1 }
+        XCTAssertGreaterThanOrEqual(steps, 3, "at least three distinct steps")
+        XCTAssertEqual(app.buttons["tutorReply-0"].label, "Try again")
         app.buttons["tutorReply-0"].tap()
         XCTAssertFalse(app.otherElements["tutorSheet"].exists, "back to retrying the same item")
+        XCTAssertFalse(app.staticTexts["walkCaption"].exists, "the walkthrough is gone")
         XCTAssertEqual(app.staticTexts["equation"].label, equation, "retry the same item")
         let before = progress()
         answerCorrectly()
@@ -122,6 +129,7 @@ final class SessionFlowTests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["Show me you can do it"].exists && guardCount < 40 {
             guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
@@ -147,12 +155,15 @@ final class SessionFlowTests: XCTestCase {
         // warm-up item
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3)); shot("03-warmup")
         answerCorrectly()
-        XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3)); shot("04-teach")
+        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3)); shot("04-teach")
+        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3))
         app.buttons["teachDone"].tap()
         XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3)); shot("05-practice")
         answerWrong()
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3)); shot("06-talk-through")
         app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap(); shot("07-worked-example")
+        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
         app.buttons["tutorReply-0"].tap()
         var count = 0
         while !app.staticTexts["Show me you can do it"].exists && count < 20 { count += 1; answerCorrectly() }
@@ -187,6 +198,7 @@ final class SessionFlowTests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
             guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
@@ -207,6 +219,7 @@ final class SessionFlowTests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
             guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
@@ -226,6 +239,7 @@ final class SessionFlowTests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
             guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
@@ -266,7 +280,7 @@ final class SessionFlowTests: XCTestCase {
             app.launch()
             startSession()
             var guardCount = 0
-            while !(app.buttons["hintButton"].exists && app.buttons["choice-0"].exists && !app.staticTexts["From yesterday"].exists) && guardCount < 20 { guardCount += 1; if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap() } else if app.staticTexts["equation"].exists { answerCorrectly() } }
+            while !(app.buttons["hintButton"].exists && app.buttons["choice-0"].exists && !app.staticTexts["From yesterday"].exists) && guardCount < 20 { guardCount += 1; if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() } else if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap() } else if app.staticTexts["equation"].exists { answerCorrectly() } }
             XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
             shot("v1-\(skill)-item")
             answerWrong()
