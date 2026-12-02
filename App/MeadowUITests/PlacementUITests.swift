@@ -9,18 +9,7 @@ final class PlacementUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"]
         app.launch()
-        app.buttons["homeGrownUps"].tap()
-        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
-        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        app.buttons["\(nums[0] * nums[1])"].tap()
-        XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 5))
-        app.buttons["addKid"].tap()
-        let field = app.textFields["nicknameField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 3))
-        field.tap(); field.typeText("Leo")
-        app.buttons["saveProfile"].tap()
-        XCTAssertTrue(app.buttons["remove-Leo"].waitForExistence(timeout: 3))
-        app.buttons["manageDone"].tap()
+        FirstRun.addFirstKid(app, name: "Leo")
     }
 
     /// The correct answer for the item on screen, read as a kid would (same reading as the session tests).
@@ -51,7 +40,6 @@ final class PlacementUITests: XCTestCase {
     }
 
     func runPlacement(correct: Bool) {
-        app.buttons["homePlacement"].tap()
         XCTAssertTrue(app.staticTexts["placementTitle"].waitForExistence(timeout: 5))
         assertNoSchoolWords("the placement start screen")
         app.buttons["placementStart"].tap()
@@ -121,8 +109,6 @@ final class PlacementUITests: XCTestCase {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
         launchWithNewKid()
-        shot("pl1-home-new-kid")
-        app.buttons["homePlacement"].tap()
         XCTAssertTrue(app.staticTexts["placementTitle"].waitForExistence(timeout: 5)); shot("pl2-intro")
         app.buttons["placementStart"].tap()
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5)); shot("pl3-item")

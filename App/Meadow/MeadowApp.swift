@@ -14,6 +14,9 @@ struct RootView: View {
     @State private var placement: PlacementModel?
     @State private var loadError: String?
     @State private var screen: Screen = .home
+    @State private var loaded = false
+    /// True from saving the first kid until the hand-off is done, so the flow is not swapped for the meadow mid-way.
+    @State private var firstRunOpen = false
     private let graph = try? SkillGraph.loadBundled()
     private let store = ProfileStore()
     private let options = LaunchOptions.current
@@ -35,6 +38,14 @@ struct RootView: View {
                 }
             } else {
                 switch screen {
+                case .home where !loaded:
+                    Color.clear   // the saved kids are loading; never flash the first-run welcome at a returning kid
+                case .home where (book.profiles.isEmpty || firstRunOpen) && !options.uncheckedProfile:
+                    OnboardingFlow(addKid: { name, age in
+                        firstRunOpen = true
+                        do { try book.add(nickname: name, ageGuess: age) } catch { firstRunOpen = false; throw error }
+                        store.save(book)
+                    }, begin: { firstRunOpen = false; startPlacement() })
                 case .home:
                     HomeView(book: book, graph: graph,
                              profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
@@ -77,9 +88,12 @@ struct RootView: View {
             }
             for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
             store.save(book)
+            loaded = true
             if options.autostart { startSession(); session?.begin() }
         }
     }
+
+    private static let tryAgain = "Something went wrong. Please close meadow and open it again."
 
     private func persist(_ profile: ChildProfile) {
         var profile = profile
@@ -98,24 +112,24 @@ struct RootView: View {
             model.onCompleted = { persist($0) }
             placement = model
             screen = .home
-        } catch { loadError = "Could not start: \(error)" }
+        } catch { loadError = Self.tryAgain }
     }
 
     private func startPlacement() {
         loadError = nil
-        guard let graph, let profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
+        guard let graph, let profile = book.active else { loadError = Self.tryAgain; return }
         do {
             let model = try PlacementModel(graph: graph, profile: profile, seed: options.seed ?? UInt64(Date().timeIntervalSince1970))
             model.onCompleted = { persist($0) }
             placement = model
-        } catch { loadError = "Could not start: \(error)" }
+        } catch { loadError = Self.tryAgain }
     }
 
     private func startSession() {
         loadError = nil
         do {
-            guard let graph else { loadError = "Could not load the lessons."; return }
-            guard var profile = book.active else { loadError = "Add a kid first (grown-ups only)."; return }
+            guard let graph else { loadError = Self.tryAgain; return }
+            guard var profile = book.active else { loadError = Self.tryAgain; return }
             if let id = options.skillId, let target = graph.skill(id) {
                 // UI tests only: practice this skill with everything below it passed.
                 var records: [String: SkillRecord] = [:]
@@ -124,18 +138,18 @@ struct RootView: View {
                 records[id] = SkillRecord(state: .current, lastCheck: options.teach ? nil : Date())
                 profile.records = records
             }
-            guard let skill = graph.todaySkill(for: profile) else { loadError = "Nothing to practice today."; return }
+            guard let skill = graph.todaySkill(for: profile) else { loadError = "All done for today. See you tomorrow!"; return }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
                                          seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
                                          config: profile.sessionConfig(now: AppClock.now))
             model.onCompleted = { persist($0) }
             session = model
-        } catch { loadError = "Could not start: \(error)" }
+        } catch { loadError = Self.tryAgain }
     }
 }
 
 /// Home is the meadow: today's flower in view, the streak on top and one big button at the bottom.
-/// With no kid yet it is the plain welcome (first-run flow comes in its own PR).
+/// A device with no kid never reaches it: `OnboardingFlow` runs first.
 struct HomeView: View {
     var book: ProfileBook
     var graph: SkillGraph?
@@ -148,7 +162,7 @@ struct HomeView: View {
 
     var body: some View {
         Group {
-            if let graph, let profile { meadowHome(graph: graph, profile: profile) } else { welcome }
+            if let graph, let profile { meadowHome(graph: graph, profile: profile) } else { unavailable }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the kid screens (judgment call, see PR #45)
     }
@@ -212,13 +226,13 @@ struct HomeView: View {
         }
     }
 
-    /// No kid on this device yet.
-    private var welcome: some View {
+    /// The lessons could not load (not expected): a calm screen with the way to the grown-up area.
+    private var unavailable: some View {
         VStack(spacing: 18) {
             Spacer()
             GuideView(size: 100)
             Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
-            if let startError { Text(startError).roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24) }
+            Text(startError ?? "Something went wrong. Please close meadow and open it again.").roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
             Spacer()
             Button("Grown-ups") { grownUps() }
                 .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)

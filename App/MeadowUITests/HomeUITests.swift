@@ -66,16 +66,10 @@ final class HomeUITests: XCTestCase {
 
     func testANewKidSeesTheMeadowWithLetsSeeWhereYouAreInTheSameSlot() {
         launch(["-uitest-noprofiles"])
-        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["homeStart"].exists)
-        app.buttons["homeGrownUps"].tap()
-        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
-        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        app.buttons["\(nums[0] * nums[1])"].tap()
-        XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 5)); app.buttons["addKid"].tap()
-        let field = app.textFields["nicknameField"]; XCTAssertTrue(field.waitForExistence(timeout: 3)); field.tap(); field.typeText("Leo")
-        app.buttons["saveProfile"].tap(); XCTAssertTrue(app.buttons["remove-Leo"].waitForExistence(timeout: 3))
-        app.buttons["manageDone"].tap()
+        FirstRun.addFirstKid(app, name: "Leo")
+        app.terminate()
+        app.launchArguments = ["-uitest-silent", "-uitest-seed", "5"]
+        app.launch()
         XCTAssertTrue(app.buttons["homePlacement"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["homePlacement"].isHittable)
         XCTAssertFalse(app.buttons["homeStart"].exists, "no lesson and no invented progress before placement")
