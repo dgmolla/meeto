@@ -160,7 +160,7 @@ final class SessionFlowTests: XCTestCase {
         while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 3)); shot("09-close")
         app.buttons["meadowButton"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 3)); shot("10-meadow")
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 3)); shot("10-meadow")
     }
 
     // MARK: The meadow
@@ -170,8 +170,7 @@ final class SessionFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
         app.launch()
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         let passedStates: Set<String> = ["passedAlone", "mastered", "inReview"]
         let count20 = app.buttons["flower-count20"].firstMatch
         XCTAssertTrue(count20.waitForExistence(timeout: 3))
@@ -192,13 +191,13 @@ final class SessionFlowTests: XCTestCase {
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
         app.buttons["meadowButton"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["flower-parts5"].firstMatch.value as? String, "passedAlone")
         XCTAssertEqual(app.buttons["flower-make10"].firstMatch.value as? String, "current")
         app.buttons["flower-make10"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].exists, "tapping a flower does not start a lesson")
-        XCTAssertFalse(app.buttons["homeStart"].exists, "still on the meadow, not back at a lesson start")
-        XCTAssertFalse(app.buttons["startButton"].exists)
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.exists, "tapping a flower does not start a lesson")
+        XCTAssertTrue(app.buttons["homeStart"].exists, "the home is the meadow, with Next lesson at the bottom")
+        XCTAssertFalse(app.buttons["startButton"].exists, "tapping a flower never starts a lesson")
     }
 
     /// The daily plan: a due skill comes back as warm-up, and a clean recall makes it mastered.
@@ -212,7 +211,7 @@ final class SessionFlowTests: XCTestCase {
             if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
         }
         app.buttons["meadowButton"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["flower-count20"].firstMatch.value as? String, "mastered", "recalled with no help")
     }
 
@@ -247,8 +246,7 @@ final class SessionFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
         app.launch()
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         let passed: Set<String> = ["passedAlone", "mastered", "inReview"]
         for id in ["count20", "parts5", "make10", "compare", "add10", "sub10", "add20", "sub20", "place1", "add2", "sub2", "add2r", "sub2r", "place2", "add3"] {
             let flower = app.buttons["flower-\(id)"].firstMatch
@@ -278,8 +276,7 @@ final class SessionFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-profile", "unchecked"]
         app.launch()
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         shot("v1-meadow-top")
     }
 }

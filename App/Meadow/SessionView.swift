@@ -4,7 +4,7 @@ import MeadowEngine
 struct SessionView: View {
     @ObservedObject var model: SessionModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var onFinish: (Bool) -> Void
+    var onFinish: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -359,7 +359,7 @@ struct TutorSheet: View {
 
 struct CloseView: View {
     @ObservedObject var model: SessionModel
-    var onFinish: (Bool) -> Void
+    var onFinish: () -> Void
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -388,13 +388,9 @@ struct CloseView: View {
                         }
                     }
                 }
-                Button("See my meadow") { onFinish(true) }
+                Button("Back to my meadow") { onFinish() }
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                     .accessibilityIdentifier("meadowButton")
-                Button("Bye for today") { onFinish(false) }
-                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("byeButton")
                     .padding(.bottom, 16)
             }
             .padding(.horizontal, 20)

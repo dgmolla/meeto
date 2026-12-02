@@ -111,7 +111,7 @@ final class ParentLoopUITests: XCTestCase {
             }
         }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
-        app.buttons["byeButton"].tap()
+        app.buttons["meadowButton"].tap()
         openMayaPage()
         XCTAssertTrue(app.staticTexts["loopDone"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["loopSentence"].label, "6 of 6, passed Parts of 5 on their own.")

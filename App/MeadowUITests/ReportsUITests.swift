@@ -53,8 +53,7 @@ final class ReportsUITests: XCTestCase {
         for id in ["monthlyLevel", "weeklyTitle", "openWeekly", "openMonthly"] {
             XCTAssertFalse(app.staticTexts[id].exists || app.buttons[id].exists || app.otherElements[id].exists, id)
         }
-        app.buttons["homeMeadow"].tap()
-        XCTAssertTrue(app.staticTexts["meadowTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         for word in ["grade", "below", "behind", "school year"] {
             for text in app.staticTexts.allElementsBoundByIndex.map(\.label) { XCTAssertFalse(text.lowercased().contains(word), "\"\(text)\" on the kid's meadow") }
         }
