@@ -58,7 +58,7 @@ public enum ItemGenerators {
         var opts = Array(pool.prefix(3)) + [answer]; opts.shuffle(using: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: askTens ? "tensDigit" : "onesDigit", type: .multipleChoice,
-            prompt: askTens ? "How many tens?" : "How many ones?", equation: "\(n)",
+            prompt: askTens ? "How many tens are in \(n)?" : "How many ones are in \(n)?", equation: "\(n)",
             workspace: Workspace(filled: n / 10, total: n, blocks: [n]),
             choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
     }
@@ -73,7 +73,7 @@ public enum ItemGenerators {
         } while Set([n / 100, n / 10 % 10, n % 10]).count < 3 || avoiding.contains(answer) || avoiding.contains(n)
         var pool = Array(0...9).filter { $0 != answer }; pool.shuffle(using: &rng)
         var opts = Array(pool.prefix(3)) + [answer]; opts.shuffle(using: &rng)
-        let kinds = ["hundredsDigit", "tens3Digit", "ones3Digit"], prompts = ["How many hundreds?", "How many tens?", "How many ones?"]
+        let kinds = ["hundredsDigit", "tens3Digit", "ones3Digit"], prompts = ["How many hundreds are in \(n)?", "How many tens are in \(n)?", "How many ones are in \(n)?"]
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: kinds[place], type: .multipleChoice,
             prompt: prompts[place], equation: "\(n)",
@@ -92,7 +92,7 @@ public enum ItemGenerators {
             let o = plausible(answer: a + b, rng: &rng)
             return Item(
                 id: "\(skillId)-\(index)", skillId: skillId, kind: "add3", type: .multipleChoice,
-                prompt: "Add the ones, then the tens, then the hundreds", equation: "\(a) + \(b) = ?",
+                prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
                 workspace: Workspace(filled: a, total: a + b, blocks: [a, b]),
                 choices: o.choices, correctChoice: o.correct, target: a + b)
         }
@@ -102,7 +102,7 @@ public enum ItemGenerators {
         let o = plausible(answer: a - b, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: "sub3", type: .multipleChoice,
-            prompt: "Take away the ones, then the tens, then the hundreds", equation: "\(a) \u{2212} \(b) = ?",
+            prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
             workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]),
             choices: o.choices, correctChoice: o.correct, target: a - b)
     }
@@ -119,7 +119,7 @@ public enum ItemGenerators {
         let o = plausible(answer: answer, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "add2Regroup" : "add2", type: .multipleChoice,
-            prompt: regroup ? "Add. The ones make a new ten." : "Add the ones, then the tens", equation: "\(a) + \(b) = ?",
+            prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
             workspace: Workspace(filled: a, total: a + b, blocks: [a, b]),
             choices: o.choices, correctChoice: o.correct, target: answer)
     }
@@ -141,7 +141,7 @@ public enum ItemGenerators {
         let o = plausible(answer: answer, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "sub2Regroup" : "sub2", type: .multipleChoice,
-            prompt: regroup ? "Take away. Trade a ten for ten ones." : "Take away the ones, then the tens", equation: "\(a) \u{2212} \(b) = ?",
+            prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
             workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]),
             choices: o.choices, correctChoice: o.correct, target: answer)
     }
@@ -163,7 +163,7 @@ public enum ItemGenerators {
         let o = options(answer: answer, range: 1...(total - 1), rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: "fillTo", type: .multipleChoice,
-            prompt: "Fill up to \(total)", equation: "\(filled) + ? = \(total)",
+            prompt: "How many more make \(total)?", equation: "\(filled) + ? = \(total)",
             workspace: Workspace(filled: filled, total: total),
             choices: o.choices, correctChoice: o.correct, target: answer)
     }
@@ -174,7 +174,7 @@ public enum ItemGenerators {
         repeat { n = Int.random(in: 3...20, using: &rng) } while avoiding.contains(n)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: "countObjects", type: .workspaceTap,
-            prompt: "Tap \(n)", equation: "\(n)",
+            prompt: "Tap \(n) dots", equation: "\(n)",
             workspace: Workspace(filled: 0, total: 20),
             choices: [], correctChoice: 0, target: n)
     }
@@ -192,7 +192,7 @@ public enum ItemGenerators {
         opts.shuffle(using: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: asksMore ? "compareMore" : "compareLess", type: .multipleChoice,
-            prompt: asksMore ? "Which group has more?" : "Which group has less?", equation: "\(a)  \(b)",
+            prompt: asksMore ? "Which group has more dots?" : "Which group has fewer dots?", equation: "\(a) or \(b)?",
             workspace: Workspace(filled: a, total: a + b, groups: [a, b]),
             choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
     }
@@ -208,7 +208,7 @@ public enum ItemGenerators {
         let o = options(answer: answer, range: max(1, answer - 4)...(answer + 4), rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: kind, type: .multipleChoice,
-            prompt: crossTen ? "Make 10 first, then add the rest" : "How many altogether?", equation: "\(a) + \(b) = ?",
+            prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
             workspace: Workspace(filled: a, total: a + b, groups: [a, b]),
             choices: o.choices, correctChoice: o.correct, target: answer)
     }

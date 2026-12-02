@@ -25,22 +25,7 @@ final class PlacementUITests: XCTestCase {
 
     /// The correct answer for the item on screen, read as a kid would (same reading as the session tests).
     func correctAnswer() -> Int? {
-        let text = app.staticTexts["equation"].label
-        let numbers = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        let prompt = app.staticTexts["prompt"].label
-        if text.contains("?"), text.contains("+"), numbers.count == 2, text.firstIndex(of: "?")! > text.firstIndex(of: "=")! { return numbers[0] + numbers[1] }
-        if text.contains("?"), text.contains("+"), numbers.count == 2 { return numbers[1] - numbers[0] }
-        if text.contains("\u{2212}"), numbers.count == 2 { return numbers[0] - numbers[1] }
-        if numbers.count == 2 { return prompt.contains("more") ? max(numbers[0], numbers[1]) : min(numbers[0], numbers[1]) }
-        if numbers.count == 1 {
-            switch prompt {
-            case "How many hundreds?": return numbers[0] / 100
-            case "How many tens?": return numbers[0] / 10 % 10
-            case "How many ones?": return numbers[0] % 10
-            default: return numbers[0]
-            }
-        }
-        return nil
+        ProblemReader.answer(app)
     }
 
     func answerItem(correct: Bool) {

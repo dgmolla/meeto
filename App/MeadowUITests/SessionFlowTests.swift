@@ -24,23 +24,7 @@ final class SessionFlowTests: XCTestCase {
 
     /// The correct answer, read from the problem shown on screen (the equation and the prompt).
     func correctAnswer() -> Int? {
-        let text = app.staticTexts["equation"].label
-        let numbers = text.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        if text.contains("?"), text.contains("+"), numbers.count == 2, text.firstIndex(of: "?")! > text.firstIndex(of: "=")! { return numbers[0] + numbers[1] }   // "a + b = ?"
-        if text.contains("?"), text.contains("+"), numbers.count == 2 { return numbers[1] - numbers[0] }                                                         // "f + ? = total"
-        if text.contains("\u{2212}"), numbers.count == 2 { return numbers[0] - numbers[1] }                                                                      // "a - b = ?"
-        if numbers.count == 2 { return app.staticTexts["prompt"].label.contains("more") ? max(numbers[0], numbers[1]) : min(numbers[0], numbers[1]) }          // compare
-        if numbers.count == 1 {   // place value: the prompt names the place exactly ("How many tens?")
-            let n = numbers[0]
-            switch app.staticTexts["prompt"].label {
-            case "How many hundreds?": return n / 100
-            case "How many tens?": return n / 10 % 10
-            case "How many ones?": return n % 10
-            default: break
-            }
-        }
-        if numbers.count == 1 { return numbers[0] }                                                                                                              // "Tap n"
-        return nil
+        ProblemReader.answer(app)
     }
 
     func answerCorrectly() {
