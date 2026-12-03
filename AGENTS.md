@@ -41,7 +41,9 @@ Leave these to the captain, and do not close their issues:
 
 ## Build and test
 
-Run both before you call a change done.
+`scripts/verify.sh` is the one gate command: a secrets scan, `swift test` and a build-for-testing of the app. CI runs it as the `Verify` check. Run it, and the UI tests below, before you call a change done.
+
+The engine tests alone:
 
 ```bash
 cd Packages/MeadowEngine && swift test
