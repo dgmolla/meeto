@@ -129,7 +129,7 @@ struct MeadowScene: View {
 
 /// The sky behind the scroll: a gradient, a sun, two soft clouds that drift and the same layered hills the kid screens use.
 /// It is laid out inside the safe area against the home controls: the sun sits below the top controls and the hill crests
-/// rise above the Next lesson panel instead of hiding behind it.
+/// rise above the Next lesson panel.
 struct MeadowSky: View {
     var topInset: CGFloat
     var bottomInset: CGFloat
@@ -150,7 +150,8 @@ struct MeadowSky: View {
                         .offset(x: drift ? geo.size.width * 0.55 : geo.size.width * 0.05, y: topInset + 60)
                     SoftCloud().frame(width: 80, height: 32).opacity(0.8)
                         .offset(x: drift ? geo.size.width * 0.15 : geo.size.width * 0.5, y: topInset + 140)
-                    // The hills end 80 pt above the panel's bottom edge, with a band of the nearest hill's colour below them.
+                    // The hills' foot is 80 pt below the top of the area reserved for the panel, so their crests rise above it;
+                    // a band of the nearest hill's colour fills the rest.
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         Hills().frame(height: 220)
@@ -236,9 +237,9 @@ struct FlowerNode: View {
     let state: SkillState
     let petal: Color
     let isToday: Bool
-    /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
     /// True when this skill grew a stage in the session or placement that just finished.
     var grew = false
+    /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
     var labelWidth: CGFloat = 150
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pop: CGFloat = 1
@@ -258,7 +259,7 @@ struct FlowerNode: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
         }
         // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
-        // Switching kids passes no growth, so it neither pops nor freezes anything.
+        // Switching kids passes no growth, so it pops nothing.
         .onAppear {
             guard grew, !reduceMotion else { return }
             pop = 0.88
@@ -272,6 +273,9 @@ struct FlowerNode: View {
         .accessibilityIdentifier("flower-\(skill.id)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { Speaker.shared.say(skill.kidName) }
+        #if DEBUG
+        .overlay(alignment: .topLeading) { if grew { Color.clear.frame(width: 1, height: 1).accessibilityIdentifier("popped-\(skill.id)") } }   // lets UI tests see which flowers pop
+        #endif
     }
 }
 

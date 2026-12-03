@@ -111,11 +111,9 @@ struct RootView: View {
 
     private func persist(_ profile: ChildProfile) {
         var profile = profile
+        // Added to, not replaced: finishing a lesson saves twice, and the second save sees no change.
         if let graph, let before = book.profiles.first(where: { $0.id == profile.id }) {
-            grew = Set(graph.skills.map(\.id).filter { id in
-                let now = graph.state(of: id, in: profile, now: AppClock.now)
-                return now != graph.state(of: id, in: before, now: AppClock.now) && now != .locked && now != .notChecked
-            })
+            grew.formUnion(graph.grownSkills(from: before, to: profile, now: AppClock.now))
         }
         Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)

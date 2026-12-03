@@ -196,6 +196,24 @@ final class SessionFlowTests: XCTestCase {
         }
     }
 
+    /// The meadow's soft pop goes to the flowers that grew in the lesson just finished, and to no other.
+    func testMeadowPopsOnlyTheFlowersThatGrewInTheLesson() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["popped-parts5"].waitForExistence(timeout: 3), "the skill passed today pops")
+        XCTAssertTrue(app.otherElements["popped-make10"].exists, "the skill that just became today's pops as a new bud")
+        XCTAssertFalse(app.otherElements["popped-count20"].exists, "a flower that did not change stays still")
+        XCTAssertFalse(app.otherElements["popped-add3"].exists, "a flower far down the track stays still")
+    }
+
     /// After finishing, the meadow shows the skill that was passed, and it is not a menu.
     func testMeadowAfterDoneShowsPassedSkillAndIsNotAMenu() {
         startSession()
