@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# The one gate command for Meadow: secrets scan, engine tests, app build-for-testing.
+# CI runs this same script; run it locally before you call a change done.
+# Optional: BUILD_TIMEOUT_SECONDS (default 1200) bounds the app build.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+BUILD_TIMEOUT_SECONDS="${BUILD_TIMEOUT_SECONDS:-1200}"
+
+step() { printf '\n==> %s\n' "$1"; }
+
+# macOS ships no timeout(1); this watchdog kills the whole process group's child
+# so a hung build cannot hold a runner until the platform limit.
+run_with_timeout() {
+  local seconds="$1"; shift
+  "$@" &
+  local pid=$!
+  ( sleep "$seconds"; echo "verify: timed out after ${seconds}s: $*" >&2; kill -TERM "$pid" 2>/dev/null; sleep 5; kill -KILL "$pid" 2>/dev/null ) &
+  local watchdog=$!
+  local status=0
+  wait "$pid" || status=$?
+  kill "$watchdog" 2>/dev/null || true
+  wait "$watchdog" 2>/dev/null || true
+  return "$status"
+}
+
+secrets_scan() {
+  local failed=0 files
+  files="$(git ls-files -z)"
+
+  # Signing material must never be tracked, whatever its content.
+  local tracked
+  tracked="$(git ls-files | grep -Ei '\.(p8|p12|cer|mobileprovision|certSigningRequest|keychain|keychain-db)$|(^|/)\.env(\..*)?$|(^|/)\.asc/' || true)"
+  if [ -n "$tracked" ]; then
+    echo "Tracked signing or environment files:" >&2
+    echo "$tracked" >&2
+    failed=1
+  fi
+
+  # Key blocks and well-known token shapes inside tracked text files.
+  local pattern='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}'
+  local hits
+  hits="$(printf '%s' "$files" | xargs -0 grep -I -n -E -e "$pattern" -- 2>/dev/null | grep -v '^scripts/verify.sh:' || true)"
+  if [ -n "$hits" ]; then
+    echo "Possible secrets in tracked files:" >&2
+    echo "$hits" | sed -E 's/^([^:]+:[0-9]+):.*/\1: (match hidden)/' >&2
+    failed=1
+  fi
+  return "$failed"
+}
+
+step "Secrets scan"
+secrets_scan
+echo "clean"
+
+step "Engine tests (swift test)"
+(cd Packages/MeadowEngine && swift test)
+
+step "App build-for-testing (limit ${BUILD_TIMEOUT_SECONDS}s)"
+# Signing is switched off: this proves the app and UI tests compile, not that they are signed.
+run_with_timeout "$BUILD_TIMEOUT_SECONDS" \
+  xcodebuild build-for-testing \
+    -project App/Meadow.xcodeproj \
+    -scheme Meadow \
+    -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath "${DERIVED_DATA_PATH:-$ROOT/.build/verify-derived}" \
+    CODE_SIGNING_ALLOWED=NO \
+    -quiet
+
+printf '\nverify: all steps passed\n'
