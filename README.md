@@ -71,8 +71,8 @@ Contributors and coding agents: read [AGENTS.md](AGENTS.md) first. It holds the 
 - The app runs on iPhone and iPad as a TestFlight research build.
 - Product docs: first draft, from the November 2026 market scan and the product decisions made on November 30, 2026.
 - All prices, targets and scores marked as estimates or hypotheses are untested.
-- **Open decision:** the screen-time lock (blocking parent-picked apps until today's session is done) is not decided.
-  See [iOS parent app and screen-time lock](docs/product/ios-parent-app-and-screen-time.md).
+- **Open decisions:** backend and parent account (#39), one app or a parent companion (#40), parental consent (#41), tutor policy (#42), payments (#43), "level against school year" (#53), and the screen-time lock (blocking parent-picked apps until today's session is done).
+  For the lock, see [iOS parent app and screen-time lock](docs/product/ios-parent-app-and-screen-time.md).
 
 ## Docs
 

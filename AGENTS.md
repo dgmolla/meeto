@@ -19,19 +19,22 @@ These come from the captain and the product docs. They win over generic design a
 - A wrong answer is honey (warm yellow), never red. No loss language, no locks, no grey-out.
 - The engine grades answers. The tutor never chats freely with a child.
 - Every tap target is at least 44 pt. Dynamic Type has caps, so layouts must survive the largest allowed size. Every control has a VoiceOver label. Motion respects Reduce Motion.
-- Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA).
+- Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
 - Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
 
 ## Do not decide
 
-Leave these to the captain: issues #39 to #43, #53, the screen-time lock (stays open) and any rename. Do not close those issues.
+Leave these to the captain, and do not close their issues:
+
+- #39 backend and parent account; #40 one app or a separate parent companion; #41 verifiable parental consent (COPPA); #42 tutor policy (LLM or scripted, on-device or server, kid voice); #43 payments and Free versus Family; #53 how "level against school year" is defined.
+- The screen-time lock (stays open) and any rename.
 
 ## Do not touch
 
 - Signing, the bundle id (`com.dgmolla.meadow`) and the team. The repo keeps automatic signing; release signing is applied only at archive time, outside the repo.
 - Never commit or print keys, passwords or `.p8`, `.p12` or `.mobileprovision` files.
-- Never reuse a build number. Bump `CURRENT_PROJECT_VERSION` only in the release change, never in a feature change.
-- Do not archive, export or upload builds, run live `asc` commands, submit for App Review or press Release. Uploads and releases are the captain's, asked on a card first.
+- Never reuse a build number. Bump `CURRENT_PROJECT_VERSION` only in a ship-hygiene or release change (the one that prepares a build for upload), never in a feature change.
+- Archive, export, upload and live `asc` commands run only in a task that asked the captain on a card first, for the Internal TestFlight group only. Never submit for App Review or press Release; only the captain does.
 - Use no Codex model.
 - Do not install skills user-wide, edit `~/.claude/settings.json` or run `claude auth login`.
 - Do not post to Slack.
@@ -50,7 +53,7 @@ For UI tests, create your own simulator and delete it afterwards. Never use a si
 SIM=$(xcrun simctl create "meadow-$$" "iPhone 17 Pro")
 xcodebuild test -project App/Meadow.xcodeproj -scheme Meadow \
   -destination "platform=iOS Simulator,id=$SIM"
-xcrun simctl delete "$SIM"
+xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"
 ```
 
 Debug builds accept `-uitest-*` launch arguments (see `App/Meadow/LaunchOptions.swift`) to reach a state; release builds ignore them. New engine behavior gets engine tests. A change to what is on screen gets before and after pictures from the `screenshots` skill.
