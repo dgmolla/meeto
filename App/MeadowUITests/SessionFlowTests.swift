@@ -128,6 +128,92 @@ final class SessionFlowTests: XCTestCase {
         TapTarget.assertFullFrame(app.buttons["tutorReplay"], in: app, picture: "talk-through")
     }
 
+    // MARK: The talk-through fits the screen, an iPhone SE included
+
+    /// Where the top bar and the problem's title sit before the talk-through opens.
+    struct TopOfScreen { var hint: CGRect; var title: CGRect }
+    func topOfScreen() -> TopOfScreen { TopOfScreen(hint: app.buttons["hintButton"].frame, title: app.staticTexts["prompt"].frame) }
+
+    /// Within half a point: frames read on a 3x screen land on thirds of a point.
+    func isInside(_ inner: CGRect, _ outer: CGRect) -> Bool {
+        inner.minX >= outer.minX - 0.5 && inner.maxX <= outer.maxX + 0.5 && inner.minY >= outer.minY - 0.5 && inner.maxY <= outer.maxY + 0.5
+    }
+
+    /// The talk-through as a kid on a small phone meets it: the whole sheet, Replay and both replies inside the screen
+    /// and pressable, and the problem's title and the top bar below the status bar, where they were before it opened.
+    func assertTalkThroughOnScreen(sameTopAs before: TopOfScreen, picture: String, file: StaticString = #filePath, line: UInt = #line) {
+        let sheet = app.otherElements["tutorSheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3), "the talk-through is open", file: file, line: line)
+        TapTarget.save(app, picture)
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(isInside(sheet.frame, screen), "the whole sheet \(sheet.frame) is inside the screen \(screen)", file: file, line: line)
+        for id in ["tutorReplay", "tutorReply-0", "tutorReply-1"] {
+            let button = app.buttons[id]
+            XCTAssertTrue(button.exists, id, file: file, line: line)
+            XCTAssertTrue(isInside(button.frame, sheet.frame), "\(id) \(button.frame) is inside the sheet \(sheet.frame)", file: file, line: line)
+            XCTAssertTrue(button.isHittable, "\(id) can be pressed", file: file, line: line)
+        }
+        // The label keeps the whole question even when the screen cuts it off, so the drawn words are read instead.
+        let question = app.staticTexts["tutorText"]
+        func words(_ text: String) -> [String] { text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty } }
+        let drawn = ScreenText.lines(in: question, of: app).joined(separator: " ")
+        XCTAssertFalse(drawn.contains("…") || drawn.contains("..."), "the question is not cut off: \(drawn)", file: file, line: line)
+        XCTAssertTrue(words(drawn).contains(words(question.label).last ?? ""), "the question's last word is drawn: \(drawn)", file: file, line: line)
+        // SpringBoard draws the status bar; the app's own elements do not report it.
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        XCTAssertTrue(statusBar.exists, "the status bar can be read", file: file, line: line)
+        let now = topOfScreen()
+        XCTAssertGreaterThanOrEqual(now.title.minY, statusBar.frame.maxY, "the problem's title is clear of the status bar", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(now.hint.minY, statusBar.frame.maxY, "the hint button is clear of the status bar", file: file, line: line)
+        XCTAssertEqual(now.title.minY, before.title.minY, accuracy: 0.5, "the title stays where it was before the talk-through", file: file, line: line)
+        XCTAssertEqual(now.hint.minY, before.hint.minY, accuracy: 0.5, "the hint button stays where it was before the talk-through", file: file, line: line)
+    }
+
+    /// A reported defect: on an iPhone SE the talk-through from the hint pushed the title under the status bar and both
+    /// replies below the screen. The answers stay reachable while it is open: a right answer closes it and moves progress.
+    func testTalkThroughFromTheHintFitsOnTheScreen() {
+        startSession()
+        reachPractice()
+        let before = topOfScreen()
+        app.buttons["hintButton"].tap()
+        assertTalkThroughOnScreen(sameTopAs: before, picture: "talk-through-hint")
+        let progressBefore = progress()
+        answerCorrectly()
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForNonExistence(timeout: 3), "a right answer closes the talk-through")
+        XCTAssertNotEqual(progress(), progressBefore, "progress moves")
+    }
+
+    /// The same reported defect after a wrong answer, where on an iPhone SE the worked example's Next button was below
+    /// the screen too: every question and every step keeps its buttons on the screen, down to Try again.
+    func testTalkThroughAfterAWrongAnswerFitsOnTheScreenThroughTheWorkedExample() {
+        startSession()
+        reachPractice()
+        let before = topOfScreen()
+        let equation = app.staticTexts["equation"].label
+        answerWrong()
+        var questions = 0
+        while !app.staticTexts["walkCaption"].exists && questions < 6 {
+            questions += 1
+            assertTalkThroughOnScreen(sameTopAs: before, picture: "talk-through-wrong-\(questions)")
+            app.buttons["tutorReply-0"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3), "the replies lead to the worked example")
+        TapTarget.save(app, "worked-example")
+        let screen = app.windows.firstMatch.frame
+        var steps = 0
+        while app.buttons["walkNext"].exists && steps < 30 {
+            steps += 1
+            let next = app.buttons["walkNext"]
+            XCTAssertTrue(isInside(next.frame, screen) && next.isHittable, "Next \(next.frame) is on the screen \(screen) at step \(steps)")
+            next.tap()
+        }
+        let tryAgain = app.buttons["tutorReply-0"]
+        XCTAssertEqual(tryAgain.label, "Try again")
+        XCTAssertTrue(isInside(tryAgain.frame, screen) && tryAgain.isHittable, "Try again \(tryAgain.frame) is on the screen \(screen)")
+        tryAgain.tap()
+        XCTAssertEqual(app.staticTexts["equation"].label, equation, "back to the same problem")
+    }
+
     func testDoItAloneHasNoHintButton() {
         startSession()
         var guardCount = 0

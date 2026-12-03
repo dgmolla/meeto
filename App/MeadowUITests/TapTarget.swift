@@ -46,7 +46,8 @@ enum TapTarget {
         XCTAssertFalse(above() || below(), "\(button.identifier) is on screen", file: file, line: line)
     }
 
-    private static func save(_ app: XCUIApplication, _ name: String) {
+    /// Saves a picture of the app as `<name>.png` when MEADOW_SCREENSHOT_DIR is set, for before and after comparisons.
+    static func save(_ app: XCUIApplication, _ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { return }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
