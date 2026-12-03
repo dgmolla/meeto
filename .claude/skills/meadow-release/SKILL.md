@@ -1,0 +1,92 @@
+---
+name: meadow-release
+description: Ship a Meadow build to the Internal TestFlight group, report its state honestly, and roll a bad build back. Use for any upload, TestFlight, App Review or release question.
+---
+
+# Meadow release
+
+Meadow ships to the **Internal** TestFlight group with `scripts/release/testflight.sh`. Read this whole page before you run it or answer a question about a build's status.
+
+## Who may do what
+
+- Any task that runs a real upload (archive, export, `asc builds upload`) first asks the captain on a card. Internal group only. The script's own refusals do not replace that ask.
+- **Submit for App Review and Release are human-only.** No agent submits a build, creates an App Store version, sets a release date or presses Release. Only the captain does. The script has no code path for any of these; do not add one.
+- Never touch external testers, external groups or Beta App Review. Internal TestFlight needs no Beta App Review.
+- Never print or commit key material, passwords, key ids, issuer ids, presigned URLs (never pass `--include-sensitive`), or `.p8`, `.p12`, `.mobileprovision` files. Signing stays out of git: the project keeps automatic signing, and manual Release signing is applied only at build time by the script.
+- Stay on `asc` 7.x. If a 7.x command behaves differently from this page, stop and report; do not upgrade.
+- Never use `--no-verify`.
+
+## Four states, never conflated
+
+| State | Meaning | How you know |
+|---|---|---|
+| Uploaded | The IPA reached Apple | `asc builds upload` succeeded and returned a build id |
+| Processed | Apple finished processing it | `processingState` is `VALID` |
+| Submitted | Sent to App Review | The captain did it in App Store Connect |
+| Released | Public on the App Store | The captain pressed Release |
+
+Report exactly the state you observed, in those words. An uploaded or processed build is never "accepted", "approved" or "live". The script ends at *processed and in the Internal group*; it says "Not submitted, not released" on purpose. Proof is the receipt file under `docs/release/receipts/`, not pasted logs.
+
+## The script
+
+```
+scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc call, no build, temp files only
+scripts/release/testflight.sh                                      # real run, only after the captain's card
+scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
+```
+
+A real run, in order, stopping at the first failure:
+
+1. **Safety checks:** clean tracked tree; on `main` and equal to `origin/main`; `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable (the script never reads a password; if it is locked, the captain unlocks it).
+2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
+3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
+4. **Archive and export** with manual Release signing passed on the command line and in a generated `ExportOptions.plist` under `build/`, never committed. It checks afterwards that tracked files are unchanged.
+5. **Upload** with `asc builds upload --wait`.
+6. **Wait for `VALID`.** `INVALID` or `FAILED` stops the run.
+7. **Encryption flag:** set only if App Store Connect has none (the project's Info.plist normally already declares it).
+8. **Internal group:** add the build to the group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides). A missing group stops the run; the script never creates groups or testers.
+9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`.
+
+If you do the steps by hand, each is its own command from the list above; the same order and the same refusals apply.
+
+## Stop rule: required agreements
+
+If App Store Connect answers `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`:
+
+1. Keep the exact refusal text in your report.
+2. Stop. Do not retry the same command.
+3. Do not accept agreements for anyone, and do not look for another way around it.
+4. The captain resolves it in App Store Connect. Resume only after they say so.
+
+## App Review notes template
+
+Use this only when the captain submits a build; they own the submission.
+
+> No sign-in required. There are no accounts. All data stays on the device. No analytics, ads, or third-party SDKs.
+
+Add no claim the app does not meet. Kids Category, age rating and privacy answers are the captain's decisions and stay open until they decide.
+
+## Rollback: expire a bad TestFlight build
+
+TestFlight has no delete. To stop testers installing a bad build, expire it, with the captain's card first:
+
+```
+asc builds expire --build-id <BUILD_ID> --confirm
+```
+
+Then fix forward: the fix ships as a **new, higher build number**. Never reuse the expired number. Say in the report that the bad build was expired and which build replaces it. A build already submitted for review is the captain's to withdraw in App Store Connect.
+
+## First real run
+
+The script was written and tested against `asc` help text and stubs only; no real run had happened when this page was written. On the first real run, check that:
+
+- the JSON fields it reads (`nextBuildNumber`, `buildId`, `processingState`, `usesNonExemptEncryption`, group ids and names) match what `asc` 7.x returns;
+- the archive's signing overrides do not break the local `MeadowEngine` package target. If they do, scope the overrides to the app target and update the script and its test.
+
+Fix what the run finds in a follow-up pull request, and add a lesson below.
+
+## Lessons
+
+When a release mistake teaches something, add one line here, in the form `YYYY-MM-DD: what went wrong; what to do instead.` One line, no story. Read them before you ship.
+
+None yet.
