@@ -98,6 +98,8 @@ struct ItemScreen: View {
                         // height was split evenly, and at the largest text size on an iPhone SE that cut off the end
                         // of the question; a layout priority did not change the split.
                         .fixedSize(horizontal: false, vertical: true)
+                        // As it slides away the problem is put back in its place, and without this it would cover the sheet.
+                        .zIndex(1)
                 }
             }
             if let worked = workedExample {
@@ -118,18 +120,21 @@ struct ItemScreen: View {
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
-    /// it leaves, as on an iPhone SE or a 17 Pro, they scroll from the top: the title stays on screen and the answers
-    /// stay one scroll away, because the kid may still answer while the sheet is open.
+    /// it leaves, as on an iPhone SE or a 17 Pro, they scroll, starting at the top: the title shows when the sheet
+    /// opens and the answers are one scroll away, because the kid may still answer while the sheet is open.
     /// Without the sheet they stay one fixed page. A fit test there would pick the scroll at the largest text size
     /// on an SE, where the page fits only by shrinking the equation.
+    /// Neither version fades in or out: inside the session's animation the two cross-faded, so the problem dimmed
+    /// as the sheet opened and showed twice as it closed.
     @ViewBuilder private var problemArea: some View {
         if sheetTurn == nil {
-            problem
+            problem.transition(.identity)
         } else {
             ViewThatFits(in: .vertical) {
                 problem
                 ScrollView { problem }
             }
+            .transition(.identity)
         }
     }
 
