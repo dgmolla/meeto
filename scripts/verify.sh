@@ -26,8 +26,7 @@ run_with_timeout() {
 }
 
 secrets_scan() {
-  local failed=0 files
-  files="$(git ls-files -z)"
+  local failed=0
 
   # Signing material must never be tracked, whatever its content.
   local tracked
@@ -41,7 +40,7 @@ secrets_scan() {
   # Key blocks and well-known token shapes inside tracked text files.
   local pattern='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}'
   local hits
-  hits="$(printf '%s' "$files" | xargs -0 grep -I -n -E -e "$pattern" -- 2>/dev/null | grep -v '^scripts/verify.sh:' || true)"
+  hits="$(git ls-files -z | xargs -0 grep -I -n -E -e "$pattern" -- 2>/dev/null | grep -v '^scripts/verify.sh:' || true)"
   if [ -n "$hits" ]; then
     echo "Possible secrets in tracked files:" >&2
     echo "$hits" | sed -E 's/^([^:]+:[0-9]+):.*/\1: (match hidden)/' >&2
