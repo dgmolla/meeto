@@ -72,42 +72,72 @@ struct ItemScreen: View {
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
 
+    /// The tutor's turn and its example while the worked example covers the screen.
+    private var workedExample: (turn: TutorTurn, example: Item)? {
+        guard let turn = model.tutorTurn, model.phase != .doItAlone, turn.kind == .workedExample, let example = turn.example else { return nil }
+        return (turn, example)
+    }
+
+    /// The tutor's turn while the talk-through sheet shows.
+    private var sheetTurn: TutorTurn? {
+        guard let turn = model.tutorTurn, model.phase != .doItAlone, workedExample == nil else { return nil }
+        return turn
+    }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 14) {
-                topBar
-                if model.phase == .doItAlone { Badge("Show me you can do it") }
-                if model.phase == .warmUp { Badge("From yesterday") }
-                if let item = model.item {
-                    ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
-                        if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
-                    }
-                    Spacer(minLength: 0)
-                    answerArea(item)
-                }
-            }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
-            // While the walkthrough covers the screen, VoiceOver must not reach the kid's own problem underneath.
-            .accessibilityHidden(walkthroughShowing)
-            if let turn = model.tutorTurn, model.phase != .doItAlone {
-                if turn.kind == .workedExample, let example = turn.example {
-                    // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
-                    ZStack {
-                        LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-                        VStack(spacing: 14) {
-                            Badge("Watch one first")
-                            WalkthroughView(example: example, steps: turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
-                        }
-                        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
-                    }
-                    .transition(.opacity)
-                    .accessibilityAddTraits(.isModal)
-                } else {
+        ZStack {
+            // The sheet sits under the problem, not over it: the problem gets only the height the sheet leaves,
+            // so neither can be pushed past the status bar or the bottom of a small screen.
+            VStack(spacing: 0) {
+                problemArea
+                    // While the walkthrough covers the screen, VoiceOver must not reach the kid's own problem underneath.
+                    .accessibilityHidden(walkthroughShowing)
+                if let turn = sheetTurn {
                     TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 }
             }
+            if let worked = workedExample {
+                // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
+                ZStack {
+                    LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        Badge("Watch one first")
+                        WalkthroughView(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
+                    }
+                    .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+                }
+                .transition(.opacity)
+                .accessibilityAddTraits(.isModal)
+            }
         }
         .foregroundColor(Theme.ink)
+    }
+
+    /// The top bar, the problem and its answers. When they do not fit in the height the talk-through sheet leaves,
+    /// as on an iPhone SE or a 17 Pro, they scroll from the top: the title stays on screen and the answers stay one
+    /// scroll away, because the kid may still answer while the sheet is open. Whenever they fit, as without the sheet,
+    /// the screen stays one fixed page.
+    private var problemArea: some View {
+        ViewThatFits(in: .vertical) {
+            problem
+            ScrollView { problem }
+        }
+    }
+
+    private var problem: some View {
+        VStack(spacing: 14) {
+            topBar
+            if model.phase == .doItAlone { Badge("Show me you can do it") }
+            if model.phase == .warmUp { Badge("From yesterday") }
+            if let item = model.item {
+                ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
+                    if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
+                }
+                Spacer(minLength: 0)
+                answerArea(item)
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
     }
 
     private var topBar: some View {
@@ -129,18 +159,22 @@ struct ItemScreen: View {
 
     @ViewBuilder private func answerArea(_ item: Item) -> some View {
         if item.type == .multipleChoice {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-                ForEach(Array(item.choices.enumerated()), id: \.offset) { index, value in
-                    ChoiceTile(value: value, state: model.lastWrongChoice == index ? .tryAgain : .normal) { model.choose(index) }
-                        .accessibilityIdentifier("choice-\(index)")
+            // A plain grid, two answers to a row: inside the scrolling problem a lazy grid left the answers below the sheet
+            // out of the accessibility tree until they scrolled in.
+            Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+                ForEach(Array(stride(from: 0, to: item.choices.count, by: 2)), id: \.self) { first in
+                    GridRow {
+                        ForEach(first..<min(first + 2, item.choices.count), id: \.self) { index in
+                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                                .accessibilityIdentifier("choice-\(index)")
+                        }
+                    }
                 }
             }
-            .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
         } else {
             Button("That's all") { model.checkTapped() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("checkTapped")
-                .padding(.bottom, model.tutorTurn == nil ? 0 : 280)
         }
     }
 }
