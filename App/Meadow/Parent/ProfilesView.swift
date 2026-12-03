@@ -28,7 +28,7 @@ struct ManageProfilesView: View {
             ForEach(book.profiles) { p in
                 VStack(alignment: .leading, spacing: 4) {
                     kidRow(p)
-                    Button { openKid = p } label: { Text("Open \(p.nickname)'s page").frame(minHeight: 44).contentShape(Rectangle()) }
+                    Button { openKid = p } label: { Text("Open \(p.nickname)'s page").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                         .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
                         .accessibilityIdentifier("open-\(p.nickname)")
                 }
@@ -55,7 +55,7 @@ struct ManageProfilesView: View {
                 Text("That is the most kids for one device.").roundedFont(15, .semibold).foregroundColor(Theme.muted)
                     .accessibilityIdentifier("profilesFull")
             }
-            Button { onClose() } label: { Text("Done").frame(minHeight: 44).contentShape(Rectangle()) }
+            Button { onClose() } label: { Text("Done").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                 .roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
                 .accessibilityIdentifier("manageDone")
         }

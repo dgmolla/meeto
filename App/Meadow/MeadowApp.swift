@@ -182,7 +182,7 @@ struct HomeView: View {
                         StreakChip(streak: profile.rewards.streak(today: AppClock.now))
                         Spacer(minLength: 8)
                         Button { grownUps() } label: {
-                            Text("Grown-ups").padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                            Text("Grown-ups").padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }
                             .roundedFont(15, .semibold).foregroundColor(Theme.muted)
                             .background(Capsule().fill(Color.white.opacity(0.7)))
@@ -235,7 +235,7 @@ struct HomeView: View {
             Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
             Text(startError ?? "Something went wrong. Please close meadow and open it again.").roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
             Spacer()
-            Button { grownUps() } label: { Text("Grown-ups").frame(minHeight: 44).contentShape(Rectangle()) }
+            Button { grownUps() } label: { Text("Grown-ups").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                 .roundedFont(16, .semibold).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }

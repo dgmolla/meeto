@@ -4,10 +4,10 @@ import XCTest
 final class OnboardingUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(reset: Bool = true) {
+    func launch(reset: Bool = true, extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = (reset ? ["-uitest-reset", "-uitest-noprofiles"] : []) + ["-uitest-silent", "-uitest-seed", "5"]
+        app.launchArguments = (reset ? ["-uitest-reset", "-uitest-noprofiles"] : []) + ["-uitest-silent", "-uitest-seed", "5"] + extra
         app.launch()
     }
 
@@ -88,6 +88,14 @@ final class OnboardingUITests: XCTestCase {
         TapTarget.assertFullTarget(app.buttons["formBack"], in: app, picture: "first-kid-form") {
             app.buttons["welcomeStart"].waitForExistence(timeout: 3)
         }
+    }
+
+    /// Guards a bug fix: at the smallest text size Back on the first kid's form reported a target 38.5 pt wide.
+    func testBackOnTheFirstKidFormIsAFullSizeTargetAtTheSmallestTextSize() {
+        launch(extra: TapTarget.smallestTextSize)
+        app.buttons["welcomeStart"].tap()
+        FirstRun.passGate(app)
+        TapTarget.assertFullFrame(app.buttons["formBack"], in: app, picture: "first-kid-form-smallest-text")
     }
 
     func testAKidAddedButNotPlacedGoesStraightToThePlacementButtonOnTheNextLaunch() {

@@ -35,7 +35,7 @@ struct ParentKidView: View {
                 Button("\(profile.nickname)'s month") { showMonthly = true }
                     .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy).accessibilityIdentifier("openMonthly")
                 if profile.placement != nil {
-                    Button { showSummary = true } label: { Text("Where \(profile.nickname) starts").frame(minHeight: 44).contentShape(Rectangle()) }
+                    Button { showSummary = true } label: { Text("Where \(profile.nickname) starts").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                         .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
                         .accessibilityIdentifier("summary-\(profile.nickname)")
                 } else {
@@ -47,12 +47,12 @@ struct ParentKidView: View {
                         .accessibilityIdentifier("restGranted-\(profile.nickname)")
                 } else {
                     Button { apply { $0.rewards.grantRestDay(now) } } label: {
-                        Text("Give \(profile.nickname) a rest day today").frame(minHeight: 44).contentShape(Rectangle())
+                        Text("Give \(profile.nickname) a rest day today").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                         .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
                         .accessibilityIdentifier("rest-\(profile.nickname)")
                 }
-                Button { onClose() } label: { Text("Back").frame(minHeight: 44).contentShape(Rectangle()) }
+                Button { onClose() } label: { Text("Back").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
                     .accessibilityIdentifier("kidPageBack")
             }
@@ -205,7 +205,7 @@ struct PlanEditorView: View {
                 Text("\(profile.nickname) gets a friendly reminder after school, never in quiet hours. You will hear from us two ways: a quiet note on this device when \(profile.nickname) finishes, and one alert if not by the deadline. Both stay on this device.")
                     .roundedFont(15).foregroundColor(Theme.muted)
                 Button("Save") { onSave(plan) }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("planSave")
-                Button { onCancel() } label: { Text("Cancel").frame(minHeight: 44).contentShape(Rectangle()) }
+                Button { onCancel() } label: { Text("Cancel").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("planCancel")
             }
             .padding(20)

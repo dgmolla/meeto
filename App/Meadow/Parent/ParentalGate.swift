@@ -43,7 +43,7 @@ struct ParentalGate: View {
                 }
             }
             Spacer()
-            Button { onCancel() } label: { Text("Cancel").frame(minHeight: 44).contentShape(Rectangle()) }
+            Button { onCancel() } label: { Text("Cancel").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                 .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
                 .accessibilityIdentifier("gateCancel")
         }

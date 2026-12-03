@@ -5,6 +5,10 @@ enum TapTarget {
     /// Inside a 44 pt target (22 pt each side of its center) and outside a line of 15 to 20 pt text.
     static let edgeOffset: CGFloat = 19
 
+    /// Launch arguments for the smallest system text size. Text shrinks there too, so a short word such as Back
+    /// is narrowest and its target width is tested at this size.
+    static let smallestTextSize = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXS"]
+
     /// Checks the reported frame, then touches the button `edgeOffset` above its center.
     /// `pressed` waits for what the button does and returns true once it happened.
     /// `picture` names a screenshot saved first when MEADOW_SCREENSHOT_DIR is set, for before and after comparisons.

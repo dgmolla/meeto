@@ -134,6 +134,13 @@ final class ParentLoopUITests: XCTestCase {
         }
     }
 
+    /// Guards a bug fix: at the smallest text size Back on a kid's page reported a target 43 pt wide.
+    func testBackOnAKidsPageIsAFullSizeTargetAtTheSmallestTextSize() {
+        launch(hour: 10, extra: TapTarget.smallestTextSize)
+        openMayaPage()
+        TapTarget.assertFullFrame(app.buttons["kidPageBack"], in: app, picture: "kid-page-smallest-text")
+    }
+
     /// Guards a bug fix: Cancel on the daily plan reported a target 21.5 pt tall.
     func testCancelOnTheDailyPlanIsAFullSizeTarget() {
         launch(hour: 10)

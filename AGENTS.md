@@ -20,6 +20,7 @@ These come from the captain and the product docs. They win over generic design a
 - The engine grades answers. The tutor never chats freely with a child.
 - Every tap target is at least 44 pt. Dynamic Type has caps, so layouts must survive the largest allowed size. Every control has a VoiceOver label. Motion respects Reduce Motion.
 - A 44 pt target needs its frame inside the button's label (with `contentShape`): a `.frame(minHeight: 44)` after the button only spaces the layout, and the target stays as tall as its text.
+- Give that label frame `minWidth: 44` as well as `minHeight: 44`: text also shrinks at the smallest text size, where a short word such as Back is under 44 pt wide.
 - Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
 - Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
 
