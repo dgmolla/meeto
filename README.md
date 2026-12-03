@@ -60,6 +60,8 @@ What they do not have is the daily discipline and the parent loop.
 
 Run `scripts/verify.sh` (CI runs it as the `Verify` check) and the UI tests below before a change is done. The script runs the secrets scan, the engine tests and a build-for-testing; it does not run the UI tests.
 
+Shipping to TestFlight is `scripts/release/testflight.sh` (try it safely with `--dry-run --assume-latest-build N`; its tests are `scripts/release/test-testflight.sh`). The rules, the four release states and rollback are in `.claude/skills/meadow-release/SKILL.md`. Submitting for App Review and releasing stay with the captain.
+
 ```bash
 cd Packages/MeadowEngine && swift test
 xcodebuild test -project App/Meadow.xcodeproj -scheme Meadow \

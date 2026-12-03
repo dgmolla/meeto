@@ -8,7 +8,7 @@ The repository is `dgmolla/meeto`; the app is called Meadow. Do not rename eithe
 - `App/Meadow.xcodeproj`, scheme `Meadow`: the app (`App/Meadow`) and its UI tests (`App/MeadowUITests`). The project uses synchronized folders, so new files under `App/Meadow` need no project edits.
 - `Packages/MeadowEngine`: the portable session engine (problem generators, tutor policy, rewards). Logic that does not need UIKit or SwiftUI belongs here, with tests.
 - `docs/`: research and product decisions. Read `docs/product/engagement-vs-rigor.md` before changing anything a kid sees.
-- `.claude/skills/`: `apple-design` (Apple HIG review, MIT licence) and `screenshots`. Read `apple-design` before UI work.
+- `.claude/skills/`: `apple-design` (Apple HIG review, MIT licence) `screenshots`, and `meadow-release`. Read `apple-design` before UI work, and `meadow-release` before any upload, TestFlight or release question.
 
 ## Product rules (never break these)
 
