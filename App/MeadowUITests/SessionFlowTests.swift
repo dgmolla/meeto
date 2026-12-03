@@ -153,6 +153,12 @@ final class SessionFlowTests: XCTestCase {
             XCTAssertTrue(isInside(button.frame, sheet.frame), "\(id) \(button.frame) is inside the sheet \(sheet.frame)", file: file, line: line)
             XCTAssertTrue(button.isHittable, "\(id) can be pressed", file: file, line: line)
         }
+        // The label keeps the whole question even when the screen cuts it off, so the drawn words are read instead.
+        let question = app.staticTexts["tutorText"]
+        func words(_ text: String) -> [String] { text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty } }
+        let drawn = ScreenText.lines(in: question, of: app).joined(separator: " ")
+        XCTAssertFalse(drawn.contains("…") || drawn.contains("..."), "the question is not cut off: \(drawn)", file: file, line: line)
+        XCTAssertTrue(words(drawn).contains(words(question.label).last ?? ""), "the question's last word is drawn: \(drawn)", file: file, line: line)
         // SpringBoard draws the status bar; the app's own elements do not report it.
         let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
         XCTAssertTrue(statusBar.exists, "the status bar can be read", file: file, line: line)

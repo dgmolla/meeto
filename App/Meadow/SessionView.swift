@@ -94,6 +94,10 @@ struct ItemScreen: View {
                     .accessibilityHidden(walkthroughShowing)
                 if let turn = sheetTurn {
                     TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                        // The sheet keeps its whole height and the problem takes what is left. Left to the stack, the
+                        // height was split evenly, and at the largest text size on an iPhone SE that cut off the end
+                        // of the question; a layout priority did not change the split.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let worked = workedExample {
@@ -113,14 +117,19 @@ struct ItemScreen: View {
         .foregroundColor(Theme.ink)
     }
 
-    /// The top bar, the problem and its answers. When they do not fit in the height the talk-through sheet leaves,
-    /// as on an iPhone SE or a 17 Pro, they scroll from the top: the title stays on screen and the answers stay one
-    /// scroll away, because the kid may still answer while the sheet is open. Whenever they fit, as without the sheet,
-    /// the screen stays one fixed page.
-    private var problemArea: some View {
-        ViewThatFits(in: .vertical) {
+    /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
+    /// it leaves, as on an iPhone SE or a 17 Pro, they scroll from the top: the title stays on screen and the answers
+    /// stay one scroll away, because the kid may still answer while the sheet is open.
+    /// Without the sheet they stay one fixed page. A fit test there would pick the scroll at the largest text size
+    /// on an SE, where the page fits only by shrinking the equation.
+    @ViewBuilder private var problemArea: some View {
+        if sheetTurn == nil {
             problem
-            ScrollView { problem }
+        } else {
+            ViewThatFits(in: .vertical) {
+                problem
+                ScrollView { problem }
+            }
         }
     }
 
