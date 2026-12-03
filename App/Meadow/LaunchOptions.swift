@@ -19,6 +19,10 @@ struct LaunchOptions {
     var teach = false
     /// `-uitest-autostart`: begin today's session as soon as the app opens (screenshots only).
     var autostart = false
+    /// `-uitest-kids`: Maya plus two more kids, one with a long nickname, so the home kid row has work to do (UI tests and screenshots only).
+    var moreKids = false
+    /// `-uitest-scroll top|bottom`: open the meadow scrolled to its top or bottom instead of today's flower (screenshots only).
+    var meadowScroll: String?
     /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
     var report = false
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
@@ -45,6 +49,8 @@ struct LaunchOptions {
         o.autostart = args.contains("-uitest-autostart")
         o.report = args.contains("-uitest-report")
         o.noLessons = args.contains("-uitest-nolessons")
+        o.moreKids = args.contains("-uitest-kids")
+        if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }

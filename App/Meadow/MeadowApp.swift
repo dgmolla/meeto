@@ -67,6 +67,10 @@ struct RootView: View {
             Speaker.shared.enabled = !options.silent
             book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
             // Open days are reconciled and the reminders re-planned each time the app opens.
+            if options.moreKids, book.profiles.count == 1 {
+                try? book.add(nickname: "Leo", ageGuess: 6)
+                try? book.add(nickname: "Aaliyah-Rose", ageGuess: 8)
+            }
             if options.twoMisses, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
                 // UI tests: a plan set up two days ago, with both days missed.
                 let two = Calendar.current.date(byAdding: .day, value: -2, to: Date()) ?? Date()
@@ -189,7 +193,7 @@ struct HomeView: View {
                             .accessibilityIdentifier("homeGrownUps")
                     }
                     if book.profiles.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { profileButtons } }
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { profileButtons }.padding(.vertical, 4).padding(.horizontal, 2) }
                     } else {
                         Text("Hi, \(profile.nickname)!").roundedFont(18, .heavy).foregroundColor(Theme.ink)
                             .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Theme.paper.opacity(0.9)))
@@ -216,14 +220,23 @@ struct HomeView: View {
         }
     }
 
+    /// One chip per kid: a capsule at least 44 pt tall that is as wide as its nickname needs, never stretched or squashed
+    /// inside the row. The chosen kid is green-edged and bold; nothing is greyed out.
     @ViewBuilder private var profileButtons: some View {
         ForEach(book.profiles) { p in
-            Button(p.nickname) { select(p.id) }
-                .buttonStyle(PressableStyle(fill: p.id == book.activeId ? Theme.greenSoft : .white, edge: p.id == book.activeId ? Theme.green : Theme.tileEdge, foreground: Theme.ink))
-                .roundedFont(16, .heavy)
-                .lineLimit(1)
-                .accessibilityLabel(p.nickname).accessibilityValue(p.id == book.activeId ? "selected" : "")
-                .accessibilityIdentifier("profile-\(p.nickname)")
+            let chosen = p.id == book.activeId
+            Button { select(p.id) } label: {
+                Text(p.nickname).roundedFont(16, chosen ? .heavy : .bold).foregroundColor(Theme.ink)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 18).frame(minWidth: 64, minHeight: 44)
+                    .background(Capsule().fill(chosen ? Theme.greenSoft : Theme.paper))
+                    .overlay(Capsule().stroke(chosen ? Theme.green : Theme.tileEdge, lineWidth: chosen ? 2.5 : 1.5))
+                    .shadow(color: Theme.sceneShadow, radius: 3, y: 2)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(p.nickname).accessibilityValue(chosen ? "selected" : "")
+            .accessibilityAddTraits(chosen ? [.isSelected] : [])
+            .accessibilityIdentifier("profile-\(p.nickname)")
         }
     }
 

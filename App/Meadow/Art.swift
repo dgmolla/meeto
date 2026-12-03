@@ -1,13 +1,30 @@
 import SwiftUI
 
-/// Rolling hills along the bottom of kid screens. The problem area itself stays plain.
+/// One rolling hill crest, filled to the bottom of its frame.
+struct HillShape: Shape {
+    var offset: Double
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width, h = rect.height
+        p.move(to: CGPoint(x: 0, y: h))
+        p.addCurve(to: CGPoint(x: w, y: h * 0.45),
+                   control1: CGPoint(x: w * (0.25 + offset * 0.1), y: -h * 0.1),
+                   control2: CGPoint(x: w * (0.65 - offset * 0.1), y: h * 0.9))
+        p.addLine(to: CGPoint(x: w, y: h))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Rolling hills along the bottom of kid screens: three layers, each lit from the top with a soft crest.
+/// The problem area itself stays plain.
 struct Hills: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                hill(geo, height: 150, offset: 0.0, color: Color(red: 0.75, green: 0.89, blue: 0.64))
-                hill(geo, height: 110, offset: 0.4, color: Color(red: 0.62, green: 0.82, blue: 0.50))
-                hill(geo, height: 70, offset: 0.8, color: Color(red: 0.50, green: 0.77, blue: 0.42))
+                hill(height: 150, offset: 0.0, top: Theme.hillLight, base: Theme.hillFar)
+                hill(height: 110, offset: 0.4, top: Theme.hillFar, base: Theme.hillMid)
+                hill(height: 70, offset: 0.8, top: Theme.hillMid, base: Theme.hillNear)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
@@ -15,18 +32,12 @@ struct Hills: View {
         .allowsHitTesting(false)
     }
 
-    private func hill(_ geo: GeometryProxy, height: CGFloat, offset: Double, color: Color) -> some View {
-        Path { p in
-            let w = geo.size.width
-            p.move(to: CGPoint(x: 0, y: height))
-            p.addCurve(to: CGPoint(x: w, y: height * 0.45),
-                       control1: CGPoint(x: w * (0.25 + offset * 0.1), y: -height * 0.1),
-                       control2: CGPoint(x: w * (0.65 - offset * 0.1), y: height * 0.9))
-            p.addLine(to: CGPoint(x: w, y: height))
-            p.closeSubpath()
-        }
-        .fill(color)
-        .frame(height: height)
+    private func hill(height: CGFloat, offset: Double, top: Color, base: Color) -> some View {
+        HillShape(offset: offset)
+            .fill(LinearGradient(colors: [top, base], startPoint: .top, endPoint: .bottom))
+            .overlay(HillShape(offset: offset).stroke(Color.white.opacity(0.5), lineWidth: 2).mask(
+                LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .center)))
+            .frame(height: height)
     }
 }
 
