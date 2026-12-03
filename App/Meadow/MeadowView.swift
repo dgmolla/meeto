@@ -7,11 +7,11 @@ import MeadowEngine
 struct MeadowScene: View {
     let graph: SkillGraph
     let profile: ChildProfile
+    /// Skills that grew a stage since the meadow was last shown: they pop once as it appears.
+    var grew: Set<String> = []
     /// Room kept clear at the top and bottom for the controls that sit over the scene on the home screen.
     var topInset: CGFloat = 86
     var bottomInset: CGFloat = 120
-
-    private var palette: [Color] { Theme.petals }
 
     /// Depth of a skill: the longest chain of prerequisites below it. Earliest skills sit at the bottom.
     private func depths() -> [String: Int] {
@@ -61,12 +61,12 @@ struct MeadowScene: View {
     }
 
     private func petal(for id: String) -> Color {
-        palette[(graph.skills.firstIndex { $0.id == id } ?? 0) % palette.count]
+        Theme.petals[(graph.skills.firstIndex { $0.id == id } ?? 0) % Theme.petals.count]
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            MeadowSky()
+            MeadowSky(topInset: topInset, bottomInset: bottomInset)
             GeometryReader { geo in
                 let height = sceneHeight(viewport: geo.size.height - topInset - bottomInset)
                 let size = CGSize(width: geo.size.width, height: height)
@@ -78,7 +78,7 @@ struct MeadowScene: View {
                             paths(in: size, positions: positions)
                             ForEach(graph.skills) { skill in
                                 if let p = positions[skill.id] {
-                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id,
+                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id, grew: grew.contains(skill.id),
                                                labelWidth: labelWidth(for: skill.id, width: size.width))
                                         .position(x: size.width * p.x, y: size.height * p.y)
                                 }
@@ -128,30 +128,40 @@ struct MeadowScene: View {
 }
 
 /// The sky behind the scroll: a gradient, a sun, two soft clouds that drift and the same layered hills the kid screens use.
+/// It is laid out inside the safe area against the home controls: the sun sits below the top controls and the hill crests
+/// rise above the Next lesson panel instead of hiding behind it.
 struct MeadowSky: View {
+    var topInset: CGFloat
+    var bottomInset: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drifted = false
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Theme.skyTop, Theme.sky, Theme.skyLow, Theme.skyLow], startPoint: .top, endPoint: .bottom)
-                Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.96, blue: 0.75).opacity(0.9), Color(red: 1, green: 0.96, blue: 0.75).opacity(0)],
-                                             center: .center, startRadius: 10, endRadius: 80))
-                    .frame(width: 130, height: 130).position(x: geo.size.width - 48, y: 160)
-                Circle().fill(Theme.butter).frame(width: 40, height: 40).position(x: geo.size.width - 48, y: 160)
-                SoftCloud().frame(width: 110, height: 44)
-                    .offset(x: drifted ? geo.size.width * 0.55 : geo.size.width * 0.05, y: 190)
-                SoftCloud().frame(width: 80, height: 32).opacity(0.8)
-                    .offset(x: drifted ? geo.size.width * 0.15 : geo.size.width * 0.5, y: 270)
-                Hills().frame(height: geo.size.height * 0.34)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                GrassTufts(size: geo.size)
+        ZStack {
+            LinearGradient(colors: [Theme.skyTop, Theme.sky, Theme.skyLow, Theme.skyLow], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 0) { Spacer(minLength: 0); Theme.hillNear.frame(height: 60) }.ignoresSafeArea()   // under the home indicator
+            GeometryReader { geo in
+                let drift = drifted && !reduceMotion
+                ZStack(alignment: .topLeading) {
+                    Circle().fill(RadialGradient(colors: [Theme.sunGlow.opacity(0.9), Theme.sunGlow.opacity(0)], center: .center, startRadius: 10, endRadius: 65))
+                        .frame(width: 130, height: 130).position(x: geo.size.width - 48, y: topInset + 34)
+                    Circle().fill(Theme.butter).frame(width: 40, height: 40).position(x: geo.size.width - 48, y: topInset + 34)
+                    SoftCloud().frame(width: 110, height: 44)
+                        .offset(x: drift ? geo.size.width * 0.55 : geo.size.width * 0.05, y: topInset + 60)
+                    SoftCloud().frame(width: 80, height: 32).opacity(0.8)
+                        .offset(x: drift ? geo.size.width * 0.15 : geo.size.width * 0.5, y: topInset + 140)
+                    // The hills end 80 pt above the panel's bottom edge, with a band of the nearest hill's colour below them.
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Hills().frame(height: 220)
+                        Theme.hillNear.frame(height: max(0, bottomInset - 80))
+                    }
+                    GrassTufts(size: geo.size, bottomInset: bottomInset)
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 48).repeatForever(autoreverses: true), value: drifted)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 48).repeatForever(autoreverses: true), value: drifted)
-            .onAppear { if !reduceMotion { drifted = true } }
         }
-        .ignoresSafeArea()
+        .onAppear { if !reduceMotion { drifted = true } }
         .accessibilityHidden(true)
     }
 }
@@ -173,11 +183,12 @@ struct SoftCloud: View {
 /// Small tufts of grass on the hills. Positions come from the index, so the scene never reshuffles.
 struct GrassTufts: View {
     var size: CGSize
+    var bottomInset: CGFloat
     var body: some View {
         ForEach(0..<14, id: \.self) { i in
             let r1 = CGFloat((i * 7919 + 13) % 100) / 100, r2 = CGFloat((i * 104729 + 7) % 100) / 100
             GrassTuft().frame(width: 22, height: 14)
-                .position(x: 16 + (size.width - 32) * r1, y: size.height * (0.78 + 0.2 * r2))
+                .position(x: 16 + (size.width - 32) * r1, y: size.height - bottomInset - 8 - 60 * r2)
         }
         .accessibilityHidden(true)
     }
@@ -226,6 +237,8 @@ struct FlowerNode: View {
     let petal: Color
     let isToday: Bool
     /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
+    /// True when this skill grew a stage in the session or placement that just finished.
+    var grew = false
     var labelWidth: CGFloat = 150
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pop: CGFloat = 1
@@ -242,13 +255,14 @@ struct FlowerNode: View {
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
-                .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
+                .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
         }
-        // The flower pops a little when it grows to a new stage; with Reduce Motion it just changes.
-        .onChange(of: state) { _ in
-            guard !reduceMotion else { return }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { pop = 1.18 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { pop = 1 } }
+        // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
+        // Switching kids passes no growth, so it neither pops nor freezes anything.
+        .onAppear {
+            guard grew, !reduceMotion else { return }
+            pop = 0.88
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.45).delay(0.25)) { pop = 1 }
         }
         .onTapGesture { Speaker.shared.say(skill.kidName) }
         .accessibilityElement(children: .ignore)
@@ -301,6 +315,8 @@ struct FlowerArt: View {
         .rotationEffect(.degrees(swaying ? (swayed ? 1.5 : -1.5) : 0), anchor: .bottom)
         .animation(swaying ? .easeInOut(duration: 2.6 + phase * 1.6).repeatForever(autoreverses: true) : nil, value: swayed)
         .onAppear { if swaying { swayed = true } }
+        // A flower that grows while shown starts swaying then, and Reduce Motion stops it at once.
+        .onChange(of: swaying) { now in swayed = now }
     }
 
     private func leaf(tilt: Double, dx: CGFloat, dy: CGFloat, size: CGFloat = 1) -> some View {
@@ -379,7 +395,7 @@ struct FlowerArt: View {
     private var seed: some View {
         ZStack(alignment: .bottom) {
             Ellipse().fill(Theme.soilDark).frame(width: 62, height: 22).offset(y: 6)
-            Ellipse().fill(LinearGradient(colors: [Theme.soil.opacity(1), Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: 60, height: 22)
+            Ellipse().fill(LinearGradient(colors: [Theme.soil, Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: 60, height: 22)
             Ellipse().fill(Color.white.opacity(0.25)).frame(width: 26, height: 6).offset(x: -8, y: -12)
             Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 7, height: 14).offset(y: -12)
         }.offset(y: -4)

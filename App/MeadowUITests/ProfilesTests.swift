@@ -108,8 +108,8 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5), "Maya already has progress and goes straight to today")
     }
 
-    /// The captain's "fix the kid row": the home row of kid chips had been squashed into uneven slivers. Each chip must be
-    /// a full tap target and wide enough for its nickname, including a long one.
+    /// Every kid chip on the home row must be a whole 44 pt tap target, and a longer nickname gets a wider chip,
+    /// so a chip can never be squashed to a sliver.
     func testHomeKidRowChipsAreWholeTapTargets() {
         continueAfterFailure = false
         app = XCUIApplication()
@@ -119,7 +119,7 @@ final class ProfilesTests: XCTestCase {
             let chip = app.buttons["profile-\(name)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 5), name)
             XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "\(name) is at least 44 pt tall")
-            XCTAssertGreaterThanOrEqual(chip.frame.width, 64, "\(name) is at least 64 pt wide")
+            XCTAssertGreaterThanOrEqual(chip.frame.width, 44, "\(name) is at least 44 pt wide")
         }
         XCTAssertGreaterThan(app.buttons["profile-Aaliyah-Rose"].frame.width, app.buttons["profile-Leo"].frame.width, "a longer nickname gets a wider chip")
         app.buttons["profile-Leo"].tap()

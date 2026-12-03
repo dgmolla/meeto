@@ -18,6 +18,8 @@ struct RootView: View {
     /// True from saving the first kid until the hand-off is done, so the flow is not swapped for the meadow mid-way.
     @State private var firstRunOpen = false
     private let graph = LaunchOptions.current.noLessons ? nil : try? SkillGraph.loadBundled()
+    /// Skills that grew a stage in the session or placement that just finished: the meadow pops those once, and no others.
+    @State private var grew: Set<String> = []
     private let store = ProfileStore()
     private let options = LaunchOptions.current
     private var notifier: LocalNotifier { options.silent ? Self.silentNotifier : SystemNotifier() }
@@ -49,11 +51,12 @@ struct RootView: View {
                 case .home:
                     HomeView(book: book, graph: graph,
                              profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
+                             grew: grew,
                              startError: loadError,
-                             select: { id in try? book.select(id: id); store.save(book) },
-                             start: { startSession() },
-                             startPlacement: { startPlacement() },
-                             grownUps: { screen = .gateForManage })
+                             select: { id in grew = []; try? book.select(id: id); store.save(book) },
+                             start: { grew = []; startSession() },
+                             startPlacement: { grew = []; startPlacement() },
+                             grownUps: { grew = []; screen = .gateForManage })
                 case .gateForManage:
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -70,6 +73,12 @@ struct RootView: View {
             if options.moreKids, book.profiles.count == 1 {
                 try? book.add(nickname: "Leo", ageGuess: 6)
                 try? book.add(nickname: "Aaliyah-Rose", ageGuess: 8)
+            }
+            if options.grown, var maya = book.profiles.first(where: { $0.nickname == "Maya" }), let graph {
+                for (i, skill) in graph.skills.enumerated() where i < graph.skills.count - 2 {
+                    maya.records[skill.id] = SkillRecord(state: i % 3 == 0 ? .mastered : .passedAlone, lastCheck: Date(), reviewDue: Date().addingTimeInterval(30 * 86_400))
+                }
+                try? book.update(maya)
             }
             if options.twoMisses, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
                 // UI tests: a plan set up two days ago, with both days missed.
@@ -94,6 +103,7 @@ struct RootView: View {
             store.save(book)
             loaded = true
             if options.autostart { startSession(); session?.begin() }
+            if options.autoPlacement { startPlacement() }
         }
     }
 
@@ -101,6 +111,12 @@ struct RootView: View {
 
     private func persist(_ profile: ChildProfile) {
         var profile = profile
+        if let graph, let before = book.profiles.first(where: { $0.id == profile.id }) {
+            grew = Set(graph.skills.map(\.id).filter { id in
+                let now = graph.state(of: id, in: profile, now: AppClock.now)
+                return now != graph.state(of: id, in: before, now: AppClock.now) && now != .locked && now != .notChecked
+            })
+        }
         Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)
         store.save(book)
@@ -158,6 +174,7 @@ struct HomeView: View {
     var book: ProfileBook
     var graph: SkillGraph?
     var profile: ChildProfile?
+    var grew: Set<String> = []
     var startError: String?
     var select: (String) -> Void
     var start: () -> Void
@@ -173,10 +190,10 @@ struct HomeView: View {
 
     private func meadowHome(graph: SkillGraph, profile: ChildProfile) -> some View {
         ZStack {
-            MeadowScene(graph: graph, profile: profile, topInset: book.profiles.count > 1 ? 118 : 96, bottomInset: 132)
+            MeadowScene(graph: graph, profile: profile, grew: grew, topInset: book.profiles.count > 1 ? 118 : 96, bottomInset: 132)
             // A soft fade so the scene slides under the status bar and the controls instead of colliding with them.
             VStack {
-                LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Color(red: 0.87, green: 0.90, blue: 0.95).opacity(0)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [Theme.skyTop, Theme.skyTop.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 150).ignoresSafeArea(edges: .top)
                 Spacer()
             }.allowsHitTesting(false).accessibilityHidden(true)
@@ -215,7 +232,7 @@ struct HomeView: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
-                .background(LinearGradient(colors: [Color(red: 0.75, green: 0.89, blue: 0.64).opacity(0), Color(red: 0.75, green: 0.89, blue: 0.64).opacity(0.95)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom))
+                .background(LinearGradient(colors: [Theme.hillFar.opacity(0), Theme.hillFar.opacity(0.95)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom))
             }
         }
     }
@@ -235,7 +252,6 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(p.nickname).accessibilityValue(chosen ? "selected" : "")
-            .accessibilityAddTraits(chosen ? [.isSelected] : [])
             .accessibilityIdentifier("profile-\(p.nickname)")
         }
     }
