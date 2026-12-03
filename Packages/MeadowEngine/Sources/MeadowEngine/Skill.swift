@@ -25,6 +25,16 @@ public enum SkillState: String, Codable, Equatable {
     /// `inferred`: placement saw a harder skill done alone, so this one is likely known. It is never passed
     /// until the kid does its own confirming item alone.
     case notChecked, locked, current, passedAlone, mastered, inReview, inferred
+    /// How far along the meadow draws this state: 0 a seed or an unchecked skill, 1 sprout, 2 bud, 3 bloom, 4 bloom with a bee.
+    public var growthStage: Int {
+        switch self {
+        case .locked, .notChecked: return 0
+        case .inferred: return 1
+        case .current: return 2
+        case .passedAlone, .inReview: return 3
+        case .mastered: return 4
+        }
+    }
     public var countsAsPassed: Bool { self == .passedAlone || self == .mastered || self == .inReview }
     /// Planning may rely on an inferred prerequisite, because the confirming items catch a wrong inference.
     public var satisfiesPrerequisite: Bool { countsAsPassed || self == .inferred }
@@ -226,6 +236,11 @@ public struct SkillGraph {
     }
 
     public func skill(_ id: String) -> Skill? { byId[id] }
+
+    /// Skills whose flower grew a stage from `before` to `after`. A skill that moved back, such as a bloom set back to a bud, is not one.
+    public func grownSkills(from before: ChildProfile, to after: ChildProfile, now: Date = Date()) -> Set<String> {
+        Set(skills.map(\.id).filter { state(of: $0, in: after, now: now).growthStage > state(of: $0, in: before, now: now).growthStage })
+    }
 
     /// The state to show for a skill. A skill with no record is `notChecked` unless a prerequisite
     /// is known to be unmet, in which case it is `locked`. Unchecked skills are never shown as passed.

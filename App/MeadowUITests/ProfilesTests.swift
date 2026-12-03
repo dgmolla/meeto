@@ -108,6 +108,23 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5), "Maya already has progress and goes straight to today")
     }
 
+    /// Every kid chip on the home row must be a whole 44 pt tap target, and a longer nickname gets a wider chip,
+    /// so a chip can never be squashed to a sliver.
+    func testHomeKidRowChipsAreWholeTapTargets() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-kids"]
+        app.launch()
+        for name in ["Maya", "Leo", "Aaliyah-Rose"] {
+            let chip = app.buttons["profile-\(name)"]
+            XCTAssertTrue(chip.waitForExistence(timeout: 5), name)
+            TapTarget.assertFullFrame(chip, in: app)
+        }
+        XCTAssertGreaterThan(app.buttons["profile-Aaliyah-Rose"].frame.width, app.buttons["profile-Leo"].frame.width, "a longer nickname gets a wider chip")
+        app.buttons["profile-Leo"].tap()
+        XCTAssertEqual(app.buttons["profile-Leo"].value as? String, "selected")
+    }
+
     func testRemovingAKidFreesASlot() {
         launch(noProfiles: false)
         app.buttons["homeGrownUps"].tap()

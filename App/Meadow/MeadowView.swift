@@ -7,12 +7,11 @@ import MeadowEngine
 struct MeadowScene: View {
     let graph: SkillGraph
     let profile: ChildProfile
+    /// Skills that grew a stage since the meadow was last shown: they pop once as it appears.
+    var grew: Set<String> = []
     /// Room kept clear at the top and bottom for the controls that sit over the scene on the home screen.
     var topInset: CGFloat = 86
     var bottomInset: CGFloat = 120
-
-    private let palette: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
-                                     Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
 
     /// Depth of a skill: the longest chain of prerequisites below it. Earliest skills sit at the bottom.
     private func depths() -> [String: Int] {
@@ -62,13 +61,12 @@ struct MeadowScene: View {
     }
 
     private func petal(for id: String) -> Color {
-        palette[(graph.skills.firstIndex { $0.id == id } ?? 0) % palette.count]
+        Theme.petals[(graph.skills.firstIndex { $0.id == id } ?? 0) % Theme.petals.count]
     }
 
     var body: some View {
         ZStack(alignment: .top) {
-            LinearGradient(colors: [Color(red: 0.87, green: 0.90, blue: 0.95), Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Color(red: 0.75, green: 0.89, blue: 0.64)],
-                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            MeadowSky(topInset: topInset, bottomInset: bottomInset)
             GeometryReader { geo in
                 let height = sceneHeight(viewport: geo.size.height - topInset - bottomInset)
                 let size = CGSize(width: geo.size.width, height: height)
@@ -80,7 +78,7 @@ struct MeadowScene: View {
                             paths(in: size, positions: positions)
                             ForEach(graph.skills) { skill in
                                 if let p = positions[skill.id] {
-                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id,
+                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id, grew: grew.contains(skill.id),
                                                labelWidth: labelWidth(for: skill.id, width: size.width))
                                         .position(x: size.width * p.x, y: size.height * p.y)
                                 }
@@ -100,9 +98,16 @@ struct MeadowScene: View {
                             }
                         }
                         .padding(.top, topInset).padding(.bottom, bottomInset)
+                        .overlay(alignment: .top) { Color.clear.frame(height: 1).id("scene-top") }
+                        .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("scene-bottom") }
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear { if let today { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: 0.5)) } } }
+                    .onAppear {
+                        let edge = LaunchOptions.current.meadowScroll
+                        if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
+                        else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
+                        else if let today { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: 0.5)) } }
+                    }
                 }
             }
         }
@@ -122,20 +127,106 @@ struct MeadowScene: View {
     }
 }
 
+/// The sky behind the scroll: a gradient, a sun, two soft clouds that drift and the same layered hills the kid screens use.
+/// It is laid out inside the safe area against the home controls: the sun sits below the top controls and the hill crests
+/// rise above the Next lesson panel.
+struct MeadowSky: View {
+    var topInset: CGFloat
+    var bottomInset: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drifted = false
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Theme.skyTop, Theme.sky, Theme.skyLow, Theme.skyLow], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 0) { Spacer(minLength: 0); Theme.hillNear.frame(height: 60) }.ignoresSafeArea()   // under the home indicator
+            GeometryReader { geo in
+                let drift = drifted && !reduceMotion
+                ZStack(alignment: .topLeading) {
+                    Circle().fill(RadialGradient(colors: [Theme.sunGlow.opacity(0.9), Theme.sunGlow.opacity(0)], center: .center, startRadius: 10, endRadius: 65))
+                        .frame(width: 130, height: 130).position(x: geo.size.width - 48, y: topInset + 34)
+                    Circle().fill(Theme.butter).frame(width: 40, height: 40).position(x: geo.size.width - 48, y: topInset + 34)
+                    SoftCloud().frame(width: 110, height: 44)
+                        .offset(x: drift ? geo.size.width * 0.55 : geo.size.width * 0.05, y: topInset + 60)
+                    SoftCloud().frame(width: 80, height: 32).opacity(0.8)
+                        .offset(x: drift ? geo.size.width * 0.15 : geo.size.width * 0.5, y: topInset + 140)
+                    // The hills' foot is 80 pt below the top of the area reserved for the panel, so their crests rise above it;
+                    // a band of the nearest hill's colour fills the rest.
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Hills().frame(height: 220)
+                        Theme.hillNear.frame(height: max(0, bottomInset - 80))
+                    }
+                    GrassTufts(size: geo.size, bottomInset: bottomInset)
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 48).repeatForever(autoreverses: true), value: drifted)
+            }
+        }
+        .onAppear { if !reduceMotion { drifted = true } }
+        .accessibilityHidden(true)
+    }
+}
+
+struct SoftCloud: View {
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                Capsule().frame(width: w, height: h * 0.55).position(x: w / 2, y: h * 0.72)
+                Circle().frame(width: h * 0.85, height: h * 0.85).position(x: w * 0.32, y: h * 0.45)
+                Circle().frame(width: h * 1.1, height: h * 1.1).position(x: w * 0.56, y: h * 0.38)
+            }
+            .foregroundColor(.white.opacity(0.85))
+        }
+    }
+}
+
+/// Small tufts of grass on the hills. Positions come from the index, so the scene never reshuffles.
+struct GrassTufts: View {
+    var size: CGSize
+    var bottomInset: CGFloat
+    var body: some View {
+        ForEach(0..<14, id: \.self) { i in
+            let r1 = CGFloat((i * 7919 + 13) % 100) / 100, r2 = CGFloat((i * 104729 + 7) % 100) / 100
+            GrassTuft().frame(width: 22, height: 14)
+                .position(x: 16 + (size.width - 32) * r1, y: size.height - bottomInset - 8 - 60 * r2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct GrassTuft: View {
+    var body: some View {
+        Path { p in
+            for (x, lean, hgt) in [(0.25, -0.18, 0.7), (0.5, 0.0, 1.0), (0.75, 0.2, 0.75)] {
+                p.move(to: CGPoint(x: x * 22 - 2, y: 14))
+                p.addQuadCurve(to: CGPoint(x: x * 22 + lean * 22, y: 14 - 14 * hgt), control: CGPoint(x: x * 22, y: 14 - 8 * hgt))
+                p.addLine(to: CGPoint(x: x * 22 + 2, y: 14))
+            }
+        }
+        .fill(Theme.hillNear.opacity(0.75))
+    }
+}
+
+/// Stepping stones along a bowed path: each a soft stone with a lit top and a small shadow. Passed paths are warmer.
 struct StepStones: View {
     var from: CGPoint
     var to: CGPoint
     var done: Bool
     var body: some View {
-        let mid = CGPoint(x: (from.x + to.x) / 2 + (to.x > from.x ? -24 : 24), y: (from.y + to.y) / 2)
+        let mid = CGPoint(x: (from.x + to.x) / 2 + (to.x > from.x ? -28 : 28), y: (from.y + to.y) / 2)
         ForEach(1..<7, id: \.self) { i in
             let t = CGFloat(i) / 7
             let x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * mid.x + t * t * to.x
             let y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * mid.y + t * t * to.y
-            Ellipse().fill(done ? Color(red: 0.95, green: 0.86, blue: 0.63) : Color(red: 0.91, green: 0.86, blue: 0.72))
-                .frame(width: 22, height: 14)
-                .shadow(color: Color(red: 0.80, green: 0.73, blue: 0.49), radius: 0, x: 0, y: 3)
-                .position(x: x, y: y)
+            let wide: CGFloat = 22 + CGFloat(i % 3) * 3
+            ZStack {
+                Ellipse().fill(Theme.stoneEdge.opacity(0.55)).frame(width: wide, height: 14).offset(y: 3)
+                Ellipse().fill(LinearGradient(colors: [.white.opacity(0.7), done ? Theme.stoneDone : Theme.stone], startPoint: .top, endPoint: .bottom))
+                    .frame(width: wide, height: 14)
+            }
+            .rotationEffect(.degrees(Double((i * 37) % 17) - 8))
+            .position(x: x, y: y)
         }
         .accessibilityHidden(true)
     }
@@ -146,17 +237,33 @@ struct FlowerNode: View {
     let state: SkillState
     let petal: Color
     let isToday: Bool
+    /// True when this skill grew a stage in the session or placement that just finished.
+    var grew = false
     /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
     var labelWidth: CGFloat = 150
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pop: CGFloat = 1
+
+    /// Stable per skill, so neighbours do not sway in step.
+    private var phase: Double { Double(skill.id.utf8.reduce(0) { ($0 * 31 + Int($1)) % 97 }) / 97 }
 
     var body: some View {
         VStack(spacing: 4) {
             if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
-            FlowerArt(state: state, petal: petal).frame(width: 74, height: 96)
+            FlowerArt(state: state, petal: petal, phase: phase).frame(width: 74, height: 96)
+                .scaleEffect(pop, anchor: .bottom)
             Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
-                .padding(.horizontal, 10).padding(.vertical, 4).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(red: 0.90, green: 0.84, blue: 0.68), lineWidth: 1.5))
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
+                .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+        }
+        // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
+        // Switching kids passes no growth, so it pops nothing.
+        .onAppear {
+            guard grew, !reduceMotion else { return }
+            pop = 0.88
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.45).delay(0.25)) { pop = 1 }
         }
         .onTapGesture { Speaker.shared.say(skill.kidName) }
         .accessibilityElement(children: .ignore)
@@ -166,52 +273,98 @@ struct FlowerNode: View {
         .accessibilityIdentifier("flower-\(skill.id)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { Speaker.shared.say(skill.kidName) }
+        #if DEBUG
+        .overlay(alignment: .topLeading) { if grew { Color.clear.frame(width: 1, height: 1).accessibilityIdentifier("popped-\(skill.id)") } }   // lets UI tests see which flowers pop
+        #endif
     }
 }
 
-/// One flower per state: growth, never a lock or a grey-out.
+/// A pointed leaf, widest in the middle.
+struct LeafShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.midY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.midY), control: CGPoint(x: r.midX, y: r.minY - r.height * 0.25))
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.midY), control: CGPoint(x: r.midX, y: r.maxY + r.height * 0.25))
+        return p
+    }
+}
+
+/// One flower per state: seed, sprout, bud, bloom. Growth, never a lock or a grey-out.
+/// A skill not checked yet keeps its own dotted seed and never looks passed.
 struct FlowerArt: View {
     let state: SkillState
     let petal: Color
+    var phase: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var swayed = false
+
+    private var grown: Bool {
+        switch state { case .locked, .notChecked: return false; default: return true }
+    }
+    private var swaying: Bool { grown && !reduceMotion }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             switch state {
-            case .mastered: bloom(radius: 14, ring: 16); bee
-            case .passedAlone: bloom(radius: 12, ring: 14)
-            case .inReview: bloom(radius: 12, ring: 14); drop
+            case .mastered: bloom(radius: 15); bee
+            case .passedAlone: bloom(radius: 13)
+            case .inReview: bloom(radius: 13); drop
             case .current: glow; bud; GuideView(size: 30).offset(x: 34, y: -70)
-            case .inferred: bud   // likely known, being confirmed: a bud, not a bloom, so it never looks passed
-            case .locked: mound
+            case .inferred: sprout   // likely known, being confirmed: a sprout, so it never looks passed
+            case .locked: seed
             case .notChecked: dottedSeed
             }
         }
+        // Drawn once to an image so the endless sway only turns that image: animating the live petals cost about 5x the app's CPU while scrolling.
+        // Padded so the bee and drop above the flower and the soil rim below it, which sit outside its layout bounds, are not cut off.
+        .padding(EdgeInsets(top: 110, leading: 50, bottom: 8, trailing: 50))
+        .drawingGroup()
+        .padding(EdgeInsets(top: -110, leading: -50, bottom: -8, trailing: -50))
+        .rotationEffect(.degrees(swaying ? (swayed ? 1.5 : -1.5) : 0), anchor: .bottom)
+        .animation(swaying ? .easeInOut(duration: 2.6 + phase * 1.6).repeatForever(autoreverses: true) : nil, value: swayed)
+        .onAppear { if swaying { swayed = true } }
+        // A flower that grows while shown starts swaying then, and Reduce Motion stops it at once.
+        .onChange(of: swaying) { now in swayed = now }
     }
 
-    private var stem: some View {
+    private func leaf(tilt: Double, dx: CGFloat, dy: CGFloat, size: CGFloat = 1) -> some View {
+        LeafShape().fill(LinearGradient(colors: [Theme.leaf, Theme.leafDark], startPoint: .top, endPoint: .bottom))
+            .frame(width: 22 * size, height: 10 * size).rotationEffect(.degrees(tilt)).offset(x: dx, y: dy)
+    }
+
+    private func stem(height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.25, green: 0.60, blue: 0.32)).frame(width: 5, height: 46)
-            Ellipse().fill(Color(red: 0.43, green: 0.73, blue: 0.39)).frame(width: 22, height: 10).rotationEffect(.degrees(-25)).offset(x: -13, y: -14)
-            Ellipse().fill(Color(red: 0.43, green: 0.73, blue: 0.39)).frame(width: 22, height: 10).rotationEffect(.degrees(25)).offset(x: 14, y: -22)
+            Capsule().fill(LinearGradient(colors: [Theme.leaf, Theme.leafDark], startPoint: .top, endPoint: .bottom)).frame(width: 5, height: height)
+            leaf(tilt: -28, dx: -13, dy: -height * 0.3)
+            leaf(tilt: 28, dx: 14, dy: -height * 0.48)
         }
     }
 
-    private func bloom(radius: CGFloat, ring: CGFloat) -> some View {
+    /// Two rings of petals around a butter centre.
+    private func bloom(radius r: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            stem
+            stem(height: 46)
             ZStack {
-                ForEach(0..<6) { i in
-                    Circle().fill(petal).frame(width: radius * 1.9, height: radius * 1.9)
-                        .offset(x: ring * CGFloat(cos(Double(i) * .pi / 3)), y: ring * CGFloat(sin(Double(i) * .pi / 3)))
+                ForEach(0..<8) { i in
+                    ZStack { Ellipse().fill(petal).frame(width: r * 0.95, height: r * 1.45).offset(y: -r * 0.95) }
+                        .rotationEffect(.degrees(Double(i) * 45))
                 }
-                Circle().fill(Theme.butter).frame(width: radius * 1.7, height: radius * 1.7)
-            }.offset(y: -44)
+                ForEach(0..<8) { i in
+                    ZStack { Ellipse().fill(petal.opacity(0.7)).overlay(Ellipse().fill(Color.white.opacity(0.35))).frame(width: r * 0.7, height: r * 1.0).offset(y: -r * 0.62) }
+                        .rotationEffect(.degrees(Double(i) * 45 + 22.5))
+                }
+                Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.92, blue: 0.6), Theme.butter], center: .topLeading, startRadius: 1, endRadius: r))
+                    .frame(width: r * 1.1, height: r * 1.1)
+                Circle().fill(Theme.honeyEdge.opacity(0.7)).frame(width: r * 0.22, height: r * 0.22).offset(x: -r * 0.18, y: r * 0.1)
+                Circle().fill(Theme.honeyEdge.opacity(0.7)).frame(width: r * 0.22, height: r * 0.22).offset(x: r * 0.2, y: -r * 0.12)
+            }
+            .shadow(color: Theme.sceneShadow, radius: 2, y: 1)
+            .offset(y: -44)
         }
     }
 
-    private var bee: some View {
-        GuideView(size: 26).offset(x: 24, y: -86)
-    }
+    private var bee: some View { GuideView(size: 26).offset(x: 24, y: -86) }
 
     private var drop: some View {
         Image(systemName: "drop.fill").foregroundColor(Color(red: 0.56, green: 0.82, blue: 0.93)).font(.system(size: 20)).offset(x: 26, y: -84)
@@ -222,21 +375,38 @@ struct FlowerArt: View {
             .frame(width: 84, height: 84).offset(y: -34)
     }
 
+    /// A closed bud: a green teardrop with the petal colour showing at its tip.
     private var bud: some View {
         ZStack(alignment: .bottom) {
-            stem
-            Capsule().fill(Color(red: 0.56, green: 0.82, blue: 0.54)).frame(width: 24, height: 38)
-                .overlay(Capsule().stroke(Color(red: 0.31, green: 0.65, blue: 0.38), lineWidth: 2))
-                .overlay(alignment: .top) { Capsule().fill(petal).frame(width: 14, height: 14) }
-                .offset(y: -42)
+            stem(height: 46)
+            ZStack(alignment: .top) {
+                Ellipse().fill(LinearGradient(colors: [Color(red: 0.62, green: 0.86, blue: 0.58), Theme.leaf], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 24, height: 36)
+                Ellipse().fill(petal).frame(width: 14, height: 18).offset(y: -2)
+                Ellipse().fill(Color.white.opacity(0.4)).frame(width: 5, height: 9).offset(x: -4, y: 3)
+            }
+            .offset(y: -42)
         }
     }
 
-    private var mound: some View {
+    /// Two small leaves on a short stem.
+    private var sprout: some View {
         ZStack(alignment: .bottom) {
-            Ellipse().fill(Color(red: 0.72, green: 0.54, blue: 0.35)).frame(width: 60, height: 22).offset(y: 6)
-            Ellipse().fill(Color(red: 0.82, green: 0.64, blue: 0.44)).frame(width: 60, height: 22)
-            Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 12, height: 22).offset(y: -12)
+            Capsule().fill(Theme.leafDark).frame(width: 4, height: 26)
+            leaf(tilt: -35, dx: -10, dy: -24, size: 1.25)
+            leaf(tilt: 35, dx: 11, dy: -26, size: 1.25)
+            Ellipse().fill(Theme.soil).frame(width: 34, height: 12).offset(y: 5)
+        }
+        .offset(y: -4)
+    }
+
+    /// A seed under a low mound of soil.
+    private var seed: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse().fill(Theme.soilDark).frame(width: 62, height: 22).offset(y: 6)
+            Ellipse().fill(LinearGradient(colors: [Theme.soil, Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: 60, height: 22)
+            Ellipse().fill(Color.white.opacity(0.25)).frame(width: 26, height: 6).offset(x: -8, y: -12)
+            Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 7, height: 14).offset(y: -12)
         }.offset(y: -4)
     }
 

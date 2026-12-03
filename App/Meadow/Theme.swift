@@ -17,6 +17,32 @@ enum Theme {
     static let orange = Color(red: 0.949, green: 0.651, blue: 0.353)
 }
 
+/// The meadow scene's one palette (cream, butter and green identity), shared by the meadow and the hills on the
+/// kid screens, so every scene reads as one place.
+extension Theme {
+    static let skyTop = Color(red: 0.87, green: 0.90, blue: 0.95)
+    static let skyLow = Color(red: 0.90, green: 0.95, blue: 0.86)
+    static let hillFar = Color(red: 0.75, green: 0.89, blue: 0.64)
+    static let hillMid = Color(red: 0.62, green: 0.82, blue: 0.50)
+    static let hillNear = Color(red: 0.50, green: 0.77, blue: 0.42)
+    static let hillLight = Color(red: 0.88, green: 0.96, blue: 0.74)
+    static let leaf = Color(red: 0.43, green: 0.73, blue: 0.39)
+    static let leafDark = Color(red: 0.25, green: 0.60, blue: 0.32)
+    static let stone = Color(red: 0.95, green: 0.88, blue: 0.68)
+    static let stoneDone = Color(red: 0.98, green: 0.84, blue: 0.52)
+    static let stoneEdge = Color(red: 0.80, green: 0.73, blue: 0.49)
+    static let soil = Color(red: 0.82, green: 0.64, blue: 0.44)
+    static let soilDark = Color(red: 0.66, green: 0.48, blue: 0.30)
+    /// Petal colours, soft and warm; none of them is red-for-wrong or a lock grey.
+    static let petals: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
+                                  Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
+    static let pillEdge = Color(red: 0.90, green: 0.84, blue: 0.68)
+    static let sunGlow = Color(red: 1, green: 0.96, blue: 0.75)
+    /// One corner radius and one soft shadow for the pills and cards that sit over the scene.
+    static let sceneRadius: CGFloat = 14
+    static let sceneShadow = Color.black.opacity(0.10)
+}
+
 /// Rounded system type that scales with Dynamic Type (typography.md > Supporting Dynamic Type).
 /// The point sizes are the design sizes at the default text size; `@ScaledMetric` grows them with the setting.
 struct RoundedFont: ViewModifier {

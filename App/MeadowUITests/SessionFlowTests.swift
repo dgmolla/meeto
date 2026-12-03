@@ -282,6 +282,47 @@ final class SessionFlowTests: XCTestCase {
         }
     }
 
+    /// The meadow's soft pop goes to the flowers that grew in the lesson just finished, and to no other.
+    func testMeadowPopsOnlyTheFlowersThatGrewInTheLesson() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["popped-parts5"].waitForExistence(timeout: 3), "the skill passed today pops")
+        XCTAssertTrue(app.otherElements["popped-make10"].exists, "the skill that just became today's pops as a new bud")
+        XCTAssertTrue(app.otherElements["popped-count20"].exists, "the warm-up skill recalled with no help earns its bee")
+        XCTAssertFalse(app.otherElements["popped-add3"].exists, "a flower the lesson did not touch stays still")
+    }
+
+    /// Picking another kid on the meadow that just popped pops nothing, for that kid or when coming back.
+    func testSwitchingKidsAfterALessonPopsNoFlower() {
+        app.terminate()
+        app.launchArguments += ["-uitest-kids"]
+        app.launch()
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        app.buttons["meadowButton"].tap()
+        XCTAssertTrue(app.otherElements["popped-parts5"].waitForExistence(timeout: 5), "the lesson's flower pops on the meadow it returns to")
+        let pops = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'popped-'"))
+        for name in ["Leo", "Maya"] {
+            app.buttons["profile-\(name)"].tap()
+            XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertEqual(pops.count, 0, "switching to \(name) pops no flower")
+        }
+    }
+
     /// After finishing, the meadow shows the skill that was passed, and it is not a menu.
     func testMeadowAfterDoneShowsPassedSkillAndIsNotAMenu() {
         startSession()
