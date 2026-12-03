@@ -317,10 +317,10 @@ struct FlowerArt: View {
             }
         }
         // Drawn once to an image so the endless sway only turns that image: animating the live petals cost about 5x the app's CPU while scrolling.
-        // Padded so the bee and drop, which sit outside the flower's layout bounds, are not cut off.
-        .padding(EdgeInsets(top: 110, leading: 50, bottom: 0, trailing: 50))
+        // Padded so the bee and drop above the flower and the soil rim below it, which sit outside its layout bounds, are not cut off.
+        .padding(EdgeInsets(top: 110, leading: 50, bottom: 8, trailing: 50))
         .drawingGroup()
-        .padding(EdgeInsets(top: -110, leading: -50, bottom: 0, trailing: -50))
+        .padding(EdgeInsets(top: -110, leading: -50, bottom: -8, trailing: -50))
         .rotationEffect(.degrees(swaying ? (swayed ? 1.5 : -1.5) : 0), anchor: .bottom)
         .animation(swaying ? .easeInOut(duration: 2.6 + phase * 1.6).repeatForever(autoreverses: true) : nil, value: swayed)
         .onAppear { if swaying { swayed = true } }

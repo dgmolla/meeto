@@ -118,8 +118,7 @@ final class ProfilesTests: XCTestCase {
         for name in ["Maya", "Leo", "Aaliyah-Rose"] {
             let chip = app.buttons["profile-\(name)"]
             XCTAssertTrue(chip.waitForExistence(timeout: 5), name)
-            XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "\(name) is at least 44 pt tall")
-            XCTAssertGreaterThanOrEqual(chip.frame.width, 44, "\(name) is at least 44 pt wide")
+            TapTarget.assertFullFrame(chip, in: app)
         }
         XCTAssertGreaterThan(app.buttons["profile-Aaliyah-Rose"].frame.width, app.buttons["profile-Leo"].frame.width, "a longer nickname gets a wider chip")
         app.buttons["profile-Leo"].tap()
