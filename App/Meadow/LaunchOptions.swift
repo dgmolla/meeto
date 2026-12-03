@@ -21,6 +21,8 @@ struct LaunchOptions {
     var autostart = false
     /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
     var report = false
+    /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
+    var noLessons = false
 
     /// Test hooks exist only in debug builds: a release build ignores every `-uitest-*` argument.
     static var current: LaunchOptions {
@@ -42,6 +44,7 @@ struct LaunchOptions {
         o.teach = args.contains("-uitest-teach")
         o.autostart = args.contains("-uitest-autostart")
         o.report = args.contains("-uitest-report")
+        o.noLessons = args.contains("-uitest-nolessons")
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }

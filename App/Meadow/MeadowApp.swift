@@ -17,7 +17,7 @@ struct RootView: View {
     @State private var loaded = false
     /// True from saving the first kid until the hand-off is done, so the flow is not swapped for the meadow mid-way.
     @State private var firstRunOpen = false
-    private let graph = try? SkillGraph.loadBundled()
+    private let graph = LaunchOptions.current.noLessons ? nil : try? SkillGraph.loadBundled()
     private let store = ProfileStore()
     private let options = LaunchOptions.current
     private var notifier: LocalNotifier { options.silent ? Self.silentNotifier : SystemNotifier() }
@@ -181,9 +181,10 @@ struct HomeView: View {
                     HStack(alignment: .center) {
                         StreakChip(streak: profile.rewards.streak(today: AppClock.now))
                         Spacer(minLength: 8)
-                        Button("Grown-ups") { grownUps() }
+                        Button { grownUps() } label: {
+                            Text("Grown-ups").padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
                             .roundedFont(15, .semibold).foregroundColor(Theme.muted)
-                            .padding(.horizontal, 12).frame(minHeight: 44)
                             .background(Capsule().fill(Color.white.opacity(0.7)))
                             .accessibilityIdentifier("homeGrownUps")
                     }
@@ -234,8 +235,8 @@ struct HomeView: View {
             Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
             Text(startError ?? "Something went wrong. Please close meadow and open it again.").roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
             Spacer()
-            Button("Grown-ups") { grownUps() }
-                .roundedFont(16, .semibold).foregroundColor(Theme.muted).frame(minHeight: 44)
+            Button { grownUps() } label: { Text("Grown-ups").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                .roundedFont(16, .semibold).foregroundColor(Theme.muted)
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
     }

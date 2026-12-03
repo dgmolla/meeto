@@ -381,8 +381,9 @@ struct TutorSheet: View {
             HStack {
                 Label("plays aloud automatically", systemImage: "speaker.wave.2.fill").roundedFont(13, .semibold).foregroundColor(Theme.muted)
                 Spacer()
-                Button("Replay") { model.replay() }.roundedFont(15, .heavy).foregroundColor(Theme.greenEdge)
-                    .frame(minWidth: 64, minHeight: 44).accessibilityIdentifier("tutorReplay")
+                Button { model.replay() } label: { Text("Replay").frame(minWidth: 64, minHeight: 44).contentShape(Rectangle()) }
+                    .roundedFont(15, .heavy).foregroundColor(Theme.greenEdge)
+                    .accessibilityIdentifier("tutorReplay")
             }
             HStack(spacing: 10) {
                 ForEach(Array(turn.chips.enumerated()), id: \.offset) { index, chip in
