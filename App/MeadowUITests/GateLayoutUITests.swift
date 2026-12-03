@@ -79,6 +79,7 @@ final class GateLayoutUITests: XCTestCase {
         for target in (0..<4).map({ app.buttons["gateChoice-\($0)"] }) + [app.buttons["gateCancel"]] {
             bringIntoView(target, file: file, line: line)
         }
+        TapTarget.assertFullFrame(app.buttons["gateCancel"], in: app, file: file, line: line)
         save(picture + "-end")
     }
 
