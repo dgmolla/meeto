@@ -85,7 +85,7 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["homeGrownUps"].tap()
         FirstRun.passGate(app)
         XCTAssertTrue(app.buttons["open-Maya"].waitForExistence(timeout: 5)); app.buttons["open-Maya"].tap()
-        let sentence = app.staticTexts["lastSessionSentence"].exists ? app.staticTexts["lastSessionSentence"] : app.staticTexts["loopSentence"]
+        let sentence = app.staticTexts["lastSessionSentence"]
         XCTAssertTrue(sentence.waitForExistence(timeout: 5))
         XCTAssertTrue(sentence.label.contains("passed Parts of 5"), sentence.label)
     }

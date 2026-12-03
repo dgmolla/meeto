@@ -80,7 +80,7 @@ struct ParentKidView: View {
         onChange(p)
     }
 
-    /// The one-sentence close of the last session, kept here for the grown-up (it used to sit on the kid's close screen).
+    /// The one-sentence close of the last session, for the grown-up; the kid's close screen carries no copy addressed to a grown-up.
     /// With a daily plan the Today card already says it when the day is done, so it shows only when that card does not.
     @ViewBuilder private var lastSessionCard: some View {
         if let sentence = profile.loop.lastDoneSentence, !sentence.isEmpty {
