@@ -18,13 +18,25 @@ struct ParentalGate: View {
     private var locked: Bool { lockedUntil.map { $0 > Date() } ?? false }
 
     var body: some View {
+        // At the largest text sizes the gate is taller than a small phone, so there it scrolls instead of cutting its
+        // lines short; wherever it fits it stays the same still screen.
+        ViewThatFits(in: .vertical) {
+            gate
+            ScrollView { gate }
+        }
+        .foregroundColor(Theme.ink)
+        .background(Theme.cream.ignoresSafeArea())
+    }
+
+    private var gate: some View {
         VStack(spacing: 18) {
             Spacer()
-            Text(title).roundedFont(28, .heavy).accessibilityIdentifier("gateTitle")
-            Text("Ask a grown-up to answer.").roundedFont(17, .semibold).foregroundColor(Theme.muted)
-            Text(question.text).roundedFont(44, .heavy).accessibilityIdentifier("gateQuestion")
-            if locked { Text("Too many tries. Please wait a moment.").roundedFont(15, .semibold).foregroundColor(Theme.muted).accessibilityIdentifier("gateLocked") }
-            else if tryAgain { Text("Not quite. Here is a new one.").roundedFont(15, .semibold).foregroundColor(Theme.muted) }
+            Text(title).roundedFont(28, .heavy).wraps().accessibilityIdentifier("gateTitle")
+            Text("Ask a grown-up to answer.").roundedFont(17, .semibold).foregroundColor(Theme.muted).wraps()
+            // An equation reads on one line, so a large text size shrinks it to the width instead of wrapping or cutting it.
+            Text(question.text).roundedFont(44, .heavy).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("gateQuestion")
+            if locked { Text("Too many tries. Please wait a moment.").roundedFont(15, .semibold).foregroundColor(Theme.muted).wraps().accessibilityIdentifier("gateLocked") }
+            else if tryAgain { Text("Not quite. Here is a new one.").roundedFont(15, .semibold).foregroundColor(Theme.muted).wraps() }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
                 ForEach(Array(question.choices.enumerated()), id: \.offset) { index, value in
                     Button("\(value)") {
@@ -48,10 +60,13 @@ struct ParentalGate: View {
                 .accessibilityIdentifier("gateCancel")
         }
         .padding(.horizontal, 24).padding(.bottom, 24)
-        .foregroundColor(Theme.ink)
         .readableWidth()
-        .background(Theme.cream.ignoresSafeArea())
     }
+}
+
+private extension View {
+    /// Centered on as many lines as the words need, never cut short (typography.md > Keep text truncation to a minimum).
+    func wraps() -> some View { multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// A multiplication fact (beyond the youngest kids), with distinct choices.
