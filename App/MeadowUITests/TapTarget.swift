@@ -1,0 +1,50 @@
+import XCTest
+
+/// Checks a button the way a finger meets it. AGENTS.md: every tap target is at least 44 pt.
+enum TapTarget {
+    /// Inside a 44 pt target (22 pt each side of its center) and outside a line of 15 to 20 pt text.
+    static let edgeOffset: CGFloat = 19
+
+    /// Checks the reported frame, then touches the button `edgeOffset` above its center.
+    /// `pressed` waits for what the button does and returns true once it happened.
+    /// `picture` names a screenshot saved first when MEADOW_SCREENSHOT_DIR is set, for before and after comparisons.
+    static func assertFullTarget(_ button: XCUIElement, in app: XCUIApplication, picture: String? = nil,
+                                 pressed: () -> Bool, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5), button.identifier, file: file, line: line)
+        bringOnScreen(button, in: app, file: file, line: line)
+        assertFullFrame(button, in: app, picture: picture, file: file, line: line)
+        let frame = button.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY - edgeOffset)).tap()
+        XCTAssertTrue(pressed(), "a touch \(Int(edgeOffset)) pt above the center of \(button.identifier) presses it", file: file, line: line)
+    }
+
+    /// The reported frame alone, for a button whose press has nothing a UI test can see (Replay only speaks).
+    static func assertFullFrame(_ button: XCUIElement, in app: XCUIApplication, picture: String? = nil,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5), button.identifier, file: file, line: line)
+        if let picture { save(app, picture) }
+        // Frames read on a 3x screen can come back as 43.999…; a thousandth of a point is not a smaller target.
+        XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.001, "\(button.identifier) is at least 44 pt wide", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001, "\(button.identifier) is at least 44 pt tall", file: file, line: line)
+    }
+
+    /// A touch at a coordinate does not scroll the way `tap()` does, so the whole 44 pt band around the center
+    /// is brought inside the window first. Swipes, not slow drags: on a sheet over a sheet a slow drag sometimes
+    /// moved the sheet instead of its content.
+    private static func bringOnScreen(_ button: XCUIElement, in app: XCUIApplication, file: StaticString, line: UInt) {
+        let window = app.windows.firstMatch.frame
+        func above() -> Bool { button.frame.midY - 22 < window.minY }
+        func below() -> Bool { button.frame.midY + 22 > window.maxY }
+        let scroll = app.scrollViews.containing(.button, identifier: button.identifier).firstMatch
+        for _ in 0..<8 where above() || below() {
+            if below() { scroll.swipeUp(velocity: .slow) } else { scroll.swipeDown(velocity: .slow) }
+        }
+        XCTAssertFalse(above() || below(), "\(button.identifier) is on screen", file: file, line: line)
+    }
+
+    private static func save(_ app: XCUIApplication, _ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+    }
+}

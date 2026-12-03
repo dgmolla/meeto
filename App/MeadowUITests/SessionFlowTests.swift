@@ -118,6 +118,16 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertNotEqual(progress(), before, "progress moves when the kid fixes it")
     }
 
+    /// Replay on the talk-through is a full 44 pt target (AGENTS.md). Its press only speaks, which a UI test cannot hear,
+    /// so the reported frame is what this checks.
+    func testReplayOnTheTalkThroughIsAFullSizeTarget() {
+        startSession()
+        reachPractice()
+        app.buttons["hintButton"].tap()
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3))
+        TapTarget.assertFullFrame(app.buttons["tutorReplay"], in: app, picture: "talk-through")
+    }
+
     func testDoItAloneHasNoHintButton() {
         startSession()
         var guardCount = 0

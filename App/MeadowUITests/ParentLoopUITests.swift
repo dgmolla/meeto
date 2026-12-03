@@ -117,6 +117,34 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["loopScript"].exists)
     }
 
+    /// Guards a bug fix: the three text buttons on a kid's page reported targets shorter than 44 pt ("Where Maya starts": 19.5 pt).
+    /// A placement from a month ago (-uitest-report) shows "Where Maya starts".
+    func testTheSmallButtonsOnAKidsPageAreFullSizeTargets() {
+        launch(hour: 10, extra: ["-uitest-report"])
+        openMayaPage()
+        TapTarget.assertFullTarget(app.buttons["summary-Maya"], in: app, picture: "kid-page") {
+            app.buttons["summaryDone"].waitForExistence(timeout: 3)
+        }
+        app.buttons["summaryDone"].tap()
+        TapTarget.assertFullTarget(app.buttons["rest-Maya"], in: app) {
+            app.staticTexts["restGranted-Maya"].waitForExistence(timeout: 3)
+        }
+        TapTarget.assertFullTarget(app.buttons["kidPageBack"], in: app) {
+            app.staticTexts["kidPageTitle"].waitForNonExistence(timeout: 3)
+        }
+    }
+
+    /// Guards a bug fix: Cancel on the daily plan reported a target 21.5 pt tall.
+    func testCancelOnTheDailyPlanIsAFullSizeTarget() {
+        launch(hour: 10)
+        openMayaPage()
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
+        TapTarget.assertFullTarget(app.buttons["planCancel"], in: app, picture: "daily-plan") {
+            app.staticTexts["planTitle"].waitForNonExistence(timeout: 3)
+        }
+    }
+
     /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureParentScreensForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }

@@ -69,6 +69,25 @@ final class ProfilesTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["manageTitle"].exists)
     }
 
+    /// Guards a bug fix: Cancel on the gate reported a target 21.5 pt tall, though AGENTS.md asks for 44 pt.
+    func testCancelOnTheGateIsAFullSizeTarget() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        TapTarget.assertFullTarget(app.buttons["gateCancel"], in: app, picture: "gate") {
+            app.buttons["homeStart"].waitForExistence(timeout: 3)
+        }
+    }
+
+    /// Guards a bug fix: Done on Kids on this device reported a target 24 pt tall.
+    func testDoneOnKidsOnThisDeviceIsAFullSizeTarget() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        TapTarget.assertFullTarget(app.buttons["manageDone"], in: app, picture: "kids-on-this-device") {
+            app.buttons["homeStart"].waitForExistence(timeout: 3)
+        }
+    }
+
     func testThreeKidsIsTheMaximumAndTheKidCanPickWhoIsPlaying() {
         launch(noProfiles: false)   // Maya is already there
         app.buttons["homeGrownUps"].tap()

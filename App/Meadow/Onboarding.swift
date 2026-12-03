@@ -102,8 +102,9 @@ private struct FirstKidForm: View {
                     .multilineTextAlignment(.center)
                 Button("Save") { save() }.buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                     .accessibilityIdentifier("formSave")
-                Button("Back") { onBack() }.roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
-                    .frame(minHeight: 44).accessibilityIdentifier("formBack")
+                Button { onBack() } label: { Text("Back").frame(minHeight: 44).contentShape(Rectangle()) }
+                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
+                    .accessibilityIdentifier("formBack")
             }
             .padding(24)
         }

@@ -80,6 +80,16 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 3))
     }
 
+    /// Guards a bug fix: Back on the first kid's form reported a target 21.5 pt tall (AGENTS.md: every tap target is at least 44 pt).
+    func testBackOnTheFirstKidFormIsAFullSizeTarget() {
+        launch()
+        app.buttons["welcomeStart"].tap()
+        FirstRun.passGate(app)
+        TapTarget.assertFullTarget(app.buttons["formBack"], in: app, picture: "first-kid-form") {
+            app.buttons["welcomeStart"].waitForExistence(timeout: 3)
+        }
+    }
+
     func testAKidAddedButNotPlacedGoesStraightToThePlacementButtonOnTheNextLaunch() {
         launch()
         FirstRun.addFirstKid(app, name: "Leo")

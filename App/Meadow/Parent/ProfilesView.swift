@@ -55,8 +55,9 @@ struct ManageProfilesView: View {
                 Text("That is the most kids for one device.").roundedFont(15, .semibold).foregroundColor(Theme.muted)
                     .accessibilityIdentifier("profilesFull")
             }
-            Button("Done") { onClose() }.roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
-                .frame(minHeight: 44).accessibilityIdentifier("manageDone")
+            Button { onClose() } label: { Text("Done").frame(minHeight: 44).contentShape(Rectangle()) }
+                .roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
+                .accessibilityIdentifier("manageDone")
         }
         }
         .padding(20).foregroundColor(Theme.ink)

@@ -75,4 +75,20 @@ final class HomeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["homeStart"].exists, "no lesson and no invented progress before placement")
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.exists, "the meadow is behind it")
     }
+
+    /// Guards a bug fix: a touch on the Grown-ups capsule above its word did nothing (AGENTS.md: every tap target is at least 44 pt).
+    func testGrownUpsTakesATouchAnywhereOnItsCapsule() {
+        launch()
+        TapTarget.assertFullTarget(app.buttons["homeGrownUps"], in: app, picture: "home") {
+            app.staticTexts["gateTitle"].waitForExistence(timeout: 3)
+        }
+    }
+
+    /// Guards a bug fix: on the calm screen shown when the lessons cannot load, Grown-ups reported a target 19.5 pt tall.
+    func testWhenLessonsCannotLoadGrownUpsIsAFullSizeTarget() {
+        launch(["-uitest-nolessons"])
+        TapTarget.assertFullTarget(app.buttons["homeGrownUps"], in: app, picture: "lessons-unavailable") {
+            app.staticTexts["gateTitle"].waitForExistence(timeout: 3)
+        }
+    }
 }
