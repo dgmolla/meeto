@@ -27,7 +27,7 @@ The kid is told how many problems there are, and it ends when they are done.
 | 3 | Teach | 2-4 minutes, most days skipped | Only if the skill is new or was shaky. One worked example, then a near-copy with Socratic questions. |
 | 4 | Practice | About 8-15 minutes, the bulk | Short tap and drag items. Audio for anything the kid would have to read. Accuracy first, then speed. |
 | 5 | Do-it-alone check | 1-2 minutes | A few items with no hints. This decides whether the skill counts. |
-| 6 | Close | About 30 seconds | "Done", a sticker or streak, and one plain sentence for the parent. |
+| 6 | Close | About 30 seconds | "Done", a sticker or streak. The one plain parent sentence is not shown here; it is under Grown-ups. |
 
 ### 1. Open
 
@@ -85,7 +85,7 @@ A few items, with no hints.
 
 - "Done."
 - The sticker or streak for finishing.
-- One parent-plain sentence, for example: "10 of 12, still working on making 10."
+- One parent-plain sentence, shown under Grown-ups and not on the kid's close screen, for example: "10 of 12, still working on making 10."
 
 That sentence is what feeds the parent's summary.
 See [accountability](accountability.md).
@@ -135,7 +135,7 @@ This is an illustration of the shape, not a spec.
 | 3:00 | Teach | Skipped. The skill is not new and yesterday was fine. |
 | 3:00 | Practice | Making-10 items. Two wrong answers, each fixed after one hint. |
 | 10:30 | Do-it-alone | A few items, no hint button. |
-| 11:30 | Close | "Done." Streak advances. Parent sentence: "10 of 12, still working on making 10." |
+| 11:30 | Close | "Done." Streak advances. The parent sentence ("10 of 12, still working on making 10.") is recorded and shown under Grown-ups. |
 
 ## Open questions
 

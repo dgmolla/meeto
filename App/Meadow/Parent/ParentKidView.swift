@@ -23,6 +23,7 @@ struct ParentKidView: View {
                 Text("On this device only. No account, and nothing leaves this device.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
                     .accessibilityIdentifier("onDeviceOnly")
                 todayCard
+                lastSessionCard
                 Button(profile.loop.setUp ? "Change \(profile.nickname)'s daily plan" : "Set up \(profile.nickname)'s daily plan") { editingPlan = true }
                     .buttonStyle(PressableStyle()).roundedFont(18, .heavy).accessibilityIdentifier("openPlan")
                 if WeeklyReport.isReportDay(now) {
@@ -77,6 +78,21 @@ struct ParentKidView: View {
         change(&p)
         profile = p
         onChange(p)
+    }
+
+    /// The one-sentence close of the last session, for the grown-up; the kid's close screen carries no copy addressed to a grown-up.
+    /// With a daily plan the Today card already says it when the day is done, so it shows only when that card does not.
+    @ViewBuilder private var lastSessionCard: some View {
+        if let sentence = profile.loop.lastDoneSentence, !sentence.isEmpty {
+            if case .done = profile.loopStatus(now: now) { EmptyView() } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Last session").roundedFont(14, .bold).foregroundColor(Theme.muted)
+                    Text(sentence).roundedFont(16, .semibold).accessibilityIdentifier("lastSessionSentence")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
+            }
+        }
     }
 
     @ViewBuilder private var todayCard: some View {

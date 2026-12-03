@@ -23,6 +23,9 @@ struct PlacementSummaryView: View {
                     section("Likely known, being confirmed", s.likelyKnown, empty: "None.", id: "summaryLikely")
                     section("Not checked yet", s.notCheckedYet, empty: "None.", id: "summaryNotChecked")
                     Text("Skills that are likely known or not checked yet are never counted as passed.").roundedFont(14).foregroundColor(Theme.muted)
+                    // The kid's close shows only "Great start!"; this tells the grown-up why placement is short.
+                    Text("Short is on purpose. Skills we have not seen yet are not counted as known, and they are checked gently in the first sessions.")
+                        .roundedFont(14).foregroundColor(Theme.muted).accessibilityIdentifier("summaryShortOnPurpose")
                 } else {
                     Text("Placement has not been done yet.").roundedFont(18)
                 }

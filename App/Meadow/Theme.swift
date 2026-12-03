@@ -55,14 +55,3 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-struct Card<Content: View>: View {
-    var content: Content
-    init(@ViewBuilder _ content: () -> Content) { self.content = content() }
-    var body: some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.paper))
-            .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 4)
-    }
-}

@@ -426,12 +426,6 @@ struct CloseView: View {
                     }
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.6)))   // the flower's bed: the sky above a seedling reads as room to grow
-                    Card {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("For your grown-up").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                            Text(s.parentSentence).roundedFont(18, .semibold).accessibilityIdentifier("parentSentence")
-                        }
-                    }
                 }
                 Button("Back to my meadow") { onFinish() }
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy)

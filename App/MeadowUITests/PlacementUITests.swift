@@ -55,6 +55,7 @@ final class PlacementUITests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["placementDoneTitle"].waitForExistence(timeout: 5))
         assertNoSchoolWords("the placement done screen")
+        XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.lowercased().contains("grown-up") }, "no grown-up copy on the kid's placement close")
     }
 
     func testANewKidIsPlacedThenStartsTheirFirstDay() {
@@ -101,6 +102,7 @@ final class PlacementUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["summaryStart"].exists || app.staticTexts["summaryStart"].exists)
         XCTAssertTrue(app.staticTexts["summaryBelowAge"].exists || app.otherElements["summaryBelowAge"].exists, "the below-age-guess explanation")
         XCTAssertTrue(app.staticTexts["summaryNotChecked"].exists || app.otherElements["summaryNotChecked"].exists, "unverified skills are listed, not counted as known")
+        XCTAssertTrue(app.staticTexts["summaryShortOnPurpose"].exists, "why placement is short is explained to the grown-up")
     }
 
     /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
