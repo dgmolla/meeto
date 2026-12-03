@@ -1,6 +1,6 @@
 import XCTest
 
-/// Scrolling the meadow with most flowers grown, where every grown flower sways. It records scroll hitches
+/// Scrolling the meadow with most flowers grown, where every grown flower sways. It records scroll and deceleration timings
 /// so a before and after run can be compared; it asserts only that the meadow scrolls, since the numbers depend on the machine.
 final class MeadowScrollTests: XCTestCase {
     func testScrollingAGrownMeadowRecordsHitches() throws {
@@ -11,7 +11,7 @@ final class MeadowScrollTests: XCTestCase {
         let meadow = app.scrollViews.firstMatch
         XCTAssertTrue(meadow.waitForExistence(timeout: 5))
         let options = XCTMeasureOptions(); options.iterationCount = 5
-        measure(metrics: [XCTHitchMetric(application: app)], options: options) {
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
             meadow.swipeUp(velocity: .fast)
             meadow.swipeDown(velocity: .fast)
         }
