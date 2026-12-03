@@ -105,6 +105,43 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["addKid"].exists)
     }
 
+    /// Guards a bug fix: at the largest text size on an iPhone SE the kid row read "M…" and broke Remove into "Remo" and "ve".
+    func testAtTheLargestTextSizeEachKidRowReadsWhole() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        // The largest system text size; the grown-up screens cap it at their own largest allowed size.
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        addKid("Maria Guadalupe")   // wider than one line at this size on an iPhone SE
+        for name in ["Maya", "Maria Guadalupe"] {
+            let label = app.staticTexts["name-\(name)"], remove = app.buttons["remove-\(name)"], open = app.buttons["open-\(name)"]
+            scrollOnScreen([label, remove, open])
+            XCTAssertEqual(ScreenText.lines(in: label, of: app).joined(separator: " "), name, "the whole nickname shows")
+            XCTAssertEqual(ScreenText.lines(in: remove, of: app), ["Remove"], "Remove reads as one word on one line")
+            for target in [remove, open] {
+                // Frames read after scrolling on a 3x screen can come back as 43.999…; a thousandth of a point is not a smaller target.
+                XCTAssertGreaterThanOrEqual(target.frame.width, 44 - 0.001, target.identifier)
+                XCTAssertGreaterThanOrEqual(target.frame.height, 44 - 0.001, target.identifier)
+            }
+        }
+    }
+
+    /// Drags the page until every element is wholly inside the scrolling area.
+    func scrollOnScreen(_ elements: [XCUIElement]) {
+        let visible = app.scrollViews.firstMatch.frame
+        func shown() -> Bool { elements.allSatisfy { visible.contains($0.frame) } }
+        for _ in 0..<12 where !shown() {
+            let below = elements.contains { $0.frame.maxY > visible.maxY }
+            let (from, to) = below ? (0.7, 0.45) : (0.45, 0.7)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+        }
+        XCTAssertTrue(shown(), "the row fits inside the scrolling area")
+    }
+
     func testThreeWrongGateAnswersLockTheGateForAMoment() {
         launch(noProfiles: false)
         app.buttons["homeGrownUps"].tap()

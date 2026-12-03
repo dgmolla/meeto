@@ -27,16 +27,9 @@ struct ManageProfilesView: View {
                 .accessibilityIdentifier("voiceHint")
             ForEach(book.profiles) { p in
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(p.nickname).roundedFont(20, .heavy).lineLimit(1)
-                        if let a = p.ageGuess { Text("age guess \(a)").roundedFont(14).foregroundColor(Theme.muted) }
-                        Spacer()
-                        Button("Remove") { pendingRemoval = p }
-                            .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minWidth: 64, minHeight: 44)
-                            .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
-                    }
-                    Button("Open \(p.nickname)'s page") { openKid = p }
-                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).frame(minHeight: 44)
+                    kidRow(p)
+                    Button { openKid = p } label: { Text("Open \(p.nickname)'s page").frame(minHeight: 44).contentShape(Rectangle()) }
+                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
                         .accessibilityIdentifier("open-\(p.nickname)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,6 +77,21 @@ struct ManageProfilesView: View {
             }
         } message: {
             Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+        }
+    }
+
+    /// Nickname, age guess and Remove: side by side when they fit on one line, stacked when they do not, so a large
+    /// text size never cuts the nickname or breaks Remove mid-word (typography.md > Consider adjusting your layout at large font sizes).
+    private func kidRow(_ p: ChildProfile) -> some View {
+        let name = Text(p.nickname).roundedFont(20, .heavy).accessibilityIdentifier("name-\(p.nickname)")
+        let age = p.ageGuess.map { Text("age guess \($0)").roundedFont(14).foregroundColor(Theme.muted) }
+        // The 44 pt frame sits inside the label so all of it is the tap target; outside the button it would only space the layout.
+        let remove = Button { pendingRemoval = p } label: { Text("Remove").frame(minWidth: 64, minHeight: 44).contentShape(Rectangle()) }
+            .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
+            .accessibilityLabel("Remove \(p.nickname)").accessibilityIdentifier("remove-\(p.nickname)")
+        return ViewThatFits(in: .horizontal) {
+            HStack { name; age; Spacer(); remove }
+            VStack(alignment: .leading, spacing: 4) { name; age; remove }
         }
     }
 
