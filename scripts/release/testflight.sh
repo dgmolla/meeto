@@ -35,28 +35,32 @@ ASSUME_LATEST="${MEADOW_ASSUME_LATEST_BUILD:-}"
 
 UPLOADED=0; BUMP_BRANCH=""; LOCAL_TAG=""; UPLOAD_NOTE=""
 
-die() {
-  printf 'testflight: STOP: %s\n' "$*" >&2
-  if [ "$UPLOADED" = 1 ]; then
-    printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
-  fi
-  exit 1
-}
+die() { printf 'testflight: STOP: %s\n' "$*" >&2; exit 1; }
 
-# A run that fails before the upload leaves nothing behind, so the next run starts clean.
-rollback_before_upload() {
+# Runs on every exit. Before the upload starts, a failed run undoes its own local branch and
+# tag so the next run starts clean. From the moment the upload starts, those are the only
+# references to the commit behind a build number App Store Connect may already hold
+# (--wait keeps running after the binary has reached Apple), so they are kept.
+on_exit() {
   local rc=$?
   trap - EXIT
-  if [ "$rc" -ne 0 ] && [ "$UPLOADED" = 0 ] && [ "$DRY_RUN" = 0 ]; then
-    if [ -n "$BUMP_BRANCH" ]; then
-      git -C "$ROOT" checkout -q -f main 2>/dev/null || true
-      git -C "$ROOT" branch -q -D "$BUMP_BRANCH" 2>/dev/null || true
+  if [ "$rc" -ne 0 ] && [ "$DRY_RUN" = 0 ]; then
+    if [ "$UPLOADED" = 1 ]; then
+      printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
+      printf 'testflight: If App Store Connect has no such build, undo with:%s%s\n' \
+        "${BUMP_BRANCH:+ git checkout main && git branch -D $BUMP_BRANCH;}" "${LOCAL_TAG:+ git tag -d $LOCAL_TAG;}" >&2
+    else
+      if [ -n "$BUMP_BRANCH" ]; then
+        git -C "$ROOT" checkout -q -f main 2>/dev/null || true
+        git -C "$ROOT" branch -q -D "$BUMP_BRANCH" 2>/dev/null || true
+      fi
+      [ -z "$LOCAL_TAG" ] || git -C "$ROOT" tag -d "$LOCAL_TAG" >/dev/null 2>&1 || true
+      [ -z "$BUMP_BRANCH$LOCAL_TAG" ] || printf 'testflight: Undid this run'"'"'s local branch and tag; main is as it was.\n' >&2
     fi
-    [ -z "$LOCAL_TAG" ] || git -C "$ROOT" tag -d "$LOCAL_TAG" >/dev/null 2>&1 || true
-    [ -z "$BUMP_BRANCH$LOCAL_TAG" ] || printf 'testflight: Undid this run'"'"'s local branch and tag; main is as it was.\n' >&2
   fi
   exit "$rc"
 }
+
 say() { printf '%s\n' "$*"; }
 step() { printf '\n==> %s\n' "$*"; }
 show_cmd() { printf '  $ '; printf '%q ' "$@"; printf '\n'; }
@@ -278,8 +282,9 @@ check_tag_free() { # tag commit
 }
 
 check_no_signing_changes() {
-  [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] \
-    || die "The build changed tracked files. Signing must stay out of git; review 'git status'."
+  local changed
+  changed="$(git -C "$ROOT" status --porcelain --untracked-files=no)"
+  [ -z "$changed" ] || die "The build changed tracked files (signing must stay out of git): $(printf '%s' "$changed" | tr '\n' ';')"
   [ "$(grep -c 'CODE_SIGN_STYLE = Automatic;' "$ROOT/$PBXPROJ_REL")" = "$(grep -c 'CODE_SIGN_STYLE' "$ROOT/$PBXPROJ_REL")" ] \
     || die "The project's signing style is no longer Automatic."
 }
@@ -301,7 +306,8 @@ main() {
     die "--dry-run makes no asc call, so it needs --assume-latest-build N."
   fi
 
-  trap rollback_before_upload EXIT
+  trap on_exit EXIT
+  trap 'exit 130' INT TERM
   step "1. Safety checks"
   check_clean_tree
   check_main_current
@@ -353,11 +359,10 @@ main() {
   fi
 
   step "3. Tag $tag"
+  check_tag_free "$tag" "$commit"
   if [ "$DRY_RUN" = 1 ]; then
-    check_tag_free "$tag" "$commit"
     say "Would tag $commit as $tag and push the tag after the upload succeeds."
   else
-    check_tag_free "$tag" "$commit"
     git -C "$ROOT" tag "$tag" "$commit" 2>/dev/null || die "Local tag $tag already exists. Delete it or pick a new build number."
     LOCAL_TAG="$tag"
   fi
@@ -399,8 +404,9 @@ main() {
   step "5. Upload"
   local up_json build_id ipa_sha
   ipa_sha="$(shasum -a 256 "$ipa" | cut -d' ' -f1)"
-  up_json="$(asc builds upload --app "$ASC_APP_ID" --ipa "$ipa" --wait)" || die "Upload failed. Do not retry with the same build number until you check App Store Connect."
   UPLOADED=1
+  UPLOAD_NOTE="may have reached App Store Connect as build $target (local tag $tag)"
+  up_json="$(asc builds upload --app "$ASC_APP_ID" --ipa "$ipa" --wait)" || die "Upload failed. Do not retry with the same build number until you check App Store Connect."
   build_id="$(printf '%s' "$up_json" | json_find buildId)" || build_id=""
   if [ -z "$build_id" ]; then
     build_id="$(asc builds info --app "$ASC_APP_ID" --build-number "$target" --version "$version" --platform IOS | json_find id)" || build_id=""

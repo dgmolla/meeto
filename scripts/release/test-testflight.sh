@@ -24,7 +24,7 @@ write_stubs() {
 echo "asc \$*" >> "$LOG"
 case "\$1 \$2" in
   "builds next-build-number") echo '{"nextBuildNumber": '"\${STUB_ASC_NEXT:-3}"', "keyId":"$DECOY_KEY","issuerId":"$DECOY_ISSUER"}';;
-  "builds upload") touch "$TMP/uploaded"; echo '{"buildId":"B-1","upload":{"url":"https://u.example/p?$DECOY_URL"},"password":"$DECOY_PW"}';;
+  "builds upload") [ "\${STUB_ASC_FAIL:-}" = upload ] && exit 1; touch "$TMP/uploaded"; echo '{"buildId":"B-1","upload":{"url":"https://u.example/p?$DECOY_URL"},"password":"$DECOY_PW"}';;
   "builds wait") [ "\${STUB_ASC_STATE:-VALID}" = VALID ] || exit 1;;
   "builds info")
     [ "\${STUB_ASC_FAIL:-}" = info ] && [ -f "$TMP/uploaded" ] && exit 1
@@ -195,7 +195,7 @@ done
 XCC="$(find "$WORK/build/release" -name signing.xcconfig | head -n1)"
 grep -q -- '-xcconfig' "$LOG" && grep -q 'MEADOW_PROFILE_com_dgmolla_meadow = Meadow App Store' "$XCC" && grep -q -- '--keychain' "$XCC" && ok || bad "archive signs through an app-only xcconfig"
 grep -E '^xcodebuild archive' "$LOG" | grep -q -E 'CODE_SIGN_STYLE=|PROVISIONING_PROFILE_SPECIFIER=|CODE_SIGN_IDENTITY=' && bad "no global signing override on the command line" || ok
-grep -q 'manageAppVersionAndBuildNumber' "$(dirname "$XCC")/ExportOptions.plist" && ok || bad "export options keep the build number"
+grep -q '<key>manageAppVersionAndBuildNumber</key><false/>' "$(dirname "$XCC")/ExportOptions.plist" && ok || bad "export options keep the build number"
 expect_eq "project file on main is byte-identical after the run" "$(git -C "$WORK" rev-parse main:App/Meadow.xcodeproj/project.pbxproj)" "$BEFORE_PBX"
 expect_eq "run ends back on main" "$(git -C "$WORK" rev-parse --abbrev-ref HEAD)" main
 
@@ -216,6 +216,7 @@ make_fixture; STUB_ASC_NEXT=9 run_ts
 echo "-- failures"
 make_fixture; STUB_XCODE_EDIT=1 run_ts
 expect_refusal "a build that edits project.pbxproj stops the run" "changed tracked files"
+expect_refusal "the stop names the changed file" "project.pbxproj"
 no_call "no upload after a tracked-file change" "^asc builds upload"
 make_fixture; STUB_XCODE_FAIL=archive run_ts
 expect_refusal "archive failure stops with a message" "Archive failed"
@@ -230,6 +231,12 @@ make_fixture; STUB_ASC_FAIL=info run_ts
 expect_refusal "asc failure after upload says STOP" "STOP"
 expect_refusal "asc failure after upload says the build is uploaded" "already uploaded and tagged build/0.1-3"
 expect_eq "a failure after upload keeps the tag on origin" "$(git -C "$ORIGIN" tag --list 'build/*')" "build/0.1-3"
+
+make_fixture; STUB_ASC_FAIL=upload run_ts
+expect_refusal "a failed upload says the build may have reached App Store Connect" "may have reached App Store Connect as build 3"
+expect_refusal "a failed upload prints how to undo" "git branch -D release/build-3"
+expect_eq "a failed upload keeps the release branch" "$(git -C "$WORK" branch --list 'release/*' --format='%(refname:short)')" "release/build-3"
+expect_eq "a failed upload keeps the local tag" "$(git -C "$WORK" tag --list 'build/*')" "build/0.1-3"
 
 echo "-- signing scope (real xcodebuild, no signing material)"
 if command -v xcodebuild >/dev/null 2>&1; then

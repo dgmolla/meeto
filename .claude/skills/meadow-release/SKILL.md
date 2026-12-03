@@ -82,7 +82,7 @@ The script was written and tested against `asc` help text and stubs only; no rea
 
 - the JSON fields it reads (`nextBuildNumber`, `buildId`, `processingState`, `usesNonExemptEncryption`, group ids and names) match what `asc` 7.x returns;
 - the archive succeeds with the `MeadowEngine_MeadowEngine` resource bundle. The scoping was checked with `xcodebuild -showBuildSettings` for the app and UI-test targets, but a package target cannot be listed that way, so only a real archive proves it;
-- a run that fails before the upload undoes its own local branch and tag. After the upload it leaves them and says the build is uploaded: do not reuse that number.
+- a run that fails before the upload starts undoes its own local branch and tag. From the moment the upload starts they are kept, because the number may already be at Apple: the script says so and prints the two commands that undo them if App Store Connect has no such build. Do not reuse that number.
 
 Fix what the run finds in a follow-up pull request, and add a lesson below.
 
