@@ -6,3 +6,28 @@
 .swiftpm/
 *.xcodeproj/xcuserdata/
 DerivedData/
+
+# Build output and exports
+build/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.xcresult/
+xcuserdata/
+
+# Signing material: never commit
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.certSigningRequest
+*.keychain
+*.keychain-db
+/signing/
+ExportOptions*.plist.local
+.asc/
+.env
+.env.*
+
+# Loose pictures at the repo root
+/screenshots/

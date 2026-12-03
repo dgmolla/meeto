@@ -5,8 +5,8 @@ It covers arithmetic fundamentals through basic algebra.
 It is for families who cannot afford Kumon, Mathnasium or Russian School of Math.
 Most of the kids it serves are behind or barely on track.
 
-This repository currently holds product docs only.
-There is no app code yet.
+This repository holds the app (native SwiftUI, iOS 16 and later), its portable session engine, and the product docs.
+The app is a local, offline research MVP: no accounts, network, analytics or third-party SDKs.
 
 ## The problem
 
@@ -53,8 +53,22 @@ An AI tutor alone is not a moat.
 Synthesis, Vimi, Khanmigo and ChatGPT Study Mode already sell or give away "a tutor".
 What they do not have is the daily discipline and the parent loop.
 
+## Build and test
+
+- `App/Meadow.xcodeproj`, scheme `Meadow`: the iPhone and iPad app and its UI tests.
+- `Packages/MeadowEngine`: the session engine (problems, tutor hints, rewards), tested on its own.
+
+```bash
+cd Packages/MeadowEngine && swift test
+xcodebuild test -project App/Meadow.xcodeproj -scheme Meadow \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+Contributors and coding agents: read [AGENTS.md](AGENTS.md) first. It holds the product rules (no coins, timers or ranking; honey, not red, for wrong answers; accessibility; offline only) and what never to touch (signing, bundle id, build numbers).
+
 ## Status
 
+- The app runs on iPhone and iPad as a TestFlight research build.
 - Product docs: first draft, from the November 2026 market scan and the product decisions made on November 30, 2026.
 - All prices, targets and scores marked as estimates or hypotheses are untested.
 - **Open decision:** the screen-time lock (blocking parent-picked apps until today's session is done) is not decided.
