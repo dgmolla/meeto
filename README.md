@@ -58,6 +58,8 @@ What they do not have is the daily discipline and the parent loop.
 - `App/Meadow.xcodeproj`, scheme `Meadow`: the iPhone and iPad app and its UI tests.
 - `Packages/MeadowEngine`: the session engine (problems, tutor hints, rewards), tested on its own.
 
+Run `scripts/verify.sh` before a change is done; CI runs it as the `Verify` check. Individual steps:
+
 ```bash
 cd Packages/MeadowEngine && swift test
 xcodebuild test -project App/Meadow.xcodeproj -scheme Meadow \

@@ -10,13 +10,23 @@ BUILD_TIMEOUT_SECONDS="${BUILD_TIMEOUT_SECONDS:-1200}"
 
 step() { printf '\n==> %s\n' "$1"; }
 
-# macOS ships no timeout(1); this watchdog kills the whole process group's child
-# so a hung build cannot hold a runner until the platform limit.
+# macOS ships no timeout(1). The watchdog signals only the one build process
+# (xcodebuild reaps its own children). Its sleeps have their output closed and
+# are killed with the watchdog, so a piped run never waits for a stray timer.
 run_with_timeout() {
   local seconds="$1"; shift
   "$@" &
   local pid=$!
-  ( sleep "$seconds"; echo "verify: timed out after ${seconds}s: $*" >&2; kill -TERM "$pid" 2>/dev/null; sleep 5; kill -KILL "$pid" 2>/dev/null ) &
+  (
+    sleep "$seconds" </dev/null >/dev/null 2>&1 &
+    timer=$!
+    trap 'kill "$timer" 2>/dev/null; exit 0' TERM
+    wait "$timer"
+    echo "verify: timed out after ${seconds}s: $*" >&2
+    kill -TERM "$pid" 2>/dev/null
+    sleep 5 </dev/null >/dev/null 2>&1
+    kill -KILL "$pid" 2>/dev/null
+  ) &
   local watchdog=$!
   local status=0
   wait "$pid" || status=$?
@@ -29,8 +39,10 @@ secrets_scan() {
   local failed=0
 
   # Signing material must never be tracked, whatever its content.
-  local tracked
-  tracked="$(git ls-files | grep -Ei '\.(p8|p12|cer|mobileprovision|certSigningRequest|keychain|keychain-db)$|(^|/)\.env(\..*)?$|(^|/)\.asc/' || true)"
+  # -z keeps non-ASCII paths unquoted; a git failure stops the script (pipefail) instead of scanning nothing.
+  local names tracked
+  names="$(git ls-files -z | tr '\0' '\n')"
+  tracked="$(printf '%s\n' "$names" | grep -Ei '\.(p8|p12|cer|mobileprovision|certSigningRequest|keychain|keychain-db)$|(^|/)\.env(\..*)?$|(^|/)\.asc/' || true)"
   if [ -n "$tracked" ]; then
     echo "Tracked signing or environment files:" >&2
     echo "$tracked" >&2
@@ -39,11 +51,12 @@ secrets_scan() {
 
   # Key blocks and well-known token shapes inside tracked text files.
   local pattern='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{32,}'
+  # File names only (-l): printing a matched line could leak the secret into the log.
   local hits
-  hits="$(git ls-files -z | xargs -0 grep -I -n -E -e "$pattern" -- 2>/dev/null | grep -v '^scripts/verify.sh:' || true)"
+  hits="$(git ls-files -z | xargs -0 grep -I -l -E -e "$pattern" -- 2>/dev/null || true)"
   if [ -n "$hits" ]; then
     echo "Possible secrets in tracked files:" >&2
-    echo "$hits" | sed -E 's/^([^:]+:[0-9]+):.*/\1: (match hidden)/' >&2
+    echo "$hits" >&2
     failed=1
   fi
   return "$failed"
