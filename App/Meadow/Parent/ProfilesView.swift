@@ -22,6 +22,9 @@ struct ManageProfilesView: View {
             Text("Kids on this device").roundedFont(26, .heavy).accessibilityIdentifier("manageTitle")
             Text("Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.")
                 .roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+            Text("Meadow reads questions aloud. For a more natural voice, download an Enhanced or Premium one in Settings, Accessibility, Spoken Content, Voices.")
+                .roundedFont(14).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                .accessibilityIdentifier("voiceHint")
             ForEach(book.profiles) { p in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
