@@ -192,7 +192,7 @@ struct PlanEditorView: View {
                 row("Goal") { Text("1 session a day").roundedFont(17, .semibold) }
                 row("Deadline") { DatePicker("Deadline", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
                 row("Reminder for \(profile.nickname)") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
-                row("Quiet hours") { quietHours }
+                quietHoursRow
                 row("Reward when done") {
                     TextField("A story, a walk, a game night", text: $plan.reward).textFieldStyle(.roundedBorder).roundedFont(17)
                         .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
@@ -212,10 +212,11 @@ struct PlanEditorView: View {
 
     /// Time pickers never shrink. At the accessibility sizes a title and its pickers no longer fit one line of an iPhone, and
     /// a row that cannot shrink pushes the whole sheet past both edges of the screen, so there each control goes under its
-    /// title (typography.md > Consider adjusting your layout at large font sizes). The standard sizes keep side-by-side rows.
-    private func row<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+    /// title (typography.md > Consider adjusting your layout at large font sizes). The standard sizes keep side-by-side rows
+    /// unless `under` puts the control under its title.
+    private func row<C: View>(_ title: String, under: Bool = false, @ViewBuilder _ content: () -> C) -> some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if under || typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title).roundedFont(16, .bold)
                     content()
@@ -230,6 +231,21 @@ struct PlanEditorView: View {
             }
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
+    }
+
+    /// Beside a title and a Spacer, a stack offers the two times less than they need, and the one part of them that can
+    /// shrink, the "to" between two pickers that cannot, drops to 0 pt and is never drawn. So at the standard sizes the
+    /// times keep their whole width, and where the title and the times do not fit one line (an iPhone SE from the extra
+    /// large text size up) the times go under the title.
+    @ViewBuilder private var quietHoursRow: some View {
+        if typeSize.isAccessibilitySize {
+            row("Quiet hours") { quietHours }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                row("Quiet hours") { quietHours.fixedSize() }
+                row("Quiet hours", under: true) { quietHours }
+            }
+        }
     }
 
     /// Under its title the two times stay on one line where they fit (an iPad) and stack where they do not (an iPhone).
