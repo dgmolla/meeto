@@ -7,10 +7,12 @@
 # Usage: scripts/release/testflight.sh [--dry-run [--assume-latest-build N]] [--help]
 #
 # Dry-run runs the safety checks, computes the build number without calling asc,
-# prints the exact commands, and stops before archive. It writes only to a temp dir.
+# prints the exact commands, and stops before archive. It makes no archive, signing,
+# upload or asc call and writes only to a temp dir (the project gate it runs does
+# build the app into the ignored .build/ folder).
 set -euo pipefail
 
-# Facts that are not secrets: the team ID and profile name are public in the project.
+# Not secrets: the team ID and the profile name may appear in code and output.
 ASC_APP_ID="${MEADOW_ASC_APP_ID:-6841773084}"
 TEAM_ID="62462MS3TC"
 PROFILE_NAME="Meadow App Store"
@@ -31,7 +33,30 @@ fi
 DRY_RUN=0
 ASSUME_LATEST="${MEADOW_ASSUME_LATEST_BUILD:-}"
 
-die() { printf 'testflight: STOP: %s\n' "$*" >&2; exit 1; }
+UPLOADED=0; BUMP_BRANCH=""; LOCAL_TAG=""; UPLOAD_NOTE=""
+
+die() {
+  printf 'testflight: STOP: %s\n' "$*" >&2
+  if [ "$UPLOADED" = 1 ]; then
+    printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
+  fi
+  exit 1
+}
+
+# A run that fails before the upload leaves nothing behind, so the next run starts clean.
+rollback_before_upload() {
+  local rc=$?
+  trap - EXIT
+  if [ "$rc" -ne 0 ] && [ "$UPLOADED" = 0 ] && [ "$DRY_RUN" = 0 ]; then
+    if [ -n "$BUMP_BRANCH" ]; then
+      git -C "$ROOT" checkout -q -f main 2>/dev/null || true
+      git -C "$ROOT" branch -q -D "$BUMP_BRANCH" 2>/dev/null || true
+    fi
+    [ -z "$LOCAL_TAG" ] || git -C "$ROOT" tag -d "$LOCAL_TAG" >/dev/null 2>&1 || true
+    [ -z "$BUMP_BRANCH$LOCAL_TAG" ] || printf 'testflight: Undid this run'"'"'s local branch and tag; main is as it was.\n' >&2
+  fi
+  exit "$rc"
+}
 say() { printf '%s\n' "$*"; }
 step() { printf '\n==> %s\n' "$*"; }
 show_cmd() { printf '  $ '; printf '%q ' "$@"; printf '\n'; }
@@ -44,7 +69,8 @@ Ships the current main to the Internal TestFlight group. Real runs belong to a
 task that asked the captain on a card first.
 
   --dry-run               Run the safety checks, show every command, stop before
-                          archive. Makes no asc call; writes only to a temp dir.
+                          archive. Makes no archive, signing, upload or asc call;
+                          writes only to a temp dir (the gate builds into .build/).
   --assume-latest-build N With --dry-run: pretend App Store Connect's latest build
                           number is N (or set MEADOW_ASSUME_LATEST_BUILD).
   --help                  This text.
@@ -98,7 +124,11 @@ def walk(o):
             r = walk(v)
             if r is not None: return r
     return None
-r = walk(json.load(sys.stdin))
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(1)
+r = walk(data)
 if r is not None: print(str(r).lower() if isinstance(r, bool) else r)
 ' "$1"
 }
@@ -115,7 +145,10 @@ def walk(o):
         for v in o.values(): walk(v)
     elif isinstance(o, list):
         for v in o: walk(v)
-walk(json.load(sys.stdin))
+try:
+    walk(json.load(sys.stdin))
+except ValueError:
+    sys.exit(1)
 '
 }
 
@@ -195,6 +228,7 @@ write_export_options() { # dir bundle_id -> path
   <key>method</key><string>app-store-connect</string>
   <key>signingStyle</key><string>manual</string>
   <key>teamID</key><string>$TEAM_ID</string>
+  <key>manageAppVersionAndBuildNumber</key><false/>
   <key>signingCertificate</key><string>Apple Distribution</string>
   <key>provisioningProfiles</key>
   <dict><key>$bundle</key><string>$PROFILE_NAME</string></dict>
@@ -205,18 +239,30 @@ PLIST
   printf '%s' "$path"
 }
 
-archive_args() { # archive_path
-  printf '%s\n' xcodebuild archive -project "$ROOT/$PROJECT_REL" -scheme "$SCHEME" \
-    -configuration Release -destination 'generic/platform=iOS' -archivePath "$1" \
-    CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" \
-    "PROVISIONING_PROFILE_SPECIFIER=$PROFILE_NAME" "CODE_SIGN_IDENTITY=Apple Distribution" \
-    "OTHER_CODE_SIGN_FLAGS=--keychain $KEYCHAIN"
+# Signing overrides reach every target when passed on the command line, and the package's
+# resource bundle (MeadowEngine_MeadowEngine) rejects a provisioning profile. So the values
+# are keyed by bundle id: only the app's id resolves them; every other target falls back
+# to its own project settings via $(inherited).
+write_signing_xcconfig() { # dir bundle_id -> path
+  local key path="$1/signing.xcconfig"
+  key="$(printf '%s' "$2" | sed -E 's/[^A-Za-z0-9]/_/g')"
+  cat > "$path" <<XCC
+MEADOW_STYLE_$key = Manual
+MEADOW_PROFILE_$key = $PROFILE_NAME
+MEADOW_IDENTITY_$key = Apple Distribution
+CODE_SIGN_STYLE = \$(MEADOW_STYLE_\$(PRODUCT_BUNDLE_IDENTIFIER:identifier):default=\$(inherited))
+PROVISIONING_PROFILE_SPECIFIER = \$(MEADOW_PROFILE_\$(PRODUCT_BUNDLE_IDENTIFIER:identifier):default=\$(inherited))
+CODE_SIGN_IDENTITY = \$(MEADOW_IDENTITY_\$(PRODUCT_BUNDLE_IDENTIFIER:identifier):default=\$(inherited))
+OTHER_CODE_SIGN_FLAGS = --keychain "$KEYCHAIN"
+XCC
+  printf '%s' "$path"
 }
 
 bump_build_number() { # target
   local target="$1" branch="release/build-$1"
   git -C "$ROOT" show-ref --verify --quiet "refs/heads/$branch" && die "Local branch $branch already exists."
   git -C "$ROOT" checkout --quiet -b "$branch"
+  BUMP_BRANCH="$branch"
   sed -i '' -E "s/^([[:space:]]*CURRENT_PROJECT_VERSION = )[0-9]+;/\1$target;/" "$ROOT/$PBXPROJ_REL"
   git -C "$ROOT" add "$PBXPROJ_REL"
   git -C "$ROOT" commit --quiet -m "chore(release): set build number to $target (local, not pushed to main)"
@@ -255,6 +301,7 @@ main() {
     die "--dry-run makes no asc call, so it needs --assume-latest-build N."
   fi
 
+  trap rollback_before_upload EXIT
   step "1. Safety checks"
   check_clean_tree
   check_main_current
@@ -268,8 +315,7 @@ main() {
   fi
 
   local version current asc_next target commit tag bundle tmp build_dir
-  version="$(single_value MARKETING_VERSION | head -n1)"
-  # The UI-test target has its own MARKETING_VERSION line; the app's is the shared value.
+  version="$(single_value MARKETING_VERSION)"
   current="$(single_value CURRENT_PROJECT_VERSION)"
   bundle="$(project_values PRODUCT_BUNDLE_IDENTIFIER | grep -v 'UITests$' | head -n1)"
 
@@ -278,7 +324,8 @@ main() {
     asc_next=$((ASSUME_LATEST + 1))
     say "Assumed latest build on App Store Connect: $ASSUME_LATEST (no asc call made)."
   else
-    asc_next="$(asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS | json_find nextBuildNumber)"
+    asc_next="$(asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS | json_find nextBuildNumber)" \
+      || die "asc could not report the next build number."
     case "$asc_next" in ''|*[!0-9]*) die "Could not read the next build number from asc." ;; esac
   fi
   target="$(target_build_number "$asc_next" "$current")"
@@ -311,15 +358,18 @@ main() {
     say "Would tag $commit as $tag and push the tag after the upload succeeds."
   else
     check_tag_free "$tag" "$commit"
-    git -C "$ROOT" tag "$tag" "$commit" 2>/dev/null || [ "$(git -C "$ROOT" rev-parse "$tag^{commit}")" = "$commit" ] \
-      || die "Local tag $tag exists at a different commit."
+    git -C "$ROOT" tag "$tag" "$commit" 2>/dev/null || die "Local tag $tag already exists. Delete it or pick a new build number."
+    LOCAL_TAG="$tag"
   fi
 
   step "4. Archive and export (manual Release signing applied at build time only)"
   local archive="$build_dir/Meadow.xcarchive" export_dir="$build_dir/export" opts
   opts="$(write_export_options "$build_dir" "$bundle")"
-  local archive_cmd=()
-  while IFS= read -r line; do archive_cmd+=("$line"); done < <(archive_args "$archive")
+  local xcconfig
+  xcconfig="$(write_signing_xcconfig "$build_dir" "$bundle")"
+  local archive_cmd=(xcodebuild archive -project "$ROOT/$PROJECT_REL" -scheme "$SCHEME"
+    -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive"
+    -xcconfig "$xcconfig")
   local export_cmd=(xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_dir" -exportOptionsPlist "$opts")
   if [ "$DRY_RUN" = 1 ]; then
     show_cmd "${archive_cmd[@]}"
@@ -329,11 +379,11 @@ main() {
     show_cmd asc builds wait --build-id "<id>" --timeout "$WAIT_TIMEOUT" --fail-on-invalid
     show_cmd asc builds info --build-id "<id>"
     show_cmd asc builds update --build-id "<id>" --uses-non-exempt-encryption=false "(only if unset)"
-    show_cmd asc testflight groups list --app "$ASC_APP_ID" --name "$GROUP_NAME"
+    show_cmd asc testflight groups list --app "$ASC_APP_ID" --name "$GROUP_NAME" --internal
     show_cmd asc builds add-groups --build-id "<id>" --group "<group id>" "(only if not already a member)"
     say "Would write docs/release/receipts/$version-$target.json (not committed)."
     say ""
-    say "Dry run complete: stopped before archive. Nothing was built, uploaded or written outside $tmp."
+    say "Dry run complete: stopped before archive. Nothing was archived, signed or uploaded, no asc call was made, and nothing was written outside $tmp (the gate may have built into .build/)."
     rm -rf "$tmp"
     return 0
   fi
@@ -350,11 +400,13 @@ main() {
   local up_json build_id ipa_sha
   ipa_sha="$(shasum -a 256 "$ipa" | cut -d' ' -f1)"
   up_json="$(asc builds upload --app "$ASC_APP_ID" --ipa "$ipa" --wait)" || die "Upload failed. Do not retry with the same build number until you check App Store Connect."
-  build_id="$(printf '%s' "$up_json" | json_find buildId)"
+  UPLOADED=1
+  build_id="$(printf '%s' "$up_json" | json_find buildId)" || build_id=""
   if [ -z "$build_id" ]; then
-    build_id="$(asc builds info --app "$ASC_APP_ID" --build-number "$target" --version "$version" --platform IOS | json_find id)"
+    build_id="$(asc builds info --app "$ASC_APP_ID" --build-number "$target" --version "$version" --platform IOS | json_find id)" || build_id=""
   fi
   [ -n "$build_id" ] || die "Uploaded, but could not find the build id. Look it up in App Store Connect."
+  UPLOAD_NOTE="$build_id is already uploaded and tagged $tag"
   say "Uploaded. ASC build id: $build_id"
   git -C "$ROOT" push --quiet origin "refs/tags/$tag" || die "Upload succeeded but pushing tag $tag failed."
 
@@ -362,13 +414,13 @@ main() {
   asc builds wait --build-id "$build_id" --timeout "$WAIT_TIMEOUT" --fail-on-invalid >/dev/null \
     || die "The build did not reach VALID (invalid, failed or timed out). Check App Store Connect."
   local info state enc
-  info="$(asc builds info --build-id "$build_id")"
-  state="$(printf '%s' "$info" | json_find processingState)"
+  info="$(asc builds info --build-id "$build_id")" || die "Could not read the build's details from asc."
+  state="$(printf '%s' "$info" | json_find processingState)" || die "asc's build details were not readable."
   [ "$state" = VALID ] || die "Processing state is '${state:-unknown}', not VALID."
   say "Processed: VALID."
 
   step "7. Encryption flag"
-  enc="$(printf '%s' "$info" | json_find usesNonExemptEncryption)"
+  enc="$(printf '%s' "$info" | json_find usesNonExemptEncryption)" || die "asc's build details were not readable."
   local enc_note
   if [ -z "$enc" ]; then
     asc builds update --build-id "$build_id" --uses-non-exempt-encryption=false >/dev/null \
@@ -381,9 +433,11 @@ main() {
 
   step "8. Internal group"
   local group_id members
-  group_id="$(asc testflight groups list --app "$ASC_APP_ID" --name "$GROUP_NAME" | json_groups | awk -F'\t' -v n="$GROUP_NAME" '$2==n {print $1; exit}')"
-  [ -n "$group_id" ] || die "TestFlight group '$GROUP_NAME' does not exist. This script never creates groups or testers."
-  members="$(asc builds groups list --build-id "$build_id" | json_groups | cut -f1)"
+  group_id="$(asc testflight groups list --app "$ASC_APP_ID" --name "$GROUP_NAME" --internal | json_groups | awk -F'\t' -v n="$GROUP_NAME" '$2==n {print $1; exit}')" \
+    || die "Could not read TestFlight groups from asc."
+  [ -n "$group_id" ] || die "No internal TestFlight group named '$GROUP_NAME'. This script only uses internal groups and never creates groups or testers."
+  members="$(asc builds groups list --build-id "$build_id" | json_groups | cut -f1)" \
+    || die "Could not read the build's groups from asc."
   if printf '%s\n' "$members" | grep -qx "$group_id"; then
     say "Build is already in $GROUP_NAME."
   else
@@ -401,8 +455,12 @@ main() {
   git -C "$ROOT" checkout --quiet main
   say ""
   say "Done: uploaded, processed and in $GROUP_NAME. Not submitted, not released."
-  say "Next: record build $target in a small PR titled 'chore(release): record build $target' with the receipt"
-  say "and the CURRENT_PROJECT_VERSION bump (local branch release/build-$target, tag $tag)."
+  if [ -n "$BUMP_BRANCH" ]; then
+    say "Next: record build $target in a small PR titled 'chore(release): record build $target' with the receipt"
+    say "and the CURRENT_PROJECT_VERSION bump (local branch $BUMP_BRANCH, tag $tag)."
+  else
+    say "Next: record build $target in a small PR titled 'chore(release): record build $target' with the receipt (tag $tag)."
+  fi
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

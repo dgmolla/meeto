@@ -24,14 +24,15 @@ write_stubs() {
 echo "asc \$*" >> "$LOG"
 case "\$1 \$2" in
   "builds next-build-number") echo '{"nextBuildNumber": '"\${STUB_ASC_NEXT:-3}"', "keyId":"$DECOY_KEY","issuerId":"$DECOY_ISSUER"}';;
-  "builds upload") echo '{"buildId":"B-1","upload":{"url":"https://u.example/p?$DECOY_URL"},"password":"$DECOY_PW"}';;
+  "builds upload") touch "$TMP/uploaded"; echo '{"buildId":"B-1","upload":{"url":"https://u.example/p?$DECOY_URL"},"password":"$DECOY_PW"}';;
   "builds wait") [ "\${STUB_ASC_STATE:-VALID}" = VALID ] || exit 1;;
   "builds info")
+    [ "\${STUB_ASC_FAIL:-}" = info ] && [ -f "$TMP/uploaded" ] && exit 1
     if [ "\${STUB_ASC_ENC-false}" = "" ]; then echo '{"data":{"id":"B-1","attributes":{"processingState":"VALID","usesNonExemptEncryption":null}}}'
     else echo '{"data":{"id":"B-1","attributes":{"processingState":"VALID","usesNonExemptEncryption":false}}}'; fi;;
   "builds update"|"builds add-groups") echo '{}';;
   "builds groups") [ "\${STUB_IN_GROUP:-0}" = 1 ] && echo '{"groups":[{"id":"G-1","attributes":{"name":"Internal"}}]}' || echo '{"groups":[]}';;
-  "testflight groups") [ "\${STUB_GROUP_EXISTS:-1}" = 1 ] && echo '{"data":[{"id":"G-1","attributes":{"name":"Internal"}}]}' || echo '{"data":[]}';;
+  "testflight groups") [ "\${STUB_GROUP_EXISTS:-1}" = 1 ] && { [ "\${STUB_GROUP_INTERNAL:-1}" = 1 ] || ! printf '%s' "\$*" | grep -q -- --internal; } && echo '{"data":[{"id":"G-1","attributes":{"name":"Internal"}}]}' || echo '{"data":[]}';;
   *) case "\$1" in --version) echo "asc 7.0.0";; *) echo "unexpected asc call \$*" >&2; exit 9;; esac;;
 esac
 STUB
@@ -51,7 +52,15 @@ STUB
 echo "xcodebuild \$*" >> "$LOG"
 case "\$1" in
   -version) echo "Xcode 26.0"; echo "Build version 17A1";;
-  archive) while [ \$# -gt 0 ]; do [ "\$1" = -archivePath ] && mkdir -p "\$2"; shift; done;;
+  archive)
+    [ "\${STUB_XCODE_FAIL:-}" = archive ] && exit 1
+    while [ \$# -gt 0 ]; do
+      [ "\$1" = -archivePath ] && mkdir -p "\$2"
+      [ "\$1" = -project ] && proj="\$2"
+      shift
+    done
+    [ "\${STUB_XCODE_EDIT:-}" = 1 ] && echo "// signing edit" >> "\$proj/project.pbxproj"
+    exit 0;;
   -exportArchive) while [ \$# -gt 0 ]; do [ "\$1" = -exportPath ] && { mkdir -p "\$2"; echo ipa-bytes > "\$2/Meadow.ipa"; }; shift; done;;
 esac
 STUB
@@ -74,7 +83,7 @@ make_fixture() { # builds $WORK (clone on main, equal to origin/main) and $ORIGI
   cp "$REPO/App/Meadow.xcodeproj/project.pbxproj" "$WORK/App/Meadow.xcodeproj/"
   printf '#!/usr/bin/env bash\nexit "${STUB_VERIFY_RC:-0}"\n' > "$WORK/scripts/verify.sh"; chmod +x "$WORK/scripts/verify.sh"
   git -C "$WORK" add -A; git -C "$WORK" commit -q -m init; git -C "$WORK" push -q origin main 2>/dev/null
-  : > "$LOG"
+  : > "$LOG"; rm -f "$TMP/uploaded"
 }
 
 run_ts() { # args...; sets OUT and RC
@@ -145,7 +154,7 @@ expect_eq "dry-run leaves no untracked files in the repo" "$(git -C "$WORK" stat
 expect_eq "dry-run stays on main" "$(git -C "$WORK" rev-parse --abbrev-ref HEAD)" main
 printf '%s' "$OUT" | grep -q 'Target: 3' && ok || bad "dry-run assumes 2, picks 3"
 printf '%s' "$OUT" | grep -q 'build/0.1-3' && ok || bad "dry-run shows the tag"
-printf '%s' "$OUT" | grep -q 'PROVISIONING_PROFILE_SPECIFIER=Meadow\\ App\\ Store' && ok || bad "dry-run shows the archive command"
+printf '%s' "$OUT" | grep -q -- '-xcconfig' && ok || bad "dry-run shows the archive command"
 make_fixture; run_ts --dry-run --assume-latest-build 1
 sed -i '' 's/CURRENT_PROJECT_VERSION = 2;/CURRENT_PROJECT_VERSION = 3;/' "$WORK/App/Meadow.xcodeproj/project.pbxproj"
 git -C "$WORK" commit -q -am "repo says 3"; git -C "$WORK" push -q origin main 2>/dev/null; run_ts --dry-run --assume-latest-build 2
@@ -160,7 +169,7 @@ run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses a tag on origin at a different commit" "already exists on origin"
 
 echo "-- real run with stubs (repo 2, ASC next 3)"
-make_fixture; BEFORE_PBX="$(git -C "$WORK" rev-parse HEAD:App/Meadow.xcodeproj/project.pbxproj)"
+make_fixture; BEFORE_PBX="$(git -C "$WORK" rev-parse main:App/Meadow.xcodeproj/project.pbxproj)"
 run_ts
 expect_eq "real run succeeds" "$RC" 0
 R="$WORK/docs/release/receipts/0.1-3.json"
@@ -177,13 +186,18 @@ expect_eq "no signing change after build (tracked tree clean)" "$(git -C "$WORK"
 git -C "$WORK" show release/build-3:App/Meadow.xcodeproj/project.pbxproj | grep -c 'CODE_SIGN_STYLE = Automatic;' | grep -qx 4 && ok || bad "signing style stays Automatic"
 expect_eq "tag pushed to origin at the build commit" "$(git -C "$ORIGIN" rev-parse build/0.1-3)" "$(git -C "$WORK" rev-parse release/build-3)"
 has_call "adds the build to the group" "^asc builds add-groups --build-id B-1 --group G-1"
+has_call "group lookup is limited to internal groups" "^asc testflight groups list .*--internal"
 no_call "encryption flag not set when already set" "builds update"
 no_call "never submits, creates versions or touches review" "submit|review|versions|--include-sensitive|testers"
 for decoy in "$DECOY_KEY" "$DECOY_ISSUER" "$DECOY_URL" "$DECOY_PW"; do
   if printf '%s' "$OUT" | grep -q "$decoy" || grep -q "$decoy" "$R"; then OUT="leaked $decoy"; bad "output and receipt hide secrets"; else ok; fi
 done
-grep -q -- '--keychain' "$LOG" && grep -q 'PROVISIONING_PROFILE_SPECIFIER=Meadow App Store' "$LOG" && ok || bad "archive got manual signing overrides"
-[ "$BEFORE_PBX" != "" ] && ok
+XCC="$(find "$WORK/build/release" -name signing.xcconfig | head -n1)"
+grep -q -- '-xcconfig' "$LOG" && grep -q 'MEADOW_PROFILE_com_dgmolla_meadow = Meadow App Store' "$XCC" && grep -q -- '--keychain' "$XCC" && ok || bad "archive signs through an app-only xcconfig"
+grep -E '^xcodebuild archive' "$LOG" | grep -q -E 'CODE_SIGN_STYLE=|PROVISIONING_PROFILE_SPECIFIER=|CODE_SIGN_IDENTITY=' && bad "no global signing override on the command line" || ok
+grep -q 'manageAppVersionAndBuildNumber' "$(dirname "$XCC")/ExportOptions.plist" && ok || bad "export options keep the build number"
+expect_eq "project file on main is byte-identical after the run" "$(git -C "$WORK" rev-parse main:App/Meadow.xcodeproj/project.pbxproj)" "$BEFORE_PBX"
+expect_eq "run ends back on main" "$(git -C "$WORK" rev-parse --abbrev-ref HEAD)" main
 
 echo "-- real run variants"
 make_fixture; STUB_ASC_ENC="" run_ts
@@ -192,12 +206,41 @@ grep -q '"set-by-script"' "$WORK/docs/release/receipts/0.1-3.json" && ok || bad 
 make_fixture; STUB_IN_GROUP=1 run_ts
 no_call "does not add a build already in the group" "add-groups"
 make_fixture; STUB_GROUP_EXISTS=0 run_ts
-expect_refusal "stops when the Internal group is missing" "does not exist"
+expect_refusal "stops when the Internal group is missing" "No internal TestFlight group"
 no_call "never creates groups" "add-groups"
 make_fixture; STUB_ASC_STATE=INVALID run_ts
 expect_refusal "fails when the build is INVALID" "did not reach VALID"
 make_fixture; STUB_ASC_NEXT=9 run_ts
 [ -f "$WORK/docs/release/receipts/0.1-9.json" ] && ok || bad "ASC ahead of repo ships build 9"
+
+echo "-- failures"
+make_fixture; STUB_XCODE_EDIT=1 run_ts
+expect_refusal "a build that edits project.pbxproj stops the run" "changed tracked files"
+no_call "no upload after a tracked-file change" "^asc builds upload"
+make_fixture; STUB_XCODE_FAIL=archive run_ts
+expect_refusal "archive failure stops with a message" "Archive failed"
+expect_eq "failed run returns to main" "$(git -C "$WORK" rev-parse --abbrev-ref HEAD)" main
+expect_eq "failed run deletes its release branch" "$(git -C "$WORK" branch --list 'release/*')" ""
+expect_eq "failed run deletes its local tag" "$(git -C "$WORK" tag --list 'build/*')" ""
+run_ts; expect_eq "the next run after a failure succeeds" "$RC" 0
+make_fixture; STUB_GROUP_INTERNAL=0 run_ts
+expect_refusal "an external or missing group is refused" "No internal TestFlight group"
+no_call "no add-groups to a non-internal group" "add-groups"
+make_fixture; STUB_ASC_FAIL=info run_ts
+expect_refusal "asc failure after upload says STOP" "STOP"
+expect_refusal "asc failure after upload says the build is uploaded" "already uploaded and tagged build/0.1-3"
+expect_eq "a failure after upload keeps the tag on origin" "$(git -C "$ORIGIN" tag --list 'build/*')" "build/0.1-3"
+
+echo "-- signing scope (real xcodebuild, no signing material)"
+if command -v xcodebuild >/dev/null 2>&1; then
+  XD="$(mktemp -d "$TMP/xc.XXXXXX")"; XC="$(write_signing_xcconfig "$XD" com.dgmolla.meadow)"
+  setting() { xcodebuild -showBuildSettings -project "$REPO/App/Meadow.xcodeproj" -target "$1" -configuration Release -sdk iphoneos -xcconfig "$XC" 2>/dev/null \
+    | grep -E "^ +$2 = [^$]" | sed -E 's/^ +[A-Z_]+ = //'; }
+  expect_eq "app target gets the profile" "$(setting Meadow PROVISIONING_PROFILE_SPECIFIER)" "$PROFILE_NAME"
+  expect_eq "app target is Manual" "$(setting Meadow CODE_SIGN_STYLE)" Manual
+  expect_eq "UI-test target keeps its own Automatic style" "$(setting MeadowUITests CODE_SIGN_STYLE)" Automatic
+  expect_eq "UI-test target gets no profile" "$(setting MeadowUITests PROVISIONING_PROFILE_SPECIFIER)" ""
+fi
 
 printf '\n%d passed, %d failed\n' "$PASSED" "$FAILED"
 [ "$FAILED" -eq 0 ]

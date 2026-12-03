@@ -30,7 +30,7 @@ Report exactly the state you observed, in those words. An uploaded or processed 
 ## The script
 
 ```
-scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc call, no build, temp files only
+scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc, archive, signing or upload; temp files only (the gate builds into .build/)
 scripts/release/testflight.sh                                      # real run, only after the captain's card
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
 ```
@@ -40,11 +40,11 @@ A real run, in order, stopping at the first failure:
 1. **Safety checks:** clean tracked tree; on `main` and equal to `origin/main`; `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable (the script never reads a password; if it is locked, the captain unlocks it).
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
-4. **Archive and export** with manual Release signing passed on the command line and in a generated `ExportOptions.plist` under `build/`, never committed. It checks afterwards that tracked files are unchanged.
+4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
 5. **Upload** with `asc builds upload --wait`.
 6. **Wait for `VALID`.** `INVALID` or `FAILED` stops the run.
-7. **Encryption flag:** set only if App Store Connect has none (the project's Info.plist normally already declares it).
-8. **Internal group:** add the build to the group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides). A missing group stops the run; the script never creates groups or testers.
+7. **Encryption flag:** set only if App Store Connect has none. Until the project's Info.plist declares the key (a separate change), expect the script to set it; the receipt says which case happened.
+8. **Internal group:** add the build to the internal group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides, but the lookup only accepts internal groups). A missing or external group stops the run; the script never creates groups or testers.
 9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`.
 
 If you do the steps by hand, each is its own command from the list above; the same order and the same refusals apply.
@@ -81,7 +81,8 @@ Then fix forward: the fix ships as a **new, higher build number**. Never reuse t
 The script was written and tested against `asc` help text and stubs only; no real run had happened when this page was written. On the first real run, check that:
 
 - the JSON fields it reads (`nextBuildNumber`, `buildId`, `processingState`, `usesNonExemptEncryption`, group ids and names) match what `asc` 7.x returns;
-- the archive's signing overrides do not break the local `MeadowEngine` package target. If they do, scope the overrides to the app target and update the script and its test.
+- the archive succeeds with the `MeadowEngine_MeadowEngine` resource bundle. The scoping was checked with `xcodebuild -showBuildSettings` for the app and UI-test targets, but a package target cannot be listed that way, so only a real archive proves it;
+- a run that fails before the upload undoes its own local branch and tag. After the upload it leaves them and says the build is uploaded: do not reuse that number.
 
 Fix what the run finds in a follow-up pull request, and add a lesson below.
 
