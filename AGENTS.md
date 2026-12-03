@@ -1,0 +1,76 @@
+# Meadow: instructions for agents
+
+Meadow is a native SwiftUI math tutoring app for elementary kids on iPhone and iPad (iOS 16+). It is an offline research MVP for families who cannot afford Kumon or Mathnasium. Many of its kids are behind or barely on track.
+The repository is `dgmolla/meeto`; the app is called Meadow. Do not rename either.
+
+## Layout
+
+- `App/Meadow.xcodeproj`, scheme `Meadow`: the app (`App/Meadow`) and its UI tests (`App/MeadowUITests`). The project uses synchronized folders, so new files under `App/Meadow` need no project edits.
+- `Packages/MeadowEngine`: the portable session engine (problem generators, tutor policy, rewards). Logic that does not need UIKit or SwiftUI belongs here, with tests.
+- `docs/`: research and product decisions. Read `docs/product/engagement-vs-rigor.md` before changing anything a kid sees.
+- `.claude/skills/`: `apple-design` (Apple HIG review, MIT licence) and `screenshots`. Read `apple-design` before UI work.
+
+## Product rules (never break these)
+
+These come from the captain and the product docs. They win over generic design advice.
+
+- No coins, pressure timers, power-ups or ranking on individual problems. The game rewards finishing the day, not each tap.
+- Never say test, exam, score or grade to a kid, in text or speech.
+- A wrong answer is honey (warm yellow), never red. No loss language, no locks, no grey-out.
+- The engine grades answers. The tutor never chats freely with a child.
+- Every tap target is at least 44 pt. Dynamic Type has caps, so layouts must survive the largest allowed size. Every control has a VoiceOver label. Motion respects Reduce Motion.
+- Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
+- Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
+
+## Do not decide
+
+Leave these to the captain, and do not close their issues:
+
+- #39 backend and parent account; #40 one app or a separate parent companion; #41 verifiable parental consent (COPPA); #42 tutor policy (LLM or scripted, on-device or server, kid voice); #43 payments and Free versus Family; #53 how "level against school year" is defined.
+- The screen-time lock (stays open) and any rename.
+
+## Do not touch
+
+- Signing, the bundle id (`com.dgmolla.meadow`) and the team. The repo keeps automatic signing; release signing is applied only at archive time, outside the repo.
+- Never commit or print keys, passwords or `.p8`, `.p12` or `.mobileprovision` files.
+- Never reuse a build number. Bump `CURRENT_PROJECT_VERSION` only in a ship-hygiene or release change (the one that prepares a build for upload), never in a feature change.
+- Archive, export, upload and live `asc` commands run only in a task that asked the captain on a card first, for the Internal TestFlight group only. Never submit for App Review or press Release; only the captain does.
+- Use no Codex model.
+- Do not install skills user-wide, edit `~/.claude/settings.json` or run `claude auth login`.
+- Do not post to Slack.
+
+## Build and test
+
+Run both before you call a change done.
+
+```bash
+cd Packages/MeadowEngine && swift test
+```
+
+For UI tests, create your own simulator and delete it afterwards. Never use a simulator you did not create.
+
+```bash
+SIM=$(xcrun simctl create "meadow-$$" "iPhone 17 Pro")
+xcodebuild test -project App/Meadow.xcodeproj -scheme Meadow \
+  -destination "platform=iOS Simulator,id=$SIM"
+xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"
+```
+
+Debug builds accept `-uitest-*` launch arguments (see `App/Meadow/LaunchOptions.swift`) to reach a state; release builds ignore them. New engine behavior gets engine tests. A change to what is on screen gets before and after pictures from the `screenshots` skill.
+
+## How to work
+
+- One pull request per slice, small enough to review on its own, from fresh `main`.
+- Done when: the engine tests and UI tests pass, the checks on the pull request are green, and every product rule above still holds. Pushing is not done.
+- Write for a stranger in commits and pull request text: no local paths, computer names or account names.
+- Commit titles read `type(scope): summary` with feat, fix, chore, test, refactor, docs or perf.
+- When a mistake teaches something, add one line to the matching section of this file so the next agent does not repeat it.
+
+## Review points
+
+A reviewer of a Careful change checks these before anything else:
+
+1. Kid safety: no new wording or visual that a child could read as a test, a score, a penalty or a comparison with other kids; no red for wrong; no timers.
+2. Accessibility: 44 pt targets, Dynamic Type at the largest allowed size on an SE-size screen, VoiceOver labels, Reduce Motion.
+3. Offline: nothing reaches the network, adds an SDK or adds a permission prompt; no new data leaves the device.
+4. Scope: no signing, bundle id or team changes in any change; a build-number bump only in the ship-hygiene or release change.
