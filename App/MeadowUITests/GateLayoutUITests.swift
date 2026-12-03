@@ -52,7 +52,7 @@ final class GateLayoutUITests: XCTestCase {
         let titleText = app.staticTexts["gateTitle"], question = app.staticTexts["gateQuestion"]
         XCTAssertTrue(titleText.waitForExistence(timeout: 5), file: file, line: line)
         bringIntoView(titleText)
-        save(picture)
+        TapTarget.save(app, picture)
         XCTAssertEqual(read(titleText), title, "the whole title shows", file: file, line: line)
         let hint = "Ask a grown-up to answer."
         XCTAssertEqual(read(app.staticTexts[hint]), hint, file: file, line: line)
@@ -80,7 +80,7 @@ final class GateLayoutUITests: XCTestCase {
             bringIntoView(target, file: file, line: line)
         }
         TapTarget.assertFullFrame(app.buttons["gateCancel"], in: app, file: file, line: line)
-        save(picture + "-end")
+        TapTarget.save(app, picture + "-end")
     }
 
     /// The lines drawn inside `element`, joined as one sentence; a line that ends in a hyphen joins the next with no space.
@@ -113,12 +113,5 @@ final class GateLayoutUITests: XCTestCase {
             return XCTFail("the gate offers a wrong choice")
         }
         wrong.tap()
-    }
-
-    /// Saves a picture when MEADOW_SCREENSHOT_DIR is set, for before and after comparisons.
-    func save(_ name: String) {
-        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { return }
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     }
 }
