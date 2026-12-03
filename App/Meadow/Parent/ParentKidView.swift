@@ -176,6 +176,8 @@ struct PlanEditorView: View {
     var onSave: (ParentPlan) -> Void
     var onCancel: () -> Void
     @State private var plan = ParentPlan()
+    // A sheet does not inherit the grown-up screens' text size cap, so this sheet meets every size up to the system's largest.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private func binding(_ keyPath: WritableKeyPath<ParentPlan, TimeOfDay>) -> Binding<Date> {
         Binding(get: { plan[keyPath: keyPath].on(Date()) },
@@ -190,13 +192,7 @@ struct PlanEditorView: View {
                 row("Goal") { Text("1 session a day").roundedFont(17, .semibold) }
                 row("Deadline") { DatePicker("Deadline", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
                 row("Reminder for \(profile.nickname)") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
-                row("Quiet hours") {
-                    HStack {
-                        DatePicker("Quiet hours start", selection: binding(\.quietStart), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietStart")
-                        Text("to")
-                        DatePicker("Quiet hours end", selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietEnd")
-                    }
-                }
+                row("Quiet hours") { quietHours }
                 row("Reward when done") {
                     TextField("A story, a walk, a game night", text: $plan.reward).textFieldStyle(.roundedBorder).roundedFont(17)
                         .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
@@ -214,12 +210,39 @@ struct PlanEditorView: View {
         .onAppear { plan = profile.loop.plan }
     }
 
+    /// Time pickers never shrink. At the accessibility sizes a title and its pickers no longer fit one line of an iPhone, and
+    /// a row that cannot shrink pushes the whole sheet past both edges of the screen, so there each control goes under its
+    /// title (typography.md > Consider adjusting your layout at large font sizes). The standard sizes keep side-by-side rows.
     private func row<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        HStack {
-            Text(title).roundedFont(16, .bold)
-            Spacer()
-            content()
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).roundedFont(16, .bold)
+                    content()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack {
+                    Text(title).roundedFont(16, .bold)
+                    Spacer()
+                    content()
+                }
+            }
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
+    }
+
+    /// Under its title the two times stay on one line where they fit (an iPad) and stack where they do not (an iPhone).
+    @ViewBuilder private var quietHours: some View {
+        let start = DatePicker("Quiet hours start", selection: binding(\.quietStart), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietStart")
+        let end = DatePicker("Quiet hours end", selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietEnd")
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack { start; Text("to"); end }
+                VStack(alignment: .leading, spacing: 8) { start; Text("to"); end }
+            }
+        } else {
+            HStack { start; Text("to"); end }
+        }
     }
 }

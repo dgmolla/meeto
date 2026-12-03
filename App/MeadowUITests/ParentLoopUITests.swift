@@ -152,6 +152,60 @@ final class ParentLoopUITests: XCTestCase {
         }
     }
 
+    /// Guards a bug fix: at the largest text size on an iPhone SE the daily plan was wider than the screen and cut at both
+    /// edges ("ya gets a friendly", "ancel"), because its two quiet-hours time pickers kept one row wider than the screen.
+    func testAtTheLargestTextSizeTheDailyPlanFitsTheScreenAndStillSaves() {
+        // The largest system text size. The sheet does not take the grown-up screens' cap, so it is drawn at this size.
+        launch(hour: 10, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openMayaPage()
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
+
+        let window = app.windows.firstMatch.frame
+        let sheet = app.scrollViews.containing(.staticText, identifier: "planTitle").firstMatch
+        let parts = [XCUIElement.ElementType.staticText, .button, .datePicker, .textField]
+            .flatMap { sheet.descendants(matching: $0).allElementsBoundByIndex }
+        XCTAssertGreaterThan(parts.count, 10, "the sheet's words and controls are found")
+        for part in parts {
+            let name = part.identifier.isEmpty ? part.label : part.identifier
+            // Frames read on a 3x screen can come back a thousandth of a point past the edge.
+            XCTAssertGreaterThanOrEqual(part.frame.minX, window.minX - 0.001, "\(name) starts inside the screen")
+            XCTAssertLessThanOrEqual(part.frame.maxX, window.maxX + 0.001, "\(name) ends inside the screen")
+            XCTAssertGreaterThan(part.frame.width, 0, "\(name) is drawn, not squeezed to nothing")
+        }
+
+        // The pixels, as a grown-up reads them: a button's label keeps its whole word even where the screen cuts it ("ancel").
+        let save = app.buttons["planSave"], cancel = app.buttons["planCancel"]
+        scrollOnScreen(save)
+        XCTAssertEqual(ScreenText.lines(in: save, of: app), ["Save"])
+        scrollOnScreen(cancel)
+        XCTAssertEqual(ScreenText.lines(in: cancel, of: app), ["Cancel"])
+        TapTarget.assertFullFrame(cancel, in: app, picture: "daily-plan-largest-text")
+
+        // Save and Cancel still work at this size.
+        let field = app.textFields["planReward"]
+        field.tap(); field.typeText("Pick a story")
+        save.tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForNonExistence(timeout: 5), "Save closes the plan")
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["planReward"].value as? String, "Pick a story", "the plan was saved")
+        scrollOnScreen(cancel)
+        cancel.tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForNonExistence(timeout: 5), "Cancel closes the plan")
+    }
+
+    /// Swipes the daily plan until the element's whole height shows inside the sheet, which starts below the top of the window.
+    func scrollOnScreen(_ element: XCUIElement) {
+        let sheet = app.scrollViews.containing(.staticText, identifier: "planTitle").firstMatch
+        func below() -> Bool { element.frame.maxY > sheet.frame.maxY }
+        func above() -> Bool { element.frame.minY < sheet.frame.minY }
+        for _ in 0..<10 where below() || above() {
+            if below() { sheet.swipeUp(velocity: .slow) } else { sheet.swipeDown(velocity: .slow) }
+        }
+        XCTAssertFalse(below() || above(), "\(element.identifier) shows whole inside the sheet")
+    }
+
     /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureParentScreensForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
