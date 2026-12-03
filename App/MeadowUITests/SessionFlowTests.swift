@@ -210,8 +210,8 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.otherElements["popped-parts5"].waitForExistence(timeout: 3), "the skill passed today pops")
         XCTAssertTrue(app.otherElements["popped-make10"].exists, "the skill that just became today's pops as a new bud")
-        XCTAssertFalse(app.otherElements["popped-count20"].exists, "a flower that did not change stays still")
-        XCTAssertFalse(app.otherElements["popped-add3"].exists, "a flower far down the track stays still")
+        XCTAssertTrue(app.otherElements["popped-count20"].exists, "the warm-up skill recalled with no help earns its bee")
+        XCTAssertFalse(app.otherElements["popped-add3"].exists, "a flower the lesson did not touch stays still")
     }
 
     /// After finishing, the meadow shows the skill that was passed, and it is not a menu.
