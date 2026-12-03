@@ -64,6 +64,8 @@ xcrun simctl shutdown "$SIM"; xcrun simctl delete "$SIM"
 
 Debug builds accept `-uitest-*` launch arguments (see `App/Meadow/LaunchOptions.swift`) to reach a state; release builds ignore them. New engine behavior gets engine tests. A change to what is on screen gets before and after pictures from the `screenshots` skill.
 
+The review-capture tests (`testCapture…ForReview`) skip unless `MEADOW_SCREENSHOT_DIR` is set, so the gate and CI never run them: when a change touches a flow one walks, run them with `TEST_RUNNER_MEADOW_SCREENSHOT_DIR` set as well. The placement one stayed broken unseen after first-run onboarding changed what a launch with no kids opens.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
