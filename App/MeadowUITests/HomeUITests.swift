@@ -105,7 +105,7 @@ final class HomeUITests: XCTestCase {
     /// made off-center; at the smallest text size the word is narrowest.
     func testBeeHelpIsAFullTargetAndBudsReadAsProgress() {
         launch(["-uitest-parts"] + TapTarget.smallestTextSize)
-        let help = app.buttons["partsHelp"]
+        let help = app.buttons["helpButton"]
         TapTarget.assertFullTarget(help, in: app) { app.staticTexts["helped"].waitForExistence(timeout: 2) }
         XCTAssertEqual(help.label, "Help from the bee")
         XCTAssertEqual(app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"].label : app.staticTexts["partsBuds"].label, "3 of 9 on the way to done")

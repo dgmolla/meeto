@@ -40,7 +40,7 @@ struct BeeHelpButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Help from the bee")
+        .accessibilityLabel("Help from the bee").accessibilityIdentifier("helpButton")
     }
 }
 

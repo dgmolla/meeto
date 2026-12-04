@@ -27,7 +27,7 @@ struct PartsSheet: View {
             VStack(spacing: 24) {
                 BudsBar(total: 9, done: 3).accessibilityIdentifier("partsBuds")
                 BudsBar(total: 9, done: 0).accessibilityIdentifier("partsBudsStart")
-                BeeHelpButton { helped = true }.accessibilityIdentifier("partsHelp")
+                BeeHelpButton { helped = true }
                 Text(helped ? "helped" : "waiting").accessibilityIdentifier("partsHelpState")
                 HStack { ForEach(Array(["Maya", "ßam", "Aaliyah-Rose"].enumerated()), id: \.offset) { i, n in KidAvatar(nickname: n, index: i, chosen: i == 0) } }
                 Text("A paper card").roundedFont(20, .heavy).padding(24).paperCard()
