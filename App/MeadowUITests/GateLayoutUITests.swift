@@ -93,12 +93,16 @@ final class GateLayoutUITests: XCTestCase {
         }
     }
 
-    /// Scrolls the gate until all of `element` is inside the window, when the gate is taller than the screen.
+    /// Scrolls the gate until all of `element` is inside what the screen shows of it, when the gate is taller than the
+    /// screen. That is the gate's scroll view, not the window: the scroll view starts a margin below the status bar and
+    /// cuts off what it scrolls there, so a title inside the window can still be cut at its top.
     func bringIntoView(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let window = app.windows.firstMatch.frame
-        func inside() -> Bool { window.contains(element.frame) }
+        let scroll = app.scrollViews.containing(.staticText, identifier: "gateTitle").firstMatch
+        func shown() -> CGRect { scroll.exists ? window.intersection(scroll.frame) : window }
+        func inside() -> Bool { shown().contains(element.frame) }
         for _ in 0..<8 where !inside() {
-            if element.frame.maxY > window.maxY { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
+            if element.frame.maxY > shown().maxY { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
         }
         XCTAssertTrue(inside(), "\(element.identifier.isEmpty ? element.label : element.identifier) can be brought on screen",
                       file: file, line: line)
