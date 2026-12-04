@@ -22,7 +22,9 @@ struct ParentalGate: View {
         // lines short; wherever it fits it stays the same still screen.
         ViewThatFits(in: .vertical) {
             gate
-            ScrollView { gate }
+            // The top margin sits outside the scroll view: one that meets the top of the safe area draws what it scrolls
+            // under the clock and battery.
+            ScrollView { gate }.padding(.top, 24)
         }
         .foregroundColor(Theme.ink)
         .background(Theme.cream.ignoresSafeArea())
