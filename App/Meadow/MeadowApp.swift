@@ -4,7 +4,13 @@ import MeadowEngine
 @main
 struct MeadowApp: App {
     var body: some Scene {
-        WindowGroup { RootView() }
+        WindowGroup {
+            #if DEBUG
+            if LaunchOptions.current.bees { BeeSheet() } else { RootView() }
+            #else
+            RootView()
+            #endif
+        }
     }
 }
 

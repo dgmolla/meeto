@@ -310,7 +310,7 @@ struct FlowerArt: View {
             case .mastered: bloom(radius: 15); bee
             case .passedAlone: bloom(radius: 13)
             case .inReview: bloom(radius: 13); drop
-            case .current: glow; bud; GuideView(size: 30).offset(x: 34, y: -70)
+            case .current: glow; bud; GuideView(size: 30, animated: false).offset(x: 34, y: -70)
             case .inferred: sprout   // likely known, being confirmed: a sprout, so it never looks passed
             case .locked: seed
             case .notChecked: dottedSeed
@@ -364,7 +364,7 @@ struct FlowerArt: View {
         }
     }
 
-    private var bee: some View { GuideView(size: 26).offset(x: 24, y: -86) }
+    private var bee: some View { GuideView(size: 26, animated: false).offset(x: 24, y: -86) }
 
     private var drop: some View {
         Image(systemName: "drop.fill").foregroundColor(Color(red: 0.56, green: 0.82, blue: 0.93)).font(.system(size: 20)).offset(x: 26, y: -84)
