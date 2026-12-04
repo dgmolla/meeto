@@ -160,19 +160,7 @@ final class ParentLoopUITests: XCTestCase {
         openMayaPage()
         app.buttons["openPlan"].tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
-
-        let window = app.windows.firstMatch.frame
-        let sheet = app.scrollViews.containing(.staticText, identifier: "planTitle").firstMatch
-        let parts = [XCUIElement.ElementType.staticText, .button, .datePicker, .textField]
-            .flatMap { sheet.descendants(matching: $0).allElementsBoundByIndex }
-        XCTAssertGreaterThan(parts.count, 10, "the sheet's words and controls are found")
-        for part in parts {
-            let name = part.identifier.isEmpty ? part.label : part.identifier
-            // Frames read on a 3x screen can come back a thousandth of a point past the edge.
-            XCTAssertGreaterThanOrEqual(part.frame.minX, window.minX - 0.001, "\(name) starts inside the screen")
-            XCTAssertLessThanOrEqual(part.frame.maxX, window.maxX + 0.001, "\(name) ends inside the screen")
-            XCTAssertGreaterThan(part.frame.width, 0, "\(name) is drawn, not squeezed to nothing")
-        }
+        assertPlanFitsTheScreen()
 
         // The pixels, as a grown-up reads them: a button's label keeps its whole word even where the screen cuts it ("ancel").
         let save = app.buttons["planSave"], cancel = app.buttons["planCancel"]
@@ -193,6 +181,45 @@ final class ParentLoopUITests: XCTestCase {
         scrollOnScreen(cancel)
         cancel.tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForNonExistence(timeout: 5), "Cancel closes the plan")
+    }
+
+    /// Guards a bug fix: at the standard text sizes, the default included, the "to" between the two quiet-hours times was
+    /// squeezed to 0 pt and never drawn on an iPhone SE and an iPhone 17 Pro, so the row read "Quiet hours 9:00 PM 7:00 AM".
+    func testAtEveryStandardTextSizeQuietHoursShowsToBetweenItsTimes() {
+        for size in ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] {
+            launch(hour: 10, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            openMayaPage()
+            app.buttons["openPlan"].tap()
+            XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
+
+            let start = app.datePickers["planQuietStart"].frame, end = app.datePickers["planQuietEnd"].frame
+            let to = app.staticTexts["to"], title = app.staticTexts["Quiet hours"]
+            XCTAssertGreaterThan(to.frame.width, 0, "\(size): to is drawn, not squeezed to nothing")
+            XCTAssertTrue(start.maxX <= to.frame.minX && to.frame.maxX <= end.minX, "\(size): to sits between the times")
+            XCTAssertTrue((start.minY...start.maxY).contains(to.frame.midY), "\(size): to is on the times' line")
+            XCTAssertEqual(ScreenText.lines(in: to, of: app), ["to"], "\(size): the screen shows to")
+            // The title may wrap between its words, never inside one.
+            XCTAssertEqual(ScreenText.lines(in: title, of: app).joined(separator: " "), "Quiet hours", "\(size): the title reads whole")
+            XCTAssertFalse(title.frame.intersects(start), "\(size): the title is clear of the times")
+            assertPlanFitsTheScreen(at: size)
+        }
+    }
+
+    /// Every word and control in the daily plan lies inside the screen and is drawn, not squeezed to nothing.
+    func assertPlanFitsTheScreen(at size: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        let window = app.windows.firstMatch.frame
+        let sheet = app.scrollViews.containing(.staticText, identifier: "planTitle").firstMatch
+        let parts = [XCUIElement.ElementType.staticText, .button, .datePicker, .textField]
+            .flatMap { sheet.descendants(matching: $0).allElementsBoundByIndex }
+        XCTAssertGreaterThan(parts.count, 10, "the sheet's words and controls are found", file: file, line: line)
+        for part in parts {
+            let name = (size.isEmpty ? "" : "\(size): ") + (part.identifier.isEmpty ? part.label : part.identifier)
+            let frame = part.frame
+            // Frames read on a 3x screen can come back a thousandth of a point past the edge.
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX - 0.001, "\(name) starts inside the screen", file: file, line: line)
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX + 0.001, "\(name) ends inside the screen", file: file, line: line)
+            XCTAssertGreaterThan(frame.width, 0, "\(name) is drawn, not squeezed to nothing", file: file, line: line)
+        }
     }
 
     /// Swipes the daily plan until the element's whole height shows inside the sheet, which starts below the top of the window.

@@ -23,6 +23,7 @@ These come from the captain and the product docs. They win over generic design a
 - Give that label frame `minWidth: 44` as well as `minHeight: 44`: text also shrinks at the smallest text size, where a short word such as Back is under 44 pt wide.
 - Never make room for a sheet with a fixed padding under the content: a 280 pt gap pushed the talk-through past both edges of an iPhone SE. Stack the sheet under the content and let the content scroll when it does not fit.
 - A `.dynamicTypeSize` cap does not reach a sheet presented from inside it, so check every sheet at the system's largest text size; a row whose controls cannot shrink (time pickers) stacks under its title there.
+- Beside a title and a `Spacer`, a group of controls that cannot shrink (two time pickers) gets less than it needs, and a short `Text` between them ("to") drops to 0 pt and vanishes, even at the default text size: give the group `.fixedSize()`, with a stacked fallback (`ViewThatFits`) where the row may not fit.
 - Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
 - Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
 
