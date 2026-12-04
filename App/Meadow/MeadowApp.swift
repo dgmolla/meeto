@@ -264,6 +264,10 @@ struct HomeView: View {
         }
         .padding(14)
         .paperCard()
+        #if DEBUG
+        // The card is no accessibility element of its own, so UI tests find its top edge here, inside its padding where nothing takes a touch.
+        .overlay(alignment: .top) { Color.clear.frame(height: 1).accessibilityIdentifier("dayCardTop") }
+        #endif
     }
 
     @ViewBuilder private func flowerTitle(_ today: Skill?, graph: SkillGraph) -> some View {

@@ -101,6 +101,24 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(app.buttons["flower-count20"].firstMatch.label, "Counting", "a flower that is not today's keeps its spoken name")
     }
 
+    /// Guards a bug fix: on an iPhone SE at the largest text size, today's flower pill cut its longest name to "tens and o…".
+    /// It shares a row with two other flowers, so its pill is the narrowest; the whole name must show and stay above the day card.
+    func testTodaysLongestFlowerNameShowsWholeAboveTheDayCardAtTheLargestTextSize() {
+        launch(["-uitest-passed", "13"] + GateLayoutUITests.largestTextSize)   // the 14th skill, place2, becomes today's flower
+        let flower = app.buttons["flower-place2"].firstMatch
+        XCTAssertTrue(flower.waitForExistence(timeout: 5))
+        XCTAssertEqual(flower.label, "Hundreds, tens and ones")
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 3))
+        // On a small screen today's flower starts below the fold; the meadow scrolls it into view a moment after it appears.
+        let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: flower)
+        XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 3), .completed, "today's flower is in view")
+        // The pill is the flower's lowest part, so its lines are the last ones read; the bee beside the bud may read as stray marks above them.
+        let drawn = ScreenText.lines(in: flower, of: app).joined(separator: " ")
+        XCTAssertTrue(drawn.hasSuffix("Hundreds, tens and ones"), "the whole name is drawn, nothing cut; read: \(drawn)")
+        let cardTop = app.otherElements["dayCardTop"].frame.minY
+        XCTAssertLessThan(flower.frame.maxY, cardTop, "the name pill ends above the day card")
+    }
+
     /// The shared parts later screens use. AGENTS.md: a 44 pt target needs its frame inside the label, so the touch is
     /// made off-center; at the smallest text size the word is narrowest.
     func testBeeHelpIsAFullTargetAndBudsReadAsProgress() {

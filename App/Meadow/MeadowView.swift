@@ -262,8 +262,10 @@ struct FlowerNode: View {
                 .scaleEffect(pop, anchor: .bottom)
             // Only today's flower wears its name; the others stay clean and say theirs on a tap.
             if isToday {
+                // Three lines: in the narrowest pill (three flowers in a row on an iPhone SE at the largest text size),
+                // "Hundreds, tens and ones" needs all three, and two cut it to "tens and o…" even at the smallest scale.
                 Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
+                    .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
                     .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
