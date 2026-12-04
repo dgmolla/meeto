@@ -25,7 +25,7 @@ struct LaunchOptions {
     var meadowScroll: String?
     /// `-uitest-grown`: Maya has passed most skills, so the meadow is full of blooms (screenshots and the scroll measurement only).
     var grown = false
-    /// `-uitest-passed <n>`: Maya has passed the first n skills, so today's flower is a later one (screenshots only).
+    /// `-uitest-passed <n>`: Maya has passed the first n skills, and the next one is today's flower (screenshots only).
     var passedCount: Int?
     /// `-uitest-placement`: open "let's see where you are" as soon as the app opens (screenshots only).
     var autoPlacement = false

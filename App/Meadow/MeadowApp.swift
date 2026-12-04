@@ -85,6 +85,7 @@ struct RootView: View {
                 for (i, skill) in graph.skills.enumerated() where i < passed {
                     maya.records[skill.id] = SkillRecord(state: i % 3 == 0 ? .mastered : .passedAlone, lastCheck: Date(), reviewDue: Date().addingTimeInterval(30 * 86_400))
                 }
+                if let n = options.passedCount, n < graph.skills.count { maya.records[graph.skills[n].id] = SkillRecord(state: .current, lastCheck: Date()) }
                 try? book.update(maya)
             }
             if options.twoMisses, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
