@@ -1,4 +1,5 @@
 import SwiftUI
+import MeadowEngine
 
 /// Visual tokens from the HTML mockups (the reference, not shared code).
 enum Theme {
@@ -84,8 +85,6 @@ struct PressableStyle: ButtonStyle {
 
 /// The clear-meadow look: the meadow frames a screen and plain paper holds what a kid reads or taps.
 extension Theme {
-    /// Pale paper for the card a day sits on.
-    static let sheet = Color(red: 1.0, green: 0.980, blue: 0.941)
     static let cardRadius: CGFloat = 30
     static let cardShadow = Color(red: 0.24, green: 0.16, blue: 0).opacity(0.16)
     /// Soft pastels for a kid's initial, kept apart from the honey of a wrong answer and from any red.
@@ -93,11 +92,18 @@ extension Theme {
                                    Color(red: 0.81, green: 0.91, blue: 0.96)]
 }
 
+/// A skill's petal colour: the meadow and the day card colour a flower the same way, by its place in the graph.
+extension Theme {
+    static func petal(for id: String, in graph: SkillGraph) -> Color {
+        petals[(graph.skills.firstIndex { $0.id == id } ?? 0) % petals.count]
+    }
+}
+
 /// Plain paper over the meadow: one shape for the day card and, in later screens, the problem card.
 struct PaperCard: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.sheet)
+            .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.paper)
                 .shadow(color: Theme.cardShadow, radius: 14, y: 6))
     }
 }

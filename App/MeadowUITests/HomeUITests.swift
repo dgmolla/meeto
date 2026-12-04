@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home is the meadow: today's flower in view, the streak on top, one big button at the bottom.
+/// Home is the meadow: today's flower in view, kid faces and a greeting on top, one paper day card with the big button at the bottom.
 final class HomeUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -92,23 +92,22 @@ final class HomeUITests: XCTestCase {
         }
     }
 
-    /// The captain's approved redesign: only today's flower wears its name on the meadow; the card names it too.
-    func testOnlyTodaysFlowerIsNamedOnTheMeadowAndTheDayCardNamesIt() {
+    /// Approved redesign: the day card names today's flower and its caption, and the other flowers stay reachable.
+    func testDayCardNamesTodaysFlowerAndOtherFlowersKeepTheirLabels() {
         launch(["-uitest-report"])
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Today's flower"].exists, "the day card says which flower is today's")
-        XCTAssertTrue(app.buttons["flower-parts5"].firstMatch.exists, "every flower stays reachable for VoiceOver and a tap")
+        XCTAssertTrue(app.staticTexts["Parts of 5"].exists, "the day card names today's flower")
+        XCTAssertTrue(app.staticTexts["Today's flower"].exists)
+        XCTAssertEqual(app.buttons["flower-count20"].firstMatch.label, "Counting", "a flower that is not today's keeps its spoken name")
     }
 
-    /// The shared parts that later screens use: the bee's Help is a full target and buds read as a sentence.
+    /// The shared parts later screens use. AGENTS.md: a 44 pt target needs its frame inside the label, so the touch is
+    /// made off-center; at the smallest text size the word is narrowest.
     func testBeeHelpIsAFullTargetAndBudsReadAsProgress() {
-        launch(["-uitest-parts"])
+        launch(["-uitest-parts"] + TapTarget.smallestTextSize)
         let help = app.buttons["partsHelp"]
-        XCTAssertTrue(help.waitForExistence(timeout: 5))
-        TapTarget.assertFullFrame(help, in: app)
+        TapTarget.assertFullTarget(help, in: app) { app.staticTexts["helped"].waitForExistence(timeout: 2) }
         XCTAssertEqual(help.label, "Help from the bee")
         XCTAssertEqual(app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"].label : app.staticTexts["partsBuds"].label, "3 of 9 on the way to done")
-        help.tap()
-        XCTAssertTrue(app.staticTexts["helped"].waitForExistence(timeout: 2))
     }
 }

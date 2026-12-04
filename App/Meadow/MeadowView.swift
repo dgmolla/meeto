@@ -61,7 +61,7 @@ struct MeadowScene: View {
     }
 
     private func petal(for id: String) -> Color {
-        Theme.petals[(graph.skills.firstIndex { $0.id == id } ?? 0) % Theme.petals.count]
+        Theme.petal(for: id, in: graph)
     }
 
     var body: some View {
@@ -129,7 +129,7 @@ struct MeadowScene: View {
 
 /// The sky behind the scroll: a gradient, a sun, two soft clouds that drift and the same layered hills the kid screens use.
 /// It is laid out inside the safe area against the home controls: the sun sits below the top controls and the hill crests
-/// rise above the Next lesson panel.
+/// rise above the day card.
 struct MeadowSky: View {
     var topInset: CGFloat
     var bottomInset: CGFloat

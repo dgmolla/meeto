@@ -51,7 +51,7 @@ struct KidAvatar: View {
     var index: Int
     var chosen: Bool
     var body: some View {
-        Text(String(nickname.first.map { Character($0.uppercased()) } ?? "?"))
+        Text(nickname.prefix(1).uppercased())
             .roundedFont(19, .heavy).foregroundColor(Theme.ink)
             .frame(width: 44, height: 44)
             .background(Circle().fill(Theme.avatars[index % Theme.avatars.count]))

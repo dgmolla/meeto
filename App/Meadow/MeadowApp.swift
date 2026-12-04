@@ -172,7 +172,7 @@ struct RootView: View {
     }
 }
 
-/// Home is the meadow: today's flower in view, the streak on top and one big button at the bottom.
+/// Home is the meadow: today's flower in view, kid faces and a greeting on top, and one paper day card with the big button at the bottom.
 /// A device with no kid never reaches it: `OnboardingFlow` runs first.
 struct HomeView: View {
     var book: ProfileBook
@@ -223,7 +223,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer()
-                dayCard(profile: profile, today: today)
+                dayCard(profile: profile, today: today, graph: graph)
                     .padding(.horizontal, 12).padding(.bottom, 8)
             }
         }
@@ -231,7 +231,7 @@ struct HomeView: View {
 
     /// One paper card near the thumb: today's flower and the streak, then the big button.
     /// A kid with no placement yet gets "Let's see where you are" in the same place, never a lesson or invented progress.
-    private func dayCard(profile: ChildProfile, today: Skill?) -> some View {
+    private func dayCard(profile: ChildProfile, today: Skill?, graph: SkillGraph) -> some View {
         VStack(spacing: 12) {
             if let startError { Text(startError).roundedFont(15).foregroundColor(Theme.ink).multilineTextAlignment(.center) }
             if profile.needsPlacement {
@@ -239,8 +239,8 @@ struct HomeView: View {
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
             } else {
                 HStack(spacing: 12) {
-                    MiniBloom(petal: Theme.petals[1]).frame(width: 40, height: 40)
                     if let today {
+                        MiniBloom(petal: Theme.petal(for: today.id, in: graph)).frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
                             Text("Today's flower").roundedFont(14, .semibold).foregroundColor(Theme.muted)
@@ -287,7 +287,7 @@ struct HomeView: View {
     }
 }
 
-/// The streak at the top of the meadow: a small sun and "N days in a row". Zero reads gently; it never shows loss.
+/// The streak chip on the day card: a small sun and "N days"; VoiceOver hears "N days in a row". Zero reads gently; it never shows loss.
 struct StreakChip: View {
     var streak: Int
     private var text: String { streak == 0 ? "Start your streak" : "\(streak) \(streak == 1 ? "day" : "days") in a row" }
