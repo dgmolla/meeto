@@ -21,11 +21,11 @@ struct LaunchOptions {
     var autostart = false
     /// `-uitest-kids`: Maya plus two more kids, one with a long nickname, so the home kid row has work to do (UI tests and screenshots only).
     var moreKids = false
-    /// `-uitest-scroll top|bottom`: open the meadow scrolled to its top or bottom instead of today's flower (screenshots only).
+    /// `-uitest-scroll top|bottom`: open the meadow scrolled to its top or bottom instead of today's flower (UI tests and screenshots only).
     var meadowScroll: String?
     /// `-uitest-grown`: Maya has passed most skills, so the meadow is full of blooms (screenshots and the scroll measurement only).
     var grown = false
-    /// `-uitest-passed <n>`: Maya has passed the first n skills, and the next one is today's flower (screenshots only).
+    /// `-uitest-passed <n>`: Maya has passed the first n skills, and the next one is today's flower (UI tests and screenshots only).
     var passedCount: Int?
     /// `-uitest-placement`: open "let's see where you are" as soon as the app opens (screenshots only).
     var autoPlacement = false

@@ -103,6 +103,7 @@ final class HomeUITests: XCTestCase {
 
     /// Guards a bug fix: on an iPhone SE at the largest text size, today's flower pill cut its longest name to "tens and o…".
     /// It shares a row with two other flowers, so its pill is the narrowest; the whole name must show and stay above the day card.
+    /// It catches the cut only at SE width: on a wider phone such as the iPhone 17 Pro, two lines held the name at a smaller scale.
     func testTodaysLongestFlowerNameShowsWholeAboveTheDayCardAtTheLargestTextSize() {
         launch(["-uitest-passed", "13"] + GateLayoutUITests.largestTextSize)   // the 14th skill, place2, becomes today's flower
         let flower = app.buttons["flower-place2"].firstMatch
