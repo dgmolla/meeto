@@ -238,16 +238,11 @@ struct HomeView: View {
                 Button("Let's see where you are") { startPlacement() }
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
             } else {
-                HStack(spacing: 12) {
-                    if let today {
-                        MiniBloom(petal: Theme.petal(for: today.id, in: graph)).frame(width: 40, height: 40)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85).accessibilityIdentifier("dayCardFlower")
-                            Text("Today's flower").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    StreakChip(streak: profile.rewards.streak(today: AppClock.now))
+                let streak = StreakChip(streak: profile.rewards.streak(today: AppClock.now))
+                // "Start your streak" is wide: when it does not fit beside the flower's name it drops under it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 4); streak }
+                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 0) }; streak }
                 }
                 .padding(.horizontal, 4)
                 .accessibilityElement(children: .contain)
@@ -257,6 +252,16 @@ struct HomeView: View {
         }
         .padding(14)
         .paperCard()
+    }
+
+    @ViewBuilder private func flowerTitle(_ today: Skill?, graph: SkillGraph) -> some View {
+        if let today {
+            MiniBloom(petal: Theme.petal(for: today.id, in: graph)).frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85).accessibilityIdentifier("dayCardFlower")
+                Text("Today's flower").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+            }
+        }
     }
 
     /// One face per kid: at least 44 pt, the chosen kid ringed in green, nobody greyed out.
@@ -291,7 +296,7 @@ struct HomeView: View {
 struct StreakChip: View {
     var streak: Int
     private var text: String { streak == 0 ? "Start your streak" : "\(streak) \(streak == 1 ? "day" : "days") in a row" }
-    private var short: String { streak == 0 ? "Start" : "\(streak) \(streak == 1 ? "day" : "days")" }
+    private var short: String { streak == 0 ? "Start your streak" : "\(streak) \(streak == 1 ? "day" : "days")" }
     var body: some View {
         HStack(spacing: 6) {
             SunGlyph().frame(width: 26, height: 26)

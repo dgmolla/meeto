@@ -29,6 +29,7 @@ struct PartsSheet: View {
                 BudsBar(total: 9, done: 0).accessibilityIdentifier("partsBudsStart")
                 BeeHelpButton { helped = true }
                 Text(helped ? "helped" : "waiting").accessibilityIdentifier("partsHelpState")
+                // "ßam": uppercasing ß gives two letters, which once crashed the face; keep a name like it here.
                 HStack { ForEach(Array(["Maya", "ßam", "Aaliyah-Rose"].enumerated()), id: \.offset) { i, n in KidAvatar(nickname: n, index: i, chosen: i == 0) } }
                 Text("A paper card").roundedFont(20, .heavy).padding(24).paperCard()
             }.padding(20)
