@@ -81,6 +81,8 @@ make_fixture() { # builds $WORK (clone on main, equal to origin/main) and $ORIGI
   git -C "$WORK" checkout -q -b main
   mkdir -p "$WORK/App/Meadow.xcodeproj" "$WORK/scripts"
   cp "$REPO/App/Meadow.xcodeproj/project.pbxproj" "$WORK/App/Meadow.xcodeproj/"
+  # The tests assume the project is at build 2, whatever build the real project has reached.
+  sed -i.bak -E 's/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = 2;/' "$WORK/App/Meadow.xcodeproj/project.pbxproj" && rm "$WORK/App/Meadow.xcodeproj/project.pbxproj.bak"
   printf '#!/usr/bin/env bash\nexit "${STUB_VERIFY_RC:-0}"\n' > "$WORK/scripts/verify.sh"; chmod +x "$WORK/scripts/verify.sh"
   git -C "$WORK" add -A; git -C "$WORK" commit -q -m init; git -C "$WORK" push -q origin main 2>/dev/null
   : > "$LOG"; rm -f "$TMP/uploaded"
