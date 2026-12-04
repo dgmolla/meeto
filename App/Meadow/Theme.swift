@@ -81,3 +81,24 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
+
+/// The clear-meadow look: the meadow frames a screen and plain paper holds what a kid reads or taps.
+extension Theme {
+    /// Pale paper for the card a day sits on.
+    static let sheet = Color(red: 1.0, green: 0.980, blue: 0.941)
+    static let cardRadius: CGFloat = 30
+    static let cardShadow = Color(red: 0.24, green: 0.16, blue: 0).opacity(0.16)
+    /// Soft pastels for a kid's initial, kept apart from the honey of a wrong answer and from any red.
+    static let avatars: [Color] = [Color(red: 0.98, green: 0.78, blue: 0.76), Color(red: 0.85, green: 0.80, blue: 0.96),
+                                   Color(red: 0.81, green: 0.91, blue: 0.96)]
+}
+
+/// Plain paper over the meadow: one shape for the day card and, in later screens, the problem card.
+struct PaperCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.sheet)
+                .shadow(color: Theme.cardShadow, radius: 14, y: 6))
+    }
+}
+extension View { func paperCard() -> some View { modifier(PaperCard()) } }

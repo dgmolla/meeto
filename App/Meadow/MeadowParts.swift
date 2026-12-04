@@ -1,0 +1,79 @@
+import SwiftUI
+
+/// Progress as a row of buds that ends in a flower: no count and no timer, just how far along today is.
+/// `done` buds are lit, the next one is ringed, the rest are plain. It reads as "N of M" only to VoiceOver.
+struct BudsBar: View {
+    var total: Int
+    var done: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<max(total, 0), id: \.self) { i in
+                Capsule()
+                    .fill(i < done ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.50, green: 0.81, blue: 0.45), Color(red: 0.25, green: 0.60, blue: 0.33)], startPoint: .top, endPoint: .bottom))
+                                   : AnyShapeStyle(i == done ? Theme.greenSoft : Theme.tileEdge.opacity(0.35)))
+                    .overlay(Capsule().stroke(Theme.leafDark, lineWidth: i == done ? 2.5 : 0))
+                    .frame(height: 12)
+            }
+            MiniBloom(petal: Theme.petals[0]).frame(width: 28, height: 28)
+        }
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(min(done, total)) of \(total) on the way to done")
+    }
+}
+
+/// The bee as the help control: a honey pill with the guide's face and the word Help, a full 44 pt target.
+/// Its frame sits inside the label so the whole pill takes the touch.
+struct BeeHelpButton: View {
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                GuideView(size: 40, animated: false)
+                Text("Help").roundedFont(19, .heavy).foregroundColor(Theme.ink)
+            }
+            .padding(.leading, 6).padding(.trailing, 16)
+            .frame(minWidth: 44, minHeight: 56)
+            .background(Capsule().fill(Theme.butter).shadow(color: Theme.honeyEdge, radius: 0, y: 4))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Help from the bee")
+    }
+}
+
+/// A kid's face on the home screen: a pastel circle with the nickname's first letter.
+/// The chosen kid has a green ring; nobody is greyed out.
+struct KidAvatar: View {
+    var nickname: String
+    var index: Int
+    var chosen: Bool
+    var body: some View {
+        Text(String(nickname.first.map { Character($0.uppercased()) } ?? "?"))
+            .roundedFont(19, .heavy).foregroundColor(Theme.ink)
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(Theme.avatars[index % Theme.avatars.count]))
+            .overlay(Circle().stroke(chosen ? Theme.green : Color.white, lineWidth: chosen ? 3 : 2.5))
+            .shadow(color: Theme.sceneShadow, radius: 3, y: 2)
+    }
+}
+
+/// A small flower for the end of a bud row and the day card: six petals round a butter centre.
+struct MiniBloom: View {
+    var petal: Color
+    var body: some View {
+        GeometryReader { g in
+            let d = min(g.size.width, g.size.height)
+            ZStack {
+                ForEach(0..<6) { i in
+                    Ellipse().fill(petal).frame(width: d * 0.3, height: d * 0.42).offset(y: -d * 0.28).rotationEffect(.degrees(Double(i) * 60))
+                }
+                Circle().fill(Theme.butter).frame(width: d * 0.3, height: d * 0.3)
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}

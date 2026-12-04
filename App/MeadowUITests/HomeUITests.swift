@@ -14,7 +14,7 @@ final class HomeUITests: XCTestCase {
     func testHomeShowsTheMeadowTheStreakAndNextLessonWithoutScrolling() {
         launch(["-uitest-report"])
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["homeStart"].label, "Next lesson")
+        XCTAssertEqual(app.buttons["homeStart"].label, "Let's go")
         XCTAssertTrue(app.buttons["homeStart"].isHittable, "the big button is on screen, not below the fold")
         let streak = app.otherElements["streakLabel"].exists ? app.otherElements["streakLabel"] : app.staticTexts["streakLabel"]
         XCTAssertTrue(streak.waitForExistence(timeout: 3))
@@ -90,5 +90,25 @@ final class HomeUITests: XCTestCase {
         TapTarget.assertFullTarget(app.buttons["homeGrownUps"], in: app, picture: "lessons-unavailable") {
             app.staticTexts["gateTitle"].waitForExistence(timeout: 3)
         }
+    }
+
+    /// The captain's approved redesign: only today's flower wears its name on the meadow; the card names it too.
+    func testOnlyTodaysFlowerIsNamedOnTheMeadowAndTheDayCardNamesIt() {
+        launch(["-uitest-report"])
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Today's flower"].exists, "the day card says which flower is today's")
+        XCTAssertTrue(app.buttons["flower-parts5"].firstMatch.exists, "every flower stays reachable for VoiceOver and a tap")
+    }
+
+    /// The shared parts that later screens use: the bee's Help is a full target and buds read as a sentence.
+    func testBeeHelpIsAFullTargetAndBudsReadAsProgress() {
+        launch(["-uitest-parts"])
+        let help = app.buttons["partsHelp"]
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        TapTarget.assertFullFrame(help, in: app)
+        XCTAssertEqual(help.label, "Help from the bee")
+        XCTAssertEqual(app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"].label : app.staticTexts["partsBuds"].label, "3 of 9 on the way to done")
+        help.tap()
+        XCTAssertTrue(app.staticTexts["helped"].waitForExistence(timeout: 2))
     }
 }

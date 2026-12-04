@@ -6,7 +6,7 @@ struct MeadowApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if LaunchOptions.current.bees { BeeSheet() } else { RootView() }
+            if LaunchOptions.current.bees { BeeSheet() } else if LaunchOptions.current.parts { PartsSheet() } else { RootView() }
             #else
             RootView()
             #endif
@@ -193,8 +193,9 @@ struct HomeView: View {
     }
 
     private func meadowHome(graph: SkillGraph, profile: ChildProfile) -> some View {
-        ZStack {
-            MeadowScene(graph: graph, profile: profile, grew: grew, topInset: book.profiles.count > 1 ? 118 : 96, bottomInset: 132)
+        let today = graph.todaySkill(for: profile, now: AppClock.now)
+        return ZStack {
+            MeadowScene(graph: graph, profile: profile, grew: grew, topInset: book.profiles.count > 1 ? 122 : 100, bottomInset: profile.needsPlacement ? 140 : 214)
             // A soft fade so the scene slides under the status bar and the controls instead of colliding with them.
             VStack {
                 LinearGradient(colors: [Theme.skyTop, Theme.skyTop.opacity(0)], startPoint: .top, endPoint: .bottom)
@@ -204,7 +205,9 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 VStack(spacing: 8) {
                     HStack(alignment: .center) {
-                        StreakChip(streak: profile.rewards.streak(today: AppClock.now))
+                        if book.profiles.count > 1 {
+                            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { profileButtons }.padding(.vertical, 4).padding(.horizontal, 2) }
+                        }
                         Spacer(minLength: 8)
                         Button { grownUps() } label: {
                             Text("Grown-ups").padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -213,46 +216,55 @@ struct HomeView: View {
                             .background(Capsule().fill(Color.white.opacity(0.7)))
                             .accessibilityIdentifier("homeGrownUps")
                     }
-                    if book.profiles.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { profileButtons }.padding(.vertical, 4).padding(.horizontal, 2) }
-                    } else {
-                        Text("Hi, \(profile.nickname)!").roundedFont(18, .heavy).foregroundColor(Theme.ink)
-                            .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Theme.paper.opacity(0.9)))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("hiName")
-                    }
+                    Text("Hi, \(profile.nickname)!").roundedFont(18, .heavy).foregroundColor(Theme.ink)
+                        .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Theme.paper.opacity(0.9)))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("hiName")
                 }
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer()
-                VStack(spacing: 8) {
-                    if let startError { Text(startError).roundedFont(15).foregroundColor(Theme.ink).multilineTextAlignment(.center) }
-                    if profile.needsPlacement {
-                        // A new kid starts with "let's see where you are", never a test and never invented progress.
-                        Button("Let's see where you are") { startPlacement() }
-                            .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
-                    } else {
-                        Button("Next lesson") { start() }
-                            .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homeStart")
-                    }
-                }
-                .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
-                .background(LinearGradient(colors: [Theme.hillFar.opacity(0), Theme.hillFar.opacity(0.95)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom))
+                dayCard(profile: profile, today: today)
+                    .padding(.horizontal, 12).padding(.bottom, 8)
             }
         }
     }
 
-    /// One chip per kid: a capsule at least 44 pt tall that is as wide as its nickname needs, never stretched or squashed
-    /// inside the row. The chosen kid is green-edged and bold; nothing is greyed out.
+    /// One paper card near the thumb: today's flower and the streak, then the big button.
+    /// A kid with no placement yet gets "Let's see where you are" in the same place, never a lesson or invented progress.
+    private func dayCard(profile: ChildProfile, today: Skill?) -> some View {
+        VStack(spacing: 12) {
+            if let startError { Text(startError).roundedFont(15).foregroundColor(Theme.ink).multilineTextAlignment(.center) }
+            if profile.needsPlacement {
+                Button("Let's see where you are") { startPlacement() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
+            } else {
+                HStack(spacing: 12) {
+                    MiniBloom(petal: Theme.petals[1]).frame(width: 40, height: 40)
+                    if let today {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
+                            Text("Today's flower").roundedFont(14, .semibold).foregroundColor(Theme.muted)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    StreakChip(streak: profile.rewards.streak(today: AppClock.now))
+                }
+                .padding(.horizontal, 4)
+                .accessibilityElement(children: .contain)
+                Button("Let's go") { start() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homeStart")
+            }
+        }
+        .padding(14)
+        .paperCard()
+    }
+
+    /// One face per kid: at least 44 pt, the chosen kid ringed in green, nobody greyed out.
     @ViewBuilder private var profileButtons: some View {
-        ForEach(book.profiles) { p in
+        ForEach(Array(book.profiles.enumerated()), id: \.element.id) { i, p in
             let chosen = p.id == book.activeId
             Button { select(p.id) } label: {
-                Text(p.nickname).roundedFont(16, chosen ? .heavy : .bold).foregroundColor(Theme.ink)
-                    .lineLimit(1).fixedSize()
-                    .padding(.horizontal, 18).frame(minWidth: 64, minHeight: 44)
-                    .background(Capsule().fill(chosen ? Theme.greenSoft : Theme.paper))
-                    .overlay(Capsule().stroke(chosen ? Theme.green : Theme.tileEdge, lineWidth: chosen ? 2.5 : 1.5))
-                    .shadow(color: Theme.sceneShadow, radius: 3, y: 2)
+                KidAvatar(nickname: p.nickname, index: i, chosen: chosen).frame(minWidth: 44, minHeight: 44).contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(p.nickname).accessibilityValue(chosen ? "selected" : "")
@@ -279,13 +291,14 @@ struct HomeView: View {
 struct StreakChip: View {
     var streak: Int
     private var text: String { streak == 0 ? "Start your streak" : "\(streak) \(streak == 1 ? "day" : "days") in a row" }
+    private var short: String { streak == 0 ? "Start" : "\(streak) \(streak == 1 ? "day" : "days")" }
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             SunGlyph().frame(width: 26, height: 26)
-            Text(text).roundedFont(16, .heavy).foregroundColor(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(short).roundedFont(16, .heavy).foregroundColor(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 12).frame(minHeight: 44)
-        .background(Capsule().fill(Theme.paper).shadow(color: .black.opacity(0.1), radius: 4, y: 2))
+        .background(Capsule().fill(Color(red: 1, green: 0.957, blue: 0.824)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
         .accessibilityIdentifier("streakLabel")

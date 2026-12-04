@@ -252,11 +252,14 @@ struct FlowerNode: View {
             if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
             FlowerArt(state: state, petal: petal, phase: phase).frame(width: 74, height: 96)
                 .scaleEffect(pop, anchor: .bottom)
-            Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
-                .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+            // Only today's flower wears its name; the others stay clean and say theirs on a tap.
+            if isToday {
+                Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+            }
         }
         // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
         // Switching kids passes no growth, so it pops nothing.

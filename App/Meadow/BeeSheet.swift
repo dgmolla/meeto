@@ -17,4 +17,22 @@ struct BeeSheet: View {
         }
     }
 }
+
+/// Debug only: the shared look's parts on the meadow sky, at the default and a half-done state.
+struct PartsSheet: View {
+    @State private var helped = false
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Theme.skyTop, Theme.skyLow], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 24) {
+                BudsBar(total: 9, done: 3).accessibilityIdentifier("partsBuds")
+                BudsBar(total: 9, done: 0).accessibilityIdentifier("partsBudsStart")
+                BeeHelpButton { helped = true }.accessibilityIdentifier("partsHelp")
+                Text(helped ? "helped" : "waiting").accessibilityIdentifier("partsHelpState")
+                HStack { ForEach(Array(["Maya", "Leo", "Aaliyah-Rose"].enumerated()), id: \.offset) { i, n in KidAvatar(nickname: n, index: i, chosen: i == 0) } }
+                Text("A paper card").roundedFont(20, .heavy).padding(24).paperCard()
+            }.padding(20)
+        }
+    }
+}
 #endif
