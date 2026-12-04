@@ -122,10 +122,13 @@ final class PlacementUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["placementDoneTitle"].waitForExistence(timeout: 5)); shot("pl4-done")
         app.buttons["placementDone"].tap()
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 5)); shot("pl5-meadow")
-        app.terminate(); app.launch()
+        app.terminate()
+        // Relaunch without -uitest-reset and -uitest-noprofiles: they wipe Leo, and an app with no kids opens on first-run welcome.
+        app.launchArguments = ["-uitest-silent", "-uitest-seed", "5"]
+        app.launch()
+        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: 5), "the relaunch keeps Leo, so it opens on home")
         app.buttons["homeGrownUps"].tap()
-        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
-        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        app.buttons["\(nums[0] * nums[1])"].tap()
+        FirstRun.passGate(app)
+        XCTAssertTrue(app.buttons["open-Leo"].waitForExistence(timeout: 5), "Leo is still there for the grown-up after the relaunch")
     }
 }
