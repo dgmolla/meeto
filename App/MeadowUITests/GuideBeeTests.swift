@@ -1,6 +1,6 @@
 import XCTest
 
-/// The guide bee keeps its VoiceOver label and stays one accessibility element at every size it is drawn at (STEERING PR 9).
+/// The guide bee keeps its VoiceOver label and stays one accessibility element at every size it is drawn at.
 final class GuideBeeTests: XCTestCase {
     func testTheBeeIsOneLabelledElementAtEverySize() {
         continueAfterFailure = false

@@ -77,16 +77,15 @@ struct GuideView: View {
                 face
             }
             .offset(y: moving ? (hover ? -size * 0.025 : size * 0.025) : 0)
+            .animation(moving ? .easeInOut(duration: 1.5).repeatForever(autoreverses: true) : nil, value: hover)
         }
         .frame(width: size, height: size)
-        .animation(moving ? .easeInOut(duration: 1.5).repeatForever(autoreverses: true) : nil, value: hover)
-        .animation(moving ? .easeInOut(duration: 0.14).repeatForever(autoreverses: true) : nil, value: flutter)
         .onAppear { if moving { hover = true; flutter = true } }
         .onChange(of: moving) { now in hover = now; flutter = now; if !now { blink = false } }
         .task(id: moving) {
             guard moving else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64.random(in: 2_500_000_000...5_000_000_000))
+                do { try await Task.sleep(nanoseconds: UInt64.random(in: 2_500_000_000...5_000_000_000)) } catch { return }
                 withAnimation(.easeInOut(duration: 0.08)) { blink = true }
                 try? await Task.sleep(nanoseconds: 140_000_000)
                 withAnimation(.easeInOut(duration: 0.1)) { blink = false }
@@ -109,6 +108,7 @@ struct GuideView: View {
             .frame(width: size * 0.3, height: size * 0.42)
             .offset(y: -size * 0.21)
             .rotationEffect(.degrees(turn))
+            .animation(moving ? .easeInOut(duration: 0.14).repeatForever(autoreverses: true) : nil, value: flutter)
             .offset(x: size * dx, y: -size * 0.12)
     }
 
