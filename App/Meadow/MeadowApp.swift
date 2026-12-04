@@ -186,6 +186,8 @@ struct HomeView: View {
     var start: () -> Void
     var startPlacement: () -> Void
     var grownUps: () -> Void
+    /// The day card's measured height: the meadow keeps that much room under it, so a taller card (large text, a wrapped chip) never hides the lowest flower.
+    @State private var cardHeight: CGFloat = 214
 
     var body: some View {
         Group {
@@ -197,7 +199,7 @@ struct HomeView: View {
     private func meadowHome(graph: SkillGraph, profile: ChildProfile) -> some View {
         let today = graph.todaySkill(for: profile, now: AppClock.now)
         return ZStack {
-            MeadowScene(graph: graph, profile: profile, grew: grew, topInset: book.profiles.count > 1 ? 122 : 100, bottomInset: profile.needsPlacement ? 140 : 214)
+            MeadowScene(graph: graph, profile: profile, grew: grew, topInset: book.profiles.count > 1 ? 122 : 100, bottomInset: cardHeight + 8)
             // A soft fade so the scene slides under the status bar and the controls instead of colliding with them.
             VStack {
                 LinearGradient(colors: [Theme.skyTop, Theme.skyTop.opacity(0)], startPoint: .top, endPoint: .bottom)
@@ -226,6 +228,8 @@ struct HomeView: View {
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer()
                 dayCard(profile: profile, today: today, graph: graph)
+                    .background(GeometryReader { g in Color.clear.preference(key: CardHeightKey.self, value: g.size.height) })
+                    .onPreferenceChange(CardHeightKey.self) { cardHeight = $0 }
                     .padding(.horizontal, 12).padding(.bottom, 8)
             }
         }
@@ -298,6 +302,11 @@ struct HomeView: View {
                 .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
         }
     }
+}
+
+private struct CardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// The streak chip on the day card: a small sun and "N days"; VoiceOver hears "N days in a row". Zero reads gently; it never shows loss.

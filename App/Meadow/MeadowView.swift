@@ -102,14 +102,22 @@ struct MeadowScene: View {
                         .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("scene-bottom") }
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear {
-                        let edge = LaunchOptions.current.meadowScroll
-                        if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
-                        else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
-                        else if let today { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: 0.5)) } }
-                    }
+                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height) }
+                    // The card under the meadow can change height (large text, a wrapped chip): centre today's flower in what is still visible.
+                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height) }
                 }
             }
+        }
+    }
+
+    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat) {
+        let edge = LaunchOptions.current.meadowScroll
+        if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
+        else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
+        else if today != nil {
+            // The visible band runs from under the controls to the top of the card, so its middle is not the screen's middle.
+            let y = viewport > 0 ? (topInset + viewport - bottomInset) / 2 / viewport : 0.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: min(max(y, 0.2), 0.8))) }
         }
     }
 

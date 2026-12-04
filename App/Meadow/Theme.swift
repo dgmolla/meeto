@@ -74,6 +74,7 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundColor(foreground)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(
                 RoundedRectangle(cornerRadius: 32, style: .continuous).fill(fill)
