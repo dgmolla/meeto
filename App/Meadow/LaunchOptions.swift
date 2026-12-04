@@ -25,6 +25,8 @@ struct LaunchOptions {
     var meadowScroll: String?
     /// `-uitest-grown`: Maya has passed most skills, so the meadow is full of blooms (screenshots and the scroll measurement only).
     var grown = false
+    /// `-uitest-passed <n>`: Maya has passed the first n skills, so today's flower is a later one (screenshots only).
+    var passedCount: Int?
     /// `-uitest-placement`: open "let's see where you are" as soon as the app opens (screenshots only).
     var autoPlacement = false
     /// `-uitest-bees`: show only the guide bee at 26, 52 and 110 pt (screenshots and the bee test only).
@@ -62,6 +64,7 @@ struct LaunchOptions {
         o.bees = args.contains("-uitest-bees")
         o.parts = args.contains("-uitest-parts")
         o.moreKids = args.contains("-uitest-kids")
+        if let i = args.firstIndex(of: "-uitest-passed"), i + 1 < args.count { o.passedCount = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }

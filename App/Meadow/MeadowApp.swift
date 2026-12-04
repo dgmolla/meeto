@@ -80,8 +80,9 @@ struct RootView: View {
                 try? book.add(nickname: "Leo", ageGuess: 6)
                 try? book.add(nickname: "Aaliyah-Rose", ageGuess: 8)
             }
-            if options.grown, var maya = book.profiles.first(where: { $0.nickname == "Maya" }), let graph {
-                for (i, skill) in graph.skills.enumerated() where i < graph.skills.count - 2 {
+            if options.grown || options.passedCount != nil, var maya = book.profiles.first(where: { $0.nickname == "Maya" }), let graph {
+                let passed = options.passedCount ?? graph.skills.count - 2
+                for (i, skill) in graph.skills.enumerated() where i < passed {
                     maya.records[skill.id] = SkillRecord(state: i % 3 == 0 ? .mastered : .passedAlone, lastCheck: Date(), reviewDue: Date().addingTimeInterval(30 * 86_400))
                 }
                 try? book.update(maya)
@@ -239,10 +240,16 @@ struct HomeView: View {
                     .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("homePlacement")
             } else {
                 let streak = StreakChip(streak: profile.rewards.streak(today: AppClock.now))
-                // "Start your streak" is wide: when it does not fit beside the flower's name it drops under it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 4); streak }
-                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 0) }; streak }
+                Group {
+                    if today == nil {
+                        streak.frame(maxWidth: .infinity, alignment: .leading)   // no flower to name: the chip leads the card, not floats at its right edge
+                    } else {
+                        // "Start your streak" is wide: when it does not fit beside the flower's name it drops under it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 4); streak }
+                            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 12) { flowerTitle(today, graph: graph); Spacer(minLength: 0) }; streak }
+                        }
+                    }
                 }
                 .padding(.horizontal, 4)
                 .accessibilityElement(children: .contain)
