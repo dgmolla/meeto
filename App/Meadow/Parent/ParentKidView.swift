@@ -248,7 +248,8 @@ struct PlanEditorView: View {
         }
     }
 
-    /// Under its title the two times stay on one line where they fit (an iPad) and stack where they do not (an iPhone).
+    /// At the accessibility sizes the two times stay on one line where they fit (an iPad) and stack where they do not (an
+    /// iPhone). At the standard sizes they always stay on one line, beside or under the title.
     @ViewBuilder private var quietHours: some View {
         let start = DatePicker("Quiet hours start", selection: binding(\.quietStart), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietStart")
         let end = DatePicker("Quiet hours end", selection: binding(\.quietEnd), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planQuietEnd")
