@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home is the meadow: today's flower in view, the streak on top, one big button at the bottom.
+/// Home is the meadow: today's flower in view, kid faces and a greeting on top, one paper day card with the big button at the bottom.
 final class HomeUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -14,7 +14,7 @@ final class HomeUITests: XCTestCase {
     func testHomeShowsTheMeadowTheStreakAndNextLessonWithoutScrolling() {
         launch(["-uitest-report"])
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["homeStart"].label, "Next lesson")
+        XCTAssertEqual(app.buttons["homeStart"].label, "Let's go")
         XCTAssertTrue(app.buttons["homeStart"].isHittable, "the big button is on screen, not below the fold")
         let streak = app.otherElements["streakLabel"].exists ? app.otherElements["streakLabel"] : app.staticTexts["streakLabel"]
         XCTAssertTrue(streak.waitForExistence(timeout: 3))
@@ -90,5 +90,24 @@ final class HomeUITests: XCTestCase {
         TapTarget.assertFullTarget(app.buttons["homeGrownUps"], in: app, picture: "lessons-unavailable") {
             app.staticTexts["gateTitle"].waitForExistence(timeout: 3)
         }
+    }
+
+    /// Approved redesign: the day card names today's flower and its caption, and the other flowers stay reachable.
+    func testDayCardNamesTodaysFlowerAndOtherFlowersKeepTheirLabels() {
+        launch(["-uitest-report"])
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["dayCardFlower"].label, "Parts of 5", "the day card names today's flower")
+        XCTAssertTrue(app.staticTexts["Today's flower"].exists)
+        XCTAssertEqual(app.buttons["flower-count20"].firstMatch.label, "Counting", "a flower that is not today's keeps its spoken name")
+    }
+
+    /// The shared parts later screens use. AGENTS.md: a 44 pt target needs its frame inside the label, so the touch is
+    /// made off-center; at the smallest text size the word is narrowest.
+    func testBeeHelpIsAFullTargetAndBudsReadAsProgress() {
+        launch(["-uitest-parts"] + TapTarget.smallestTextSize)
+        let help = app.buttons["helpButton"]
+        TapTarget.assertFullTarget(help, in: app) { app.staticTexts["helped"].waitForExistence(timeout: 2) }
+        XCTAssertEqual(help.label, "Help from the bee")
+        XCTAssertEqual(app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"].label : app.staticTexts["partsBuds"].label, "3 of 9 on the way to done")
     }
 }

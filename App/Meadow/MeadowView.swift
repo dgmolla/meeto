@@ -61,7 +61,7 @@ struct MeadowScene: View {
     }
 
     private func petal(for id: String) -> Color {
-        Theme.petals[(graph.skills.firstIndex { $0.id == id } ?? 0) % Theme.petals.count]
+        Theme.petal(for: id, in: graph)
     }
 
     var body: some View {
@@ -102,14 +102,22 @@ struct MeadowScene: View {
                         .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("scene-bottom") }
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear {
-                        let edge = LaunchOptions.current.meadowScroll
-                        if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
-                        else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
-                        else if let today { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: 0.5)) } }
-                    }
+                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height) }
+                    // The card under the meadow can change height (large text, a wrapped chip): centre today's flower in what is still visible.
+                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height) }
                 }
             }
+        }
+    }
+
+    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat) {
+        let edge = LaunchOptions.current.meadowScroll
+        if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
+        else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
+        else if today != nil {
+            // The visible band runs from under the controls to the top of the card, so its middle is not the screen's middle.
+            let y = viewport > 0 ? (topInset + viewport - bottomInset) / 2 / viewport : 0.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: min(max(y, 0.2), 0.8))) }
         }
     }
 
@@ -129,7 +137,7 @@ struct MeadowScene: View {
 
 /// The sky behind the scroll: a gradient, a sun, two soft clouds that drift and the same layered hills the kid screens use.
 /// It is laid out inside the safe area against the home controls: the sun sits below the top controls and the hill crests
-/// rise above the Next lesson panel.
+/// rise above the day card.
 struct MeadowSky: View {
     var topInset: CGFloat
     var bottomInset: CGFloat
@@ -252,11 +260,14 @@ struct FlowerNode: View {
             if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
             FlowerArt(state: state, petal: petal, phase: phase).frame(width: 74, height: 96)
                 .scaleEffect(pop, anchor: .bottom)
-            Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
-                .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+            // Only today's flower wears its name; the others stay clean and say theirs on a tap.
+            if isToday {
+                Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)   // long names wrap instead of colliding
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+            }
         }
         // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
         // Switching kids passes no growth, so it pops nothing.

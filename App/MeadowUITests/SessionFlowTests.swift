@@ -339,7 +339,7 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons["flower-make10"].firstMatch.value as? String, "current")
         app.buttons["flower-make10"].firstMatch.tap()
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.exists, "tapping a flower does not start a lesson")
-        XCTAssertTrue(app.buttons["homeStart"].exists, "the home is the meadow, with Next lesson at the bottom")
+        XCTAssertTrue(app.buttons["homeStart"].exists, "the home is the meadow, with Let's go at the bottom")
         XCTAssertFalse(app.buttons["startButton"].exists, "tapping a flower never starts a lesson")
     }
 
