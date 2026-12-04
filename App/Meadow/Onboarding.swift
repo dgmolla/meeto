@@ -106,8 +106,11 @@ private struct FirstKidForm: View {
                     .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
                     .accessibilityIdentifier("formBack")
             }
-            .padding(24)
+            .padding([.horizontal, .bottom], 24)
         }
+        // The top margin sits outside the scroll view: one that meets the top of the safe area draws what it scrolls under
+        // the clock and battery.
+        .padding(.top, 24)
         .scrollDismissesKeyboard(.interactively)   // the Save button can be reached on a small phone with the keyboard up
         .foregroundColor(Theme.ink)
         .readableWidth()
