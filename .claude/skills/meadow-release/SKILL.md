@@ -43,7 +43,7 @@ A real run, in order, stopping at the first failure:
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
 5. **Upload** with `asc builds upload --wait`.
 6. **Wait for `VALID`.** `INVALID` or `FAILED` stops the run.
-7. **Encryption flag:** set only if App Store Connect has none. Until the project's Info.plist declares the key (a separate change), expect the script to set it; the receipt says which case happened.
+7. **Encryption flag:** set only if App Store Connect has none. The app's Info.plist declares the key (no non-exempt encryption), so a processed build normally already carries it and the script sets nothing; the receipt says which case happened.
 8. **Internal group:** add the build to the internal group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides, but the lookup only accepts internal groups). A missing or external group stops the run; the script never creates groups or testers.
 9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`.
 
