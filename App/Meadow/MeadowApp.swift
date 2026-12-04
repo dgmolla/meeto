@@ -242,7 +242,7 @@ struct HomeView: View {
                     if let today {
                         MiniBloom(petal: Theme.petal(for: today.id, in: graph)).frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85)
+                            Text(today.kidName).roundedFont(20, .heavy).foregroundColor(Theme.ink).lineLimit(2).minimumScaleFactor(0.85).accessibilityIdentifier("dayCardFlower")
                             Text("Today's flower").roundedFont(14, .semibold).foregroundColor(Theme.muted)
                         }
                     }

@@ -96,7 +96,7 @@ final class HomeUITests: XCTestCase {
     func testDayCardNamesTodaysFlowerAndOtherFlowersKeepTheirLabels() {
         launch(["-uitest-report"])
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Parts of 5"].exists, "the day card names today's flower")
+        XCTAssertEqual(app.staticTexts["dayCardFlower"].label, "Parts of 5", "the day card names today's flower")
         XCTAssertTrue(app.staticTexts["Today's flower"].exists)
         XCTAssertEqual(app.buttons["flower-count20"].firstMatch.label, "Counting", "a flower that is not today's keeps its spoken name")
     }
