@@ -25,23 +25,30 @@ struct StageScreen<Art: View, Foot: View>: View {
     var lineID: String
     /// Shows the speaker beside the line; it reads the title and then the line.
     var speaks = true
-    /// The picture rests on the hills just above the card (a mound of soil) instead of floating mid-sky.
+    /// The picture rests on a hill above the card (a mound of soil) instead of floating mid-sky.
     var grounded = false
     @ViewBuilder var art: Art
     @ViewBuilder var foot: Foot
 
-    /// The card's measured height: the hills rise above it, as on the home screen, at every text size.
+    /// The card's measured height: the hills are placed from it at every text size.
     @State private var cardHeight: CGFloat = 260
+    /// MeadowSky puts the foot of the hills 80 pt below the room it reserves, so their tallest crest clears that room by only
+    /// about 80 pt. This lifts them so the crests, and the mound resting on one, show well above the card.
+    private let hillLift: CGFloat = 70
 
     var body: some View {
-        ZStack {
-            MeadowSky(topInset: 40, bottomInset: cardHeight + 8).ignoresSafeArea()
-            // A screen that does not scroll squeezes its text once it is taller than the phone (the largest text size on
-            // an iPhone SE), so it scrolls then; the margin under the clock sits outside the scroll view.
-            ViewThatFits(in: .vertical) {
-                column
-                ScrollView { column }.padding(.top, 24)
+        GeometryReader { geo in
+            ZStack {
+                // The sky ignores the safe area, so the home-indicator inset is added to the room kept for the card.
+                MeadowSky(topInset: 40, bottomInset: cardHeight + 8 + geo.safeAreaInsets.bottom + hillLift).ignoresSafeArea()
+                // A screen that does not scroll squeezes its text once it is taller than the phone (the largest text size on
+                // an iPhone SE), so it scrolls then; the margin under the clock sits outside the scroll view.
+                ViewThatFits(in: .vertical) {
+                    column
+                    ScrollView { column }.padding(.top, 24)
+                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -49,7 +56,7 @@ struct StageScreen<Art: View, Foot: View>: View {
     private var column: some View {
         VStack(spacing: 0) {
             art.frame(maxWidth: .infinity, minHeight: 150).frame(maxHeight: .infinity, alignment: grounded ? .bottom : .center)
-                .padding(.bottom, grounded ? 28 : 0)
+                .padding(.bottom, grounded ? hillLift - 30 : 0)
             VStack(spacing: 14) {
                 Text(title).roundedFont(titleSize, .heavy).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

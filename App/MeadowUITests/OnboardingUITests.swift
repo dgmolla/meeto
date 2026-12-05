@@ -13,6 +13,7 @@ final class OnboardingUITests: XCTestCase {
 
     func shot(_ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { return }
+        Thread.sleep(forTimeInterval: 0.7)   // picture only: lets a chip finish its press fade so the shot shows its resting colour
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     }
