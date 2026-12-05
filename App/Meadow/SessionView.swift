@@ -104,7 +104,8 @@ struct TeachView: View {
 }
 
 /// The bee's line over a walkthrough. The page rests as one screen when it fits and scrolls when it does not, as at the
-/// largest text size on a small phone; the top margin is outside the scroll view so the page stops under the clock.
+/// largest text size on a small phone. Only the top margin is outside the scroll view, so the page stops under the clock;
+/// the side and bottom margins are inside it, because a scroll view clips what it draws (a card's shadow, a button's lower edge) at its own frame.
 /// A scroll view with a minimum height, not a fit test, so a longer caption on a later step never swaps the view and loses the step.
 struct WalkPage: View {
     var example: Item
@@ -119,10 +120,11 @@ struct WalkPage: View {
                     BeeSays("Watch me do one first.")
                     WalkthroughView(example: example, steps: steps, doneTitle: doneTitle, doneId: doneId, onDone: onDone)
                 }
+                .padding(.horizontal, 20).padding(.bottom, 20)
                 .frame(minHeight: geo.size.height)
             }
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+        .padding(.top, 12)
     }
 }
 
@@ -178,15 +180,20 @@ struct ItemScreen: View {
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
     /// it leaves, as on an iPhone SE or a 17 Pro, they scroll, starting at the top: the title shows when the sheet
     /// opens and the answers are one scroll away, because the kid may still answer while the sheet is open.
-    /// Without the sheet they stay one fixed page. A fit test there would pick the scroll at the largest text size
-    /// on an SE, where the page fits only by shrinking the equation.
+    /// Without the sheet they rest as one page and scroll only when they do not fit. A fit test there would pick the
+    /// scroll at the largest text size on an SE, where the page fits only by shrinking the equation.
     /// Neither version fades in or out: inside the session's animation the two cross-faded, so the problem dimmed
     /// as the sheet opened and showed twice as it closed.
     @ViewBuilder private var problemArea: some View {
         // The top margin is outside any scroll view, so a scrolling problem stops under the clock instead of passing beneath it.
         Group {
             if sheetTurn == nil {
-                problem.transition(.identity)
+                // A minimum-height scroll view, not a fit test: the page rests as one screen when it fits and scrolls
+                // when it does not, so answer tiles keep their full height instead of being squeezed on a small phone.
+                GeometryReader { geo in
+                    ScrollView { problem.frame(minHeight: geo.size.height) }
+                }
+                .transition(.identity)
             } else {
                 ViewThatFits(in: .vertical) {
                     problem

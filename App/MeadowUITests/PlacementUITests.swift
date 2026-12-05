@@ -4,10 +4,10 @@ import XCTest
 final class PlacementUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launchWithNewKid() {
+    func launchWithNewKid(_ extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"]
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"] + extra
         app.launch()
         FirstRun.addFirstKid(app, name: "Leo")
     }
@@ -29,6 +29,22 @@ final class PlacementUITests: XCTestCase {
             if tile.exists, (tile.label == "\(answer)") == correct { tile.tap(); return }
         }
         XCTFail("no choice found")
+    }
+
+    /// Placement shares the session's problem card and 92 pt answer tiles: at the largest text size the tiles keep their height and the last one is reachable.
+    func testAnswerTilesKeepTheirHeightAndStayReachableAtTheLargestTextSize() {
+        launchWithNewKid(GateLayoutUITests.largestTextSize)
+        XCTAssertTrue(app.buttons["placementStart"].waitForExistence(timeout: 5))
+        app.buttons["placementStart"].tap()
+        var count = 0
+        while !app.buttons["choice-3"].exists && count < 30 {
+            count += 1
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerItem(correct: true) }
+        }
+        XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached an item with four answers")
+        TapTarget.save(app, "placement-item-largest-text")
+        for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
+        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { true }
     }
 
     func assertNoSchoolWords(_ context: String) {

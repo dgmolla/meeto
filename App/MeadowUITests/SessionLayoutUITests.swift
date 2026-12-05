@@ -5,10 +5,10 @@ import XCTest
 final class SessionLayoutUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(_ extra: [String]) {
+    func launch(_ extra: [String], skill: String = "parts5", seed: Int = 1) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "1", "-uitest-skill", "parts5"] + extra
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "\(seed)", "-uitest-skill", skill] + extra
         app.launch()
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
         app.buttons["homeStart"].tap()
@@ -60,9 +60,19 @@ final class SessionLayoutUITests: XCTestCase {
         app.buttons["startButton"].tap()
         XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 5))
         TapTarget.save(app, "xxxl-teach")
-        while app.buttons["walkNext"].exists {
-            TapTarget.assertFullTarget(app.buttons["walkNext"], in: app) { true }
+        let steps = app.descendants(matching: .any)["walkSteps"]
+        var presses = 0
+        while app.buttons["walkNext"].exists && presses < 12 {
+            presses += 1
+            let before = steps.label
+            // Each press must move the walkthrough on, which a missed touch on a clipped button would not.
+            TapTarget.assertFullTarget(app.buttons["walkNext"], in: app) {
+                let end = Date().addingTimeInterval(3)
+                while Date() < end { if steps.label != before { return true }; usleep(100_000) }
+                return false
+            }
         }
+        XCTAssertLessThan(presses, 12, "the walkthrough ended")
         TapTarget.assertFullTarget(app.buttons["teachDone"], in: app) { app.buttons["teachDone"].waitForNonExistence(timeout: 3) }
         var count = 0
         while !app.buttons["choice-3"].exists && count < 12 {
@@ -80,7 +90,29 @@ final class SessionLayoutUITests: XCTestCase {
             let tile = app.buttons["choice-\(index)"]
             XCTAssertLessThanOrEqual(tile.frame.maxY, app.windows.firstMatch.frame.maxY, "answer \(index) is on the screen, not below it")
         }
-        XCTAssertGreaterThanOrEqual(app.buttons["hintButton"].frame.minY, 20, "Help stays below the clock")
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        XCTAssertTrue(statusBar.exists, "the status bar is found")
+        XCTAssertGreaterThanOrEqual(app.buttons["hintButton"].frame.minY, statusBar.frame.maxY, "Help stays below the clock")
         XCTAssertGreaterThanOrEqual(app.buttons["choice-0"].frame.height, 88, "answer tiles are 88 to 100 pt tall")
+    }
+
+    /// The tallest item (two ten-frames) on a small phone: the answer tiles keep their 88 pt or more and the last one can be reached.
+    func testTheTallestItemKeepsFullHeightAnswerTilesAtTheDefaultTextSize() {
+        launch([], skill: "add20", seed: 9)
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        app.buttons["startButton"].tap()
+        var count = 0
+        while !app.buttons["choice-3"].exists && count < 12 {
+            count += 1
+            guard app.staticTexts["equation"].waitForExistence(timeout: 3), let answer = ProblemReader.answer(app) else { break }
+            if app.buttons["checkTapped"].exists {
+                for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
+                app.buttons["checkTapped"].tap()
+            } else { app.buttons["\(answer)"].tap() }
+        }
+        XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached an item with four answers")
+        TapTarget.save(app, "default-item-add20")
+        for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
+        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { true }
     }
 }
