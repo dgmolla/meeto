@@ -75,10 +75,10 @@ final class GateLayoutUITests: XCTestCase {
                       "the whole question shows, = and ? included: \(shown)", file: file, line: line)
 
         // A choice is two digits in a tile half the gate wide, so reaching it is the risk; text recognition misread
-        // a whole "60" tile as "09", so the choices and Cancel are checked by place, not by reading.
-        for target in (0..<4).map({ app.buttons["gateChoice-\($0)"] }) + [app.buttons["gateCancel"]] {
-            bringIntoView(target, file: file, line: line)
-        }
+        // a whole "60" tile as "09", so the choices are checked by place, not by reading.
+        for target in (0..<4).map({ app.buttons["gateChoice-\($0)"] }) { bringIntoView(target, file: file, line: line) }
+        // Cancel sits in a bar above the gate's scroll view, so it never scrolls away.
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["gateCancel"].frame), "Cancel is on screen", file: file, line: line)
         TapTarget.assertFullFrame(app.buttons["gateCancel"], in: app, file: file, line: line)
         TapTarget.save(app, picture + "-end")
     }

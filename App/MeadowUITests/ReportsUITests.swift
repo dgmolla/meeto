@@ -4,10 +4,10 @@ import XCTest
 final class ReportsUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch() {
+    func launch(extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-report"]
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-report"] + extra
         app.launch()
     }
 
@@ -45,6 +45,35 @@ final class ReportsUITests: XCTestCase {
         XCTAssertTrue(label("monthlyStart").contains("Parts of 5"))
         XCTAssertTrue(label("monthlyPlan").count > 0)
         XCTAssertTrue(app.buttons["startRecheck"].exists, "a month has passed since placement")
+    }
+
+    /// Guards a review finding: the month sheet gets no text size cap, and the figure of skills done at the start and now
+    /// was one row that wrapped "start" and "skills" mid-word at the largest size. It stacks there and every word reads whole.
+    func testAtTheLargestTextSizeTheMonthFigureReadsWhole() {
+        launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openMayaPage()
+        app.buttons["openMonthly"].tap()
+        let figure = app.descendants(matching: .any).matching(identifier: "monthlyProgress").firstMatch
+        XCTAssertTrue(figure.waitForExistence(timeout: 5))
+        // Scrolled by its own scroll view's frame, the way the page shows it: under the bar above it is not on screen.
+        let page = app.scrollViews.containing(.staticText, identifier: "monthlyTitle").firstMatch
+        TapTarget.save(app, "month-figure-largest-top")
+        // A held drag moves the page a known distance; a slow swipe did not move this sheet at all.
+        func drag(from: CGFloat, to: CGFloat) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        for _ in 0..<4 where figure.frame.maxY > page.frame.maxY { drag(from: 0.7, to: 0.55) }
+        for _ in 0..<4 where figure.frame.minY < page.frame.minY { drag(from: 0.55, to: 0.7) }
+        TapTarget.save(app, "month-figure-largest")
+        XCTAssertGreaterThanOrEqual(figure.frame.minX, page.frame.minX, "the figure starts inside the page")
+        XCTAssertLessThanOrEqual(figure.frame.maxX, page.frame.maxX, "the figure ends inside the page")
+        XCTAssertTrue(page.frame.contains(figure.frame), "the figure shows whole inside the page: \(figure.frame) in \(page.frame)")
+        let read = ScreenText.lines(in: figure, of: app).joined(separator: " ")
+        for words in ["at the start", "now", "skills done on their own"] {
+            XCTAssertTrue(read.contains(words), "\"\(words)\" reads whole: \(read)")
+        }
     }
 
     func testTheKidNeverSeesTheComparisonOrTheReports() {

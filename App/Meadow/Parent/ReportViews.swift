@@ -8,26 +8,26 @@ struct WeeklyReportView: View {
     private var graph: SkillGraph? { try? SkillGraph.loadBundled() }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let graph {
-                    let r = WeeklyReport(profile: profile, graph: graph, now: AppClock.now)
-                    Text("\(r.name)'s week").roundedFont(28, .heavy).accessibilityIdentifier("weeklyTitle")
-                    WeekStrip(days: r.week)
+        if let graph {
+            let r = WeeklyReport(profile: profile, graph: graph, now: AppClock.now)
+            GrownUpPage(title: "\(r.name)'s week", titleID: "weeklyTitle", leading: nil,
+                        trailing: BarItem(label: "Done", id: "weeklyDone", emphasis: true, action: onClose)) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Done on \(r.daysDone) \(r.daysDone == 1 ? "day" : "days")\(r.restDays > 0 ? ". \(r.restDays) rest \(r.restDays == 1 ? "day" : "days")." : ".")")
-                        .roundedFont(18, .heavy).accessibilityIdentifier("weeklyDays")
-                    section("Practiced", r.practiced.isEmpty ? "No sessions this week." : r.practiced.joined(separator: ", "), id: "weeklyPracticed")
-                    section("Time and skills", timeAndSkills(r), id: "weeklyTime")
-                    section("Still shaky", r.shaky.isEmpty ? "Nothing shaky right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
-                    section("This week / next", "\(r.thisWeek) \(r.next)", id: "weeklyNext")
-                    section("Something to praise", "\"\(r.praise)\"", id: "weeklyPraise")
-                    Text("On this device only. Nothing here is shared.").roundedFont(13).foregroundColor(Theme.muted)
+                        .roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weeklyDays")
+                    WeekStrip(days: r.week)
                 }
-                Button("Done") { onClose() }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("weeklyDone")
+                .frame(maxWidth: .infinity, alignment: .leading).padding(16).paperCard(radius: 20)
+                section("Practiced", r.practiced.isEmpty ? "No sessions this week." : r.practiced.joined(separator: ", "), id: "weeklyPracticed")
+                section("Time and skills", timeAndSkills(r), id: "weeklyTime")
+                section("Still shaky", r.shaky.isEmpty ? "Nothing shaky right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
+                section("This week / next", "\(r.thisWeek) \(r.next)", id: "weeklyNext")
+                WarmNote(header: "Something to praise", text: "\"\(r.praise)\"", id: "weeklyPraise")
+                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
             }
-            .padding(20)
+        } else {
+            GrownUpPage(title: "This week", titleID: "weeklyTitle", leading: nil, trailing: BarItem(label: "Done", id: "weeklyDone", emphasis: true, action: onClose)) { EmptyView() }
         }
-        .foregroundColor(Theme.ink).readableWidth().background(Theme.cream.ignoresSafeArea())
     }
 
     private func timeAndSkills(_ r: WeeklyReport) -> String {
@@ -38,43 +38,64 @@ struct WeeklyReportView: View {
     }
 
     private func section(_ title: String, _ body: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).roundedFont(13, .bold).foregroundColor(Theme.muted)
-            Text(body).roundedFont(17, .semibold)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
+        SettingsGroup(header: title) { SettingsText(text: body, id: id) }
     }
 }
 
 /// The monthly conference view. For the grown-up only: the kid never sees how they compare with a school year.
 struct MonthlyReportView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var profile: ChildProfile
     var onRecheck: () -> Void
     var onClose: () -> Void
     private var graph: SkillGraph? { try? SkillGraph.loadBundled() }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let graph {
-                    let m = MonthlyReport(profile: profile, graph: graph, now: AppClock.now)
-                    Text("\(m.name)'s month").roundedFont(28, .heavy).accessibilityIdentifier("monthlyTitle")
-                    section("Compared with their school year (for you only)", levelText(m), id: "monthlyLevel")
-                    section("Where \(m.name) started", m.startedOn.map { s in m.startedWith.isEmpty ? s : "\(s). Done alone at the start: \(m.startedWith.joined(separator: ", "))." } ?? "Placement has not been done yet.", id: "monthlyStart")
-                    section("Now", nowText(m), id: "monthlyNow")
-                    if m.recheckAvailable || m.recheckGain != nil { recheckCard(m) }
-                    section("Plan for next month", m.planNextMonth.isEmpty ? "Reviewing what is solid." : m.planNextMonth.joined(separator: ", then "), id: "monthlyPlan")
-                    section("Something to talk about", m.talkAbout, id: "monthlyTalk")
-                    Text("On this device only. Nothing here is shared.").roundedFont(13).foregroundColor(Theme.muted)
-                }
-                Button("Done") { onClose() }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("monthlyDone")
+        if let graph {
+            let m = MonthlyReport(profile: profile, graph: graph, now: AppClock.now)
+            GrownUpPage(title: "\(m.name)'s month", titleID: "monthlyTitle", leading: nil,
+                        trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) {
+                skillsFigure(m)
+                section("Compared with their school year (for you only)", levelText(m), id: "monthlyLevel")
+                section("Where \(m.name) started", m.startedOn.map { s in m.startedWith.isEmpty ? s : "\(s). Done alone at the start: \(m.startedWith.joined(separator: ", "))." } ?? "Placement has not been done yet.", id: "monthlyStart")
+                section("Now", nowText(m), id: "monthlyNow")
+                if m.recheckAvailable || m.recheckGain != nil { recheckCard(m) }
+                section("Plan for next month", m.planNextMonth.isEmpty ? "Reviewing what is solid." : m.planNextMonth.joined(separator: ", then "), id: "monthlyPlan")
+                section("Something to talk about", m.talkAbout, id: "monthlyTalk")
+                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("monthlyFooter")
             }
-            .padding(20)
+        } else {
+            GrownUpPage(title: "This month", titleID: "monthlyTitle", leading: nil, trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) { EmptyView() }
         }
-        .foregroundColor(Theme.ink).readableWidth().background(Theme.cream.ignoresSafeArea())
+    }
+
+    /// Skills done alone, at the start and now: side by side at the standard text sizes, stacked at the accessibility sizes,
+    /// where this sheet gets no text size cap and one row would wrap its numbers and words mid-word.
+    @ViewBuilder private func skillsFigure(_ m: MonthlyReport) -> some View {
+        let start = figureNumber("\(m.passedAtStart)", "at the start", Theme.muted)
+        let now = figureNumber("\(m.passedNow)", "now", Theme.green)
+        let arrow = Image(systemName: typeSize.isAccessibilitySize ? "arrow.down" : "arrow.right")
+            .font(.system(size: 22, weight: .bold)).foregroundColor(Theme.green).accessibilityHidden(true)
+        let words = Text("skills done on their own").roundedFont(15, .semibold).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { start; arrow; now; words }
+            } else {
+                HStack(spacing: 16) { start; arrow; now; words; Spacer(minLength: 0) }
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).paperCard(radius: 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Skills done on their own: \(m.passedAtStart) at the start, \(m.passedNow) now")
+        .accessibilityIdentifier("monthlyProgress")
+    }
+
+    private func figureNumber(_ number: String, _ caption: String, _ color: Color) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
+        return layout {
+            Text(number).roundedFont(typeSize.isAccessibilitySize ? 28 : 40, .heavy).foregroundColor(color)
+            Text(caption).roundedFont(13, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func levelText(_ m: MonthlyReport) -> String {
@@ -92,30 +113,20 @@ struct MonthlyReportView: View {
     }
 
     @ViewBuilder private func recheckCard(_ m: MonthlyReport) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Same check, run again after 4 weeks").roundedFont(13, .bold).foregroundColor(Theme.muted)
+        SettingsGroup(header: "Same check, run again after 4 weeks",
+                      footer: m.recheckAvailable ? "A short, friendly check, the same as the first one. No hints, and never called a test." : nil) {
             if let gain = m.recheckGain {
-                Text(gain > 0 ? "\(m.name) can now do \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start." : "\(m.name) did about the same as at the start. Daily practice is still adding up.")
-                    .roundedFont(17, .semibold).accessibilityIdentifier("recheckGain")
+                SettingsText(text: gain > 0 ? "\(m.name) can now do \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start." : "\(m.name) did about the same as at the start. Daily practice is still adding up.", id: "recheckGain")
             }
             if m.recheckAvailable {
+                if m.recheckGain != nil { RowDivider() }
                 Button("Let's see how far you've come") { onRecheck() }
-                    .buttonStyle(PressableStyle()).roundedFont(18, .heavy).accessibilityIdentifier("startRecheck")
-                Text("A short, friendly check, the same as the first one. No hints, and never called a test.").roundedFont(13).foregroundColor(Theme.muted)
+                    .buttonStyle(FlatActionStyle(primary: true)).roundedFont(18, .heavy).padding(12).accessibilityIdentifier("startRecheck")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
     }
 
     private func section(_ title: String, _ body: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).roundedFont(13, .bold).foregroundColor(Theme.muted)
-            Text(body).roundedFont(17, .semibold)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
+        SettingsGroup(header: title) { SettingsText(text: body, id: id) }
     }
 }
