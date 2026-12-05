@@ -49,7 +49,7 @@ struct StageScreen<Art: View, Foot: View>: View {
     private var column: some View {
         VStack(spacing: 0) {
             art.frame(maxWidth: .infinity, minHeight: 150).frame(maxHeight: .infinity, alignment: grounded ? .bottom : .center)
-                .padding(.bottom, grounded ? 70 : 0)
+                .padding(.bottom, grounded ? 28 : 0)
             VStack(spacing: 14) {
                 Text(title).roundedFont(titleSize, .heavy).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
