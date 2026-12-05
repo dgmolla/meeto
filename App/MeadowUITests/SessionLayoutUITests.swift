@@ -96,8 +96,8 @@ final class SessionLayoutUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.buttons["choice-0"].frame.height, 88, "answer tiles are 88 to 100 pt tall")
     }
 
-    /// The tallest item (two ten-frames) on a small phone: the answer tiles keep their 88 pt or more, the last one can be
-    /// reached and pressed from the bottom of the page, and the next question then opens at its top, below the clock.
+    /// The tallest item (two ten-frames) on a small phone: the answer tiles keep their 88 pt or more, the page is scrolled
+    /// to its end and a right answer pressed from there, and the next question then opens at its top, below the clock.
     func testTheTallestItemKeepsFullHeightAnswerTilesAtTheDefaultTextSize() {
         launch([], skill: "add20", seed: 9)
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
@@ -119,6 +119,11 @@ final class SessionLayoutUITests: XCTestCase {
         let equation = app.staticTexts["equation"]
         let before = equation.label
         guard let answer = ProblemReader.answer(app) else { return XCTFail("the question could not be read") }
+        // Scrolled to its end first, so the next question can only open at its top if the page resets.
+        let page = app.scrollViews.containing(.button, identifier: "choice-3").firstMatch
+        let topBefore = app.descendants(matching: .any)["progressBar"].frame.minY
+        page.swipeUp(velocity: .fast)
+        XCTAssertLessThan(app.descendants(matching: .any)["progressBar"].frame.minY, topBefore - 10, "the page scrolled to its end")
         // The right answer's tile, pressed from wherever the page scrolls it to.
         let right = app.buttons.matching(NSPredicate(format: "label == %@", "\(answer)")).firstMatch
         TapTarget.assertFullTarget(right, in: app) { TapTarget.labelChanges(equation, from: before) }

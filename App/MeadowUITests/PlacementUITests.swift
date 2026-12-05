@@ -46,6 +46,10 @@ final class PlacementUITests: XCTestCase {
         for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
         let equation = app.staticTexts["equation"]
         let before = equation.label
+        // Scrolled to its end first, so the next question can only open at its top if the page resets.
+        let topBefore = app.descendants(matching: .any)["seedBar"].frame.minY
+        app.scrollViews.containing(.button, identifier: "choice-3").firstMatch.swipeUp(velocity: .fast)
+        XCTAssertLessThan(app.descendants(matching: .any)["seedBar"].frame.minY, topBefore - 10, "the page scrolled to its end")
         TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { TapTarget.labelChanges(equation, from: before) }
         let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
         let seed = app.descendants(matching: .any)["seedBar"]
