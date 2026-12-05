@@ -44,6 +44,7 @@ struct WeeklyReportView: View {
 
 /// The monthly conference view. For the grown-up only: the kid never sees how they compare with a school year.
 struct MonthlyReportView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var profile: ChildProfile
     var onRecheck: () -> Void
     var onClose: () -> Void
@@ -68,25 +69,33 @@ struct MonthlyReportView: View {
         }
     }
 
-    /// Skills done alone, at the start and now, side by side.
-    private func skillsFigure(_ m: MonthlyReport) -> some View {
-        HStack(spacing: 16) {
-            VStack(spacing: 2) {
-                Text("\(m.passedAtStart)").roundedFont(40, .heavy).foregroundColor(Theme.muted)
-                Text("at the start").roundedFont(13, .medium).foregroundColor(Theme.muted)
+    /// Skills done alone, at the start and now: side by side at the standard text sizes, stacked at the accessibility sizes,
+    /// where this sheet gets no text size cap and one row would wrap its numbers and words mid-word.
+    @ViewBuilder private func skillsFigure(_ m: MonthlyReport) -> some View {
+        let start = figureNumber("\(m.passedAtStart)", "at the start", Theme.muted)
+        let now = figureNumber("\(m.passedNow)", "now", Theme.green)
+        let arrow = Image(systemName: typeSize.isAccessibilitySize ? "arrow.down" : "arrow.right")
+            .font(.system(size: 22, weight: .bold)).foregroundColor(Theme.green).accessibilityHidden(true)
+        let words = Text("skills done on their own").roundedFont(15, .semibold).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { start; arrow; now; words }
+            } else {
+                HStack(spacing: 16) { start; arrow; now; words; Spacer(minLength: 0) }
             }
-            Image(systemName: "arrow.right").font(.system(size: 22, weight: .bold)).foregroundColor(Theme.green).accessibilityHidden(true)
-            VStack(spacing: 2) {
-                Text("\(m.passedNow)").roundedFont(40, .heavy).foregroundColor(Theme.green)
-                Text("now").roundedFont(13, .medium).foregroundColor(Theme.muted)
-            }
-            Text("skills done on their own").roundedFont(15, .semibold).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).paperCard(radius: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Skills done on their own: \(m.passedAtStart) at the start, \(m.passedNow) now")
         .accessibilityIdentifier("monthlyProgress")
+    }
+
+    private func figureNumber(_ number: String, _ caption: String, _ color: Color) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
+        return layout {
+            Text(number).roundedFont(typeSize.isAccessibilitySize ? 28 : 40, .heavy).foregroundColor(color)
+            Text(caption).roundedFont(13, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func levelText(_ m: MonthlyReport) -> String {
