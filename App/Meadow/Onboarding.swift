@@ -93,8 +93,13 @@ private struct FirstKidForm: View {
                         .accessibilityIdentifier("nicknameField")
                     note("Only a nickname. No real name needed.")
                     sectionLabel("Age").padding(.top, 10)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], spacing: 8) {
-                        ForEach(Array(ProfileBook.ageRange), id: \.self) { n in ageChip(n) }
+                    // Two rows of five in a plain grid, not a lazy one: every age exists when the page scrolls on a small phone.
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        ForEach(Array(stride(from: ProfileBook.ageRange.lowerBound, through: ProfileBook.ageRange.upperBound, by: 5)), id: \.self) { first in
+                            GridRow {
+                                ForEach(first..<min(first + 5, ProfileBook.ageRange.upperBound + 1), id: \.self) { n in ageChip(n) }
+                            }
+                        }
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
@@ -108,10 +113,8 @@ private struct FirstKidForm: View {
         }
         // Save stays under the page and rides above the keyboard, so a small phone can always reach it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 10) {
-                Button("Save") { save() }.buttonStyle(FlatButtonStyle()).roundedFont(20, .heavy)
-                    .accessibilityIdentifier("formSave")
-            }
+            Button("Save") { save() }.buttonStyle(FlatButtonStyle()).roundedFont(20, .heavy)
+                .accessibilityIdentifier("formSave")
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
             .background(Theme.cream)
         }

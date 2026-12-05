@@ -22,15 +22,20 @@ struct StageScreen<Art: View, Foot: View>: View {
     var titleID: String
     var titleSize: CGFloat = 30
     var line: String
-    var lineID = "stageLine"
+    var lineID: String
     /// Shows the speaker beside the line; it reads the title and then the line.
     var speaks = true
+    /// The picture rests on the hills just above the card (a mound of soil) instead of floating mid-sky.
+    var grounded = false
     @ViewBuilder var art: Art
     @ViewBuilder var foot: Foot
 
+    /// The card's measured height: the hills rise above it, as on the home screen, at every text size.
+    @State private var cardHeight: CGFloat = 260
+
     var body: some View {
         ZStack {
-            MeadowSky(topInset: 40, bottomInset: 150).ignoresSafeArea()
+            MeadowSky(topInset: 40, bottomInset: cardHeight + 8).ignoresSafeArea()
             // A screen that does not scroll squeezes its text once it is taller than the phone (the largest text size on
             // an iPhone SE), so it scrolls then; the margin under the clock sits outside the scroll view.
             ViewThatFits(in: .vertical) {
@@ -43,7 +48,8 @@ struct StageScreen<Art: View, Foot: View>: View {
 
     private var column: some View {
         VStack(spacing: 0) {
-            art.frame(maxWidth: .infinity, minHeight: 150).frame(maxHeight: .infinity)
+            art.frame(maxWidth: .infinity, minHeight: 150).frame(maxHeight: .infinity, alignment: grounded ? .bottom : .center)
+                .padding(.bottom, grounded ? 70 : 0)
             VStack(spacing: 14) {
                 Text(title).roundedFont(titleSize, .heavy).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -59,6 +65,8 @@ struct StageScreen<Art: View, Foot: View>: View {
             }
             .padding(18).frame(maxWidth: .infinity)
             .paperCard()
+            .background(GeometryReader { g in Color.clear.preference(key: CardHeightKey.self, value: g.size.height) })
+            .onPreferenceChange(CardHeightKey.self) { cardHeight = $0 }
             .padding(.horizontal, 12).padding(.bottom, 8)
         }
         .readableWidth()

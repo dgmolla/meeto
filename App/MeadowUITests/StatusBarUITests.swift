@@ -21,7 +21,7 @@ final class StatusBarUITests: XCTestCase {
         app.buttons["welcomeStart"].tap()
         assertScrollsBelowStatusBar(page: "gateTitle", end: "gateChoice-3", mayFit: true, picture: "first-run-gate")
         FirstRun.passGate(app)
-        assertScrollsBelowStatusBar(page: "formTitle", end: "formBack", picture: "first-run-form")
+        assertScrollsBelowStatusBar(page: "formTitle", end: "age-13", picture: "first-run-form")
     }
 
     func testAtTheLargestTextSizeTheGrownUpPagesScrollBelowTheStatusBar() {
@@ -64,6 +64,7 @@ final class StatusBarUITests: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.5)
         TapTarget.save(app, "\(picture)-scrolled")
         let last = app.descendants(matching: .any).matching(identifier: end).firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 5), "\(end) exists, so the end of \(page) is a real place", file: file, line: line)
         for _ in 0..<15 where last.frame.maxY > scroll.frame.maxY { scroll.swipeUp() }
         XCTAssertLessThanOrEqual(last.frame.maxY, scroll.frame.maxY, "\(page) scrolls to \(end)", file: file, line: line)
         TapTarget.save(app, "\(picture)-end")

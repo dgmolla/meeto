@@ -59,7 +59,7 @@ struct PlacementView: View {
     private var intro: some View {
         let title = model.isRecheck ? "Let's see how far you've come" : "Let's see where you are"
         let line = "Show me what you know. No hints and no red marks. Some will be easy."
-        return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine") {
+        return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine", grounded: true) {
             VStack(spacing: -22) {
                 DottedSeed().frame(width: 97, height: 128)
                 SoilMound()
@@ -88,7 +88,7 @@ struct PlacementView: View {
 
     private var itemContent: some View {
         VStack(spacing: 14) {
-            BudsBar(total: 10, done: Int(model.progress * 10), label: "The seed is growing").accessibilityIdentifier("seedBar")
+            SeedBar(progress: model.progress)
             if let item = model.item {
                 ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
@@ -133,7 +133,7 @@ struct PlacementView: View {
     private var done: some View {
         let title = model.isRecheck ? "Look how far you've come!" : "Great start!"
         let line = model.isRecheck ? "Thanks for showing me. See you at the next session." : "Thanks for showing me. Your first day is waiting."
-        return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine") {
+        return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine", grounded: true) {
             VStack(spacing: 4) {
                 GuideView(size: 100)
                 SoilMound(sprouted: true)
@@ -143,6 +143,31 @@ struct PlacementView: View {
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("placementDone")
         }
+    }
+}
+
+/// A bar that fills as the kid answers and ends in a dotted seed. Not a count and not a clock: placement is as long as the
+/// kid needs, so there are no steps to light.
+struct SeedBar: View {
+    var progress: Double
+    var body: some View {
+        HStack(spacing: 10) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.tileEdge.opacity(0.35))
+                    Capsule().fill(LinearGradient(colors: [Color(red: 0.50, green: 0.81, blue: 0.45), Theme.green], startPoint: .top, endPoint: .bottom))
+                        .frame(width: max(14, geo.size.width * CGFloat(progress)))
+                }
+            }
+            .frame(height: 14)
+            Circle().stroke(Color(red: 0.43, green: 0.37, blue: 0.24), style: StrokeStyle(lineWidth: 2.5, dash: [2, 4]))
+                .frame(width: 26, height: 26)
+        }
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("The seed is growing")
+        .accessibilityIdentifier("seedBar")
     }
 }
 
