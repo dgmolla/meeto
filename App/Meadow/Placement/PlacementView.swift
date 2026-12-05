@@ -45,51 +45,62 @@ struct PlacementView: View {
     var onFinish: () -> Void
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            Hills().ignoresSafeArea()
-            content.readableWidth()
+        Group {
+            switch model.phase {
+            case .intro: intro
+            case .item: itemScreen
+            case .done: done
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the other kid screens (see SessionView)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.progress)
     }
 
-    @ViewBuilder private var content: some View {
-        switch model.phase {
-        case .intro: intro
-        case .item: itemScreen
-        case .done: done
-        }
-    }
-
     private var intro: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            DottedSeed().frame(width: 97, height: 128).accessibilityHidden(true)
-            Text(model.isRecheck ? "Let's see how far you've come" : "Let's see where you are").roundedFont(32, .heavy).multilineTextAlignment(.center)
-                .accessibilityIdentifier("placementTitle")
-            SpeakButton(text: "\(model.isRecheck ? "Let's see how far you've come" : "Let's see where you are"). Show me what you know. No hints and no red marks. Some will be easy.")
-            Text("Show me what you know.\nNo hints and no red marks. Some will be easy.")
-                .roundedFont(18, .bold).multilineTextAlignment(.center)
-            Spacer()
+        let title = model.isRecheck ? "Let's see how far you've come" : "Let's see where you are"
+        let line = "Show me what you know. No hints and no red marks. Some will be easy."
+        return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine") {
+            VStack(spacing: -22) {
+                DottedSeed().frame(width: 97, height: 128)
+                SoilMound()
+            }
+        } foot: {
             Button("Let's go") { model.begin() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("placementStart")
-                .padding(.horizontal, 20).padding(.bottom, 24)
         }
-        .foregroundColor(Theme.ink)
     }
 
+    /// Paper holds the question; the meadow only frames it. Placement has no hints, so the bee here is a plain note, never a control.
     private var itemScreen: some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(colors: [Theme.cream, Theme.skyLow, Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            Hills().ignoresSafeArea()
+            // A screen that does not scroll squeezes its text once it is taller than the phone (the largest text size on an
+            // iPhone SE), so it scrolls then; the margin under the clock sits outside the scroll view.
+            ViewThatFits(in: .vertical) {
+                itemContent
+                ScrollView { itemContent }.padding(.top, 12)
+            }
+            .readableWidth()
+        }
+    }
+
+    private var itemContent: some View {
         VStack(spacing: 14) {
-            SeedBar(progress: model.progress)
+            BudsBar(total: 10, done: Int(model.progress * 10), label: "The seed is growing").accessibilityIdentifier("seedBar")
             if let item = model.item {
                 ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
-                Text("If one is hard, the next one just changes").roundedFont(15, .bold)
-                    .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Color.white.opacity(0.85)))
-                    .multilineTextAlignment(.center)
+                HStack(spacing: 8) {
+                    GuideView(size: 34, animated: false).accessibilityHidden(true)
+                    Text("If one is hard, the next one changes.").roundedFont(14, .bold)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
                 Spacer(minLength: 0)
                 answerArea(item)
             }
@@ -100,12 +111,18 @@ struct PlacementView: View {
 
     @ViewBuilder private func answerArea(_ item: Item) -> some View {
         if item.type == .multipleChoice {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-                ForEach(Array(item.choices.enumerated()), id: \.offset) { index, value in
-                    ChoiceTile(value: value, state: .normal) { model.choose(index) }   // never a try-again color: no feedback here
-                        .accessibilityIdentifier("choice-\(index)")
+            // Not a lazy grid: when the screen scrolls (the largest text on a small phone) every tile must still exist.
+            Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+                ForEach(0..<((item.choices.count + 1) / 2), id: \.self) { row in
+                    GridRow {
+                        ForEach(row * 2..<min(row * 2 + 2, item.choices.count), id: \.self) { index in
+                            ChoiceTile(value: item.choices[index], state: .normal) { model.choose(index) }   // never a try-again color: no feedback here
+                                .accessibilityIdentifier("choice-\(index)")
+                        }
+                    }
                 }
             }
+            .frame(maxWidth: .infinity)
         } else {
             Button("That's all") { model.checkTapped() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
@@ -114,41 +131,22 @@ struct PlacementView: View {
     }
 
     private var done: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            GuideView(size: 100)
-            Text(model.isRecheck ? "Look how far you've come!" : "Great start!").roundedFont(36, .heavy).accessibilityIdentifier("placementDoneTitle")
-            SpeakButton(text: model.isRecheck ? "Look how far you've come! Thanks for showing me." : "Great start! Your first day is waiting.")
-            Text(model.isRecheck ? "Thanks for showing me.\nSee you at the next session." : "Thanks for showing me.\nYour first day is waiting.").roundedFont(18, .bold).multilineTextAlignment(.center)
-            Spacer()
+        let title = model.isRecheck ? "Look how far you've come!" : "Great start!"
+        let line = model.isRecheck ? "Thanks for showing me. See you at the next session." : "Thanks for showing me. Your first day is waiting."
+        return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine") {
+            VStack(spacing: 4) {
+                GuideView(size: 100)
+                SoilMound(sprouted: true)
+            }
+        } foot: {
             Button("See you soon") { onFinish() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("placementDone")
-                .padding(.bottom, 24)
         }
-        .padding(.horizontal, 20)
-        .foregroundColor(Theme.ink)
     }
 }
 
-/// The dotted seed that fills in as the kid answers (mockup 07). Not a count and not a clock.
-struct SeedBar: View {
-    var progress: Double
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white).frame(height: 22)
-                Capsule().fill(LinearGradient(colors: [Color(red: 0.56, green: 0.82, blue: 0.49), Theme.green], startPoint: .top, endPoint: .bottom))
-                    .frame(width: max(22, geo.size.width * CGFloat(progress)), height: 22)
-            }
-        }
-        .frame(height: 22)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("The seed is growing")
-        .accessibilityIdentifier("seedBar")
-    }
-}
-
+/// The dotted seed that waits to be planted on the placement start screen. Not a count and not a clock.
 struct DottedSeed: View {
     var body: some View {
         ZStack {

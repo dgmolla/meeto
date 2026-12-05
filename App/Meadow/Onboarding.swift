@@ -43,27 +43,18 @@ private struct WelcomeStep: View {
     static let line = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            GuideView(size: 110)
-            Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink).accessibilityIdentifier("welcomeTitle")
-            Text(Self.line)
-                .roundedFont(20, .semibold).foregroundColor(Theme.ink)
-                .multilineTextAlignment(.center).padding(.horizontal, 28)
-                .accessibilityIdentifier("welcomeLine")
-            Spacer()
+        StageScreen(title: "meadow", titleID: "welcomeTitle", titleSize: 42, line: Self.line, lineID: "welcomeLine") {
+            GuideView(size: 130)
+        } foot: {
             Button("A grown-up sets up") { next() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                .padding(.horizontal, 28).padding(.bottom, 16)
                 .accessibilityIdentifier("welcomeStart")
         }
-        .readableWidth()
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .onAppear { Speaker.shared.say(Self.line) }
     }
 }
 
-/// The friendlier add-a-kid form: a nickname and a big age stepper. Nothing else is asked.
+/// The add-a-kid page for the grown-up: plain system-style bar and sections in Meadow's colors. A nickname and one tap on an age.
 private struct FirstKidForm: View {
     var onSave: (String, Int) throws -> Void
     var onBack: () -> Void
@@ -73,56 +64,92 @@ private struct FirstKidForm: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                Text("Who is going to play?").roundedFont(28, .heavy).multilineTextAlignment(.center)
-                    .accessibilityIdentifier("formTitle")
-                TextField("A nickname", text: $nickname)
-                    .roundedFont(24, .bold).multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).frame(minHeight: 60)
-                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.tileEdge, lineWidth: 2))
-                    .textContentType(.nickname).textInputAutocapitalization(.words).autocorrectionDisabled()
-                    .submitLabel(.done).focused($focused).onSubmit { focused = false }
-                    .onChange(of: nickname) { new in message = nil; if new.count > 20 { nickname = String(new.prefix(20)) } }   // single-parameter form: iOS 16 target
-                    .accessibilityIdentifier("nicknameField")
-                VStack(spacing: 10) {
-                    Text("How old are they?").roundedFont(20, .heavy)
-                    HStack(spacing: 22) {
-                        stepButton("minus", label: "Younger", id: "ageMinus") { if age > ProfileBook.ageRange.lowerBound { age -= 1 } }
-                        Text("\(age)").roundedFont(56, .heavy).frame(minWidth: 90)
-                            .accessibilityLabel("Age \(age)").accessibilityIdentifier("ageValue")
-                        stepButton("plus", label: "Older", id: "agePlus") { if age < ProfileBook.ageRange.upperBound { age += 1 } }
-                    }
-                    Text("A guess is fine. It only picks where to begin.").roundedFont(15, .semibold).foregroundColor(Theme.muted)
-                        .multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            // The bar sits above the scroll view, so the page never scrolls under the clock and battery.
+            // Back, the title, and an unseen twin of Back so the title stays centred. At the largest text sizes the three
+            // do not fit one row, so the title is dropped there: the page's own heading names the step.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    backButton
+                    Spacer(minLength: 8)
+                    Text("Add a kid").roundedFont(17, .bold).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 8)
+                    backButton.hidden().accessibilityHidden(true)
                 }
-                if let message { Text(message).roundedFont(16, .semibold).foregroundColor(Theme.ink).accessibilityIdentifier("formError") }
-                Text("Only a nickname and an age are kept, on this device.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                    .multilineTextAlignment(.center)
-                Button("Save") { save() }.buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                    .accessibilityIdentifier("formSave")
-                Button { onBack() } label: { Text("Back").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
-                    .accessibilityIdentifier("formBack")
+                HStack { backButton; Spacer() }
             }
-            .padding([.horizontal, .bottom], 24)
+            .padding(.horizontal, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Who's playing?").roundedFont(32, .heavy).accessibilityIdentifier("formTitle").padding(.bottom, 6)
+                    sectionLabel("Nickname")
+                    TextField("A nickname", text: $nickname)
+                        .roundedFont(22, .bold)
+                        .padding(.horizontal, 16).frame(minHeight: 56)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+                        .textContentType(.nickname).textInputAutocapitalization(.words).autocorrectionDisabled()
+                        .submitLabel(.done).focused($focused).onSubmit { focused = false }
+                        .onChange(of: nickname) { new in message = nil; if new.count > 20 { nickname = String(new.prefix(20)) } }   // single-parameter form: iOS 16 target
+                        .accessibilityIdentifier("nicknameField")
+                    note("Only a nickname. No real name needed.")
+                    sectionLabel("Age").padding(.top, 10)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], spacing: 8) {
+                        ForEach(Array(ProfileBook.ageRange), id: \.self) { n in ageChip(n) }
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
+                    note("A guess is fine. It only picks where to begin.")
+                    note("Only a nickname and an age are kept, on this device.").padding(.top, 14)
+                    if let message { Text(message).roundedFont(16, .semibold).accessibilityIdentifier("formError").padding(.top, 6) }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 20)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
-        // The top margin sits outside the scroll view: one that meets the top of the safe area draws what it scrolls under
-        // the clock and battery.
-        .padding(.top, 24)
-        .scrollDismissesKeyboard(.interactively)   // the Save button can be reached on a small phone with the keyboard up
+        // Save stays under the page and rides above the keyboard, so a small phone can always reach it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 10) {
+                Button("Save") { save() }.buttonStyle(FlatButtonStyle()).roundedFont(20, .heavy)
+                    .accessibilityIdentifier("formSave")
+            }
+            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+            .background(Theme.cream)
+        }
         .foregroundColor(Theme.ink)
         .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
     }
 
-    private func stepButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 26, weight: .heavy)).foregroundColor(.white)
-                .frame(width: 64, height: 64).background(Circle().fill(Theme.green))
+    private var backButton: some View {
+        Button { onBack() } label: {
+            HStack(spacing: 2) { Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold)); Text("Back") }
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
-        .accessibilityLabel(label).accessibilityIdentifier(id)
+        .roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
+        .accessibilityIdentifier("formBack")
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text.uppercased()).roundedFont(13, .bold).foregroundColor(Theme.muted).padding(.leading, 4)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).roundedFont(14, .semibold).foregroundColor(Theme.muted).padding(.leading, 4)
+    }
+
+    /// One tap on a number picks the age. The chosen one is green; the rest stay plain, and none is greyed out.
+    private func ageChip(_ n: Int) -> some View {
+        Button { age = n } label: {
+            Text("\(n)").roundedFont(22, .heavy).lineLimit(1).minimumScaleFactor(0.5)   // a two-digit age never wraps at the largest text size
+                .foregroundColor(age == n ? .white : Theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(age == n ? Theme.green : Theme.cream))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Age \(n)")
+        .accessibilityAddTraits(age == n ? .isSelected : [])
+        .accessibilityIdentifier("age-\(n)")
     }
 
     private func save() {
@@ -137,24 +164,18 @@ private struct FirstKidForm: View {
 private struct HandoffStep: View {
     var name: String
     var ready: () -> Void
-    private var line: String { "Pass the phone to \(name)." }
+    private var title: String { "Pass the phone to \(name)" }
+    private var line: String { "Hi, \(name)! Let's see where you are. There is no wrong way to do it." }
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        StageScreen(title: title, titleID: "handoffTitle", line: line, lineID: "handoffLine") {
             GuideView(size: 110)
-            Text(line).roundedFont(32, .heavy).foregroundColor(Theme.ink).multilineTextAlignment(.center)
-                .padding(.horizontal, 24).accessibilityIdentifier("handoffTitle")
-            Text("Hi, \(name)! Let's see where you are. There is no wrong way to do it.")
-                .roundedFont(18, .semibold).foregroundColor(Theme.ink).multilineTextAlignment(.center).padding(.horizontal, 28)
-            Spacer()
+                .padding(36).background(Circle().fill(Theme.paper.opacity(0.9)))
+        } foot: {
             Button("I'm ready") { ready() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                .padding(.horizontal, 28).padding(.bottom, 16)
                 .accessibilityIdentifier("handoffReady")
         }
-        .readableWidth()
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .onAppear { Speaker.shared.say(line) }
+        .onAppear { Speaker.shared.say("\(title). \(line)") }
     }
 }

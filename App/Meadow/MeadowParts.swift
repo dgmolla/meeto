@@ -5,6 +5,8 @@ import SwiftUI
 struct BudsBar: View {
     var total: Int
     var done: Int
+    /// What VoiceOver hears when "N of M" would claim a length the screen does not know (placement adapts to the kid).
+    var label: String? = nil
 
     var body: some View {
         HStack(spacing: 5) {
@@ -20,7 +22,7 @@ struct BudsBar: View {
         .padding(.horizontal, 14).frame(minHeight: 44)
         .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(min(done, total)) of \(total) on the way to done")
+        .accessibilityLabel(label ?? "\(min(done, total)) of \(total) on the way to done")
     }
 }
 

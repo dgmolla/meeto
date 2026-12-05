@@ -295,15 +295,16 @@ struct HomeView: View {
 
     /// The lessons could not load (not expected): a calm screen with the way to the grown-up area.
     private var unavailable: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            GuideView(size: 100)
-            Text("meadow").roundedFont(40, .heavy).foregroundColor(Theme.ink)
-            Text(startError ?? "Something went wrong. Please close meadow and open it again.").roundedFont(16).foregroundColor(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
-            Spacer()
-            Button { grownUps() } label: { Text("Grown-ups").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                .roundedFont(16, .semibold).foregroundColor(Theme.muted)
-                .accessibilityIdentifier("homeGrownUps").padding(.bottom, 12)
+        StageScreen(title: "Meadow needs a fresh start", titleID: "unavailableTitle", line: startError ?? "Please close Meadow and open it again.",
+                    lineID: "unavailableLine", speaks: false) {
+            GuideView(size: 110)
+        } foot: {
+            Button { grownUps() } label: {
+                Text("Grown-ups").padding(.horizontal, 18).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .roundedFont(16, .semibold).foregroundColor(Theme.muted)
+            .background(Capsule().fill(Theme.cream))
+            .accessibilityIdentifier("homeGrownUps")
         }
     }
 }
