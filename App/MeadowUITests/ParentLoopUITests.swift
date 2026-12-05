@@ -97,6 +97,9 @@ final class ParentLoopUITests: XCTestCase {
         app.buttons["miss-shorterToday"].tap()
         XCTAssertTrue(app.staticTexts["actionTaken"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["actionTaken"].label, "Done: Shorter today.")
+        // The card stays in its miss state after an action, so the second press fits in the same test.
+        app.buttons["miss-nudge"].tap()
+        XCTAssertEqual(app.staticTexts["actionTaken"].label, "Done: Nudge.")
     }
 
     func testTwoMissesInARowSuggestAdjustingInsteadOfAnotherAlert() {
