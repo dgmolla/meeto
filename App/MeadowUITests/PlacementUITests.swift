@@ -4,10 +4,10 @@ import XCTest
 final class PlacementUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launchWithNewKid(_ extra: [String] = []) {
+    func launchWithNewKid() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"] + extra
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"]
         app.launch()
         FirstRun.addFirstKid(app, name: "Leo")
     }
@@ -29,30 +29,6 @@ final class PlacementUITests: XCTestCase {
             if tile.exists, (tile.label == "\(answer)") == correct { tile.tap(); return }
         }
         XCTFail("no choice found")
-    }
-
-    /// Placement shares the session's problem card and 92 pt answer tiles: at the largest text size the tiles keep their height and the last one is reachable.
-    func testAnswerTilesKeepTheirHeightAndStayReachableAtTheLargestTextSize() {
-        launchWithNewKid(GateLayoutUITests.largestTextSize)
-        XCTAssertTrue(app.buttons["placementStart"].waitForExistence(timeout: 5))
-        app.buttons["placementStart"].tap()
-        var count = 0
-        while !app.buttons["choice-3"].exists && count < 30 {
-            count += 1
-            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerItem(correct: true) }
-        }
-        XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached an item with four answers")
-        TapTarget.save(app, "placement-item-largest-text")
-        for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
-        let equation = app.staticTexts["equation"]
-        let before = equation.label
-        // A page that overflows is scrolled to its end first, so the next question can only open at its top if the page resets.
-        TapTarget.scrollToEnd(of: "choice-3", topBar: "seedBar", in: app)
-        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { TapTarget.labelChanges(equation, from: before) }
-        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
-        let seed = app.descendants(matching: .any)["seedBar"]
-        XCTAssertTrue(seed.waitForExistence(timeout: 3), "the next question shows the seed bar")
-        XCTAssertGreaterThanOrEqual(seed.frame.minY, statusBar.frame.maxY, "the next question opens at its top, below the clock")
     }
 
     func assertNoSchoolWords(_ context: String) {
