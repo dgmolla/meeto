@@ -32,8 +32,9 @@ struct StageScreen<Art: View, Foot: View>: View {
 
     /// The card's measured height: the hills are placed from it at every text size.
     @State private var cardHeight: CGFloat = 260
-    /// MeadowSky puts the foot of the hills 80 pt below the room it reserves, so their tallest crest clears that room by only
-    /// about 80 pt. This lifts them so the crests, and the mound resting on one, show well above the card.
+    /// MeadowSky puts the foot of the hills 80 pt below the room it reserves, so their tallest crest rises only about
+    /// 80 pt above that foot, so it barely clears the room. This lifts them so the crests, and the mound resting on one,
+    /// show well above the card.
     private let hillLift: CGFloat = 70
 
     var body: some View {
