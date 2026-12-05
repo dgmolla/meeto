@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Progress as a row of buds that ends in a flower: no count and no timer, just how far along today is.
-/// `done` buds are lit, the next one is ringed, the rest are plain. It reads as "N of M" only to VoiceOver.
+/// `done` buds are lit, the next one is ringed, the rest are plain. VoiceOver reads the label once and the count as its value.
 struct BudsBar: View {
     var total: Int
     var done: Int
@@ -20,7 +20,7 @@ struct BudsBar: View {
         .padding(.horizontal, 14).frame(minHeight: 44)
         .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(min(done, total)) of \(total) on the way to done")
+        .accessibilityLabel("On the way to done")
         .accessibilityValue("\(min(done, total)) of \(total)")
         .accessibilityIdentifier("progressBar")
     }

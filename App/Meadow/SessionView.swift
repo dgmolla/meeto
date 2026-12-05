@@ -27,10 +27,10 @@ struct SessionView: View {
                 Hills().ignoresSafeArea()
             }
         } else {
-            ZStack(alignment: .bottom) {
-                Theme.cream.ignoresSafeArea()
-                Hills().frame(height: 44).clipped().ignoresSafeArea(edges: .bottom)
-            }
+            // The strip hangs off the container's bottom, and the container ignores the safe area, so it reaches the screen's edge on a phone with a home indicator.
+            Theme.cream
+                .overlay(alignment: .bottom) { Hills().frame(height: 56).clipped() }
+                .ignoresSafeArea()
         }
     }
 
@@ -53,6 +53,8 @@ struct OpenView: View {
             page
             ScrollView { page }
         }
+        // The top margin is outside the scroll view, so what scrolls stops under the clock instead of passing beneath it.
+        .padding(.top, 12)
         .foregroundColor(Theme.ink)
     }
 
@@ -60,10 +62,10 @@ struct OpenView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
             ZStack {
-                GrowingFlower(stage: 2).scaleEffect(1.35, anchor: .bottom)
+                GrowingFlower(stage: model.profile.rewards.flowerStage).scaleEffect(1.35, anchor: .bottom)
                 GuideView(size: 64).offset(x: 78, y: -38)
             }
-            .frame(height: 190).padding(.top, 12)
+            .frame(height: 190)
             Spacer(minLength: 12)
             VStack(spacing: 14) {
                 VStack(spacing: 2) {
@@ -92,14 +94,35 @@ struct OpenView: View {
 struct TeachView: View {
     @ObservedObject var model: SessionModel
     var body: some View {
-        VStack(spacing: 14) {
-            BeeSays("Watch me do one first.")
+        Group {
             if let ex = model.teachExample {
-                WalkthroughView(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
+                WalkPage(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
+            }
+        }
+        .foregroundColor(Theme.ink)
+    }
+}
+
+/// The bee's line over a walkthrough. The page rests as one screen when it fits and scrolls when it does not, as at the
+/// largest text size on a small phone; the top margin is outside the scroll view so the page stops under the clock.
+/// A scroll view with a minimum height, not a fit test, so a longer caption on a later step never swaps the view and loses the step.
+struct WalkPage: View {
+    var example: Item
+    var steps: [WalkStep]
+    var doneTitle: String
+    var doneId: String
+    var onDone: () -> Void
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 14) {
+                    BeeSays("Watch me do one first.")
+                    WalkthroughView(example: example, steps: steps, doneTitle: doneTitle, doneId: doneId, onDone: onDone)
+                }
+                .frame(minHeight: geo.size.height)
             }
         }
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
-        .foregroundColor(Theme.ink)
     }
 }
 
@@ -143,11 +166,7 @@ struct ItemScreen: View {
                 // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
                 ZStack {
                     Theme.cream.ignoresSafeArea()
-                    VStack(spacing: 14) {
-                        BeeSays("Watch me do one first.")
-                        WalkthroughView(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
-                    }
-                    .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+                    WalkPage(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
                 }
                 .transition(.opacity)
                 .accessibilityAddTraits(.isModal)
@@ -164,15 +183,19 @@ struct ItemScreen: View {
     /// Neither version fades in or out: inside the session's animation the two cross-faded, so the problem dimmed
     /// as the sheet opened and showed twice as it closed.
     @ViewBuilder private var problemArea: some View {
-        if sheetTurn == nil {
-            problem.transition(.identity)
-        } else {
-            ViewThatFits(in: .vertical) {
-                problem
-                ScrollView { problem }
+        // The top margin is outside any scroll view, so a scrolling problem stops under the clock instead of passing beneath it.
+        Group {
+            if sheetTurn == nil {
+                problem.transition(.identity)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    problem
+                    ScrollView { problem }
+                }
+                .transition(.identity)
             }
-            .transition(.identity)
         }
+        .padding(.top, 12)
     }
 
     private var problem: some View {
@@ -188,7 +211,7 @@ struct ItemScreen: View {
                 answerArea(item)
             }
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+        .padding(.horizontal, 20).padding(.bottom, 20)
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
@@ -288,7 +311,7 @@ struct ChoiceTile: View {
     var body: some View {
         Button(action: action) {
             Text("\(value)").roundedFont(42, .heavy)
-                .frame(maxWidth: .infinity, minHeight: 72)
+                .frame(maxWidth: .infinity, minHeight: 92)
         }
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
                                     edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
@@ -508,7 +531,7 @@ struct CloseView: View {
                             GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
                             GuideView(size: 64).offset(x: 80, y: -44)
                         }
-                        .frame(height: 200).padding(.top, 16)
+                        .frame(height: 200)
                         Spacer(minLength: 12)
                     } else {
                         Spacer(minLength: 12)
@@ -519,6 +542,7 @@ struct CloseView: View {
                 .frame(minHeight: geo.size.height)
             }
         }
+        .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
     }
 
@@ -533,18 +557,23 @@ struct CloseView: View {
                 }
                 HStack(spacing: 12) {
                     VStack(spacing: 6) {
+                        Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
                         Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("streakLabel")
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
                     VStack(spacing: 6) {
+                        Spacer(minLength: 0)
                         StickerView(id: s.earned.sticker.id, size: 52).accessibilityIdentifier("stickerEarned")
                         Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 WeekStrip(days: s.earned.week)
             }
             Button("Back to my meadow") { onFinish() }
