@@ -111,15 +111,3 @@ struct FlatButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
-
-/// A white card button for a choice on a calm page, with no raised edge.
-struct CardButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundColor(Theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white)
-                .shadow(color: Theme.sceneShadow, radius: 4, y: 2))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-    }
-}
