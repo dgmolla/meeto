@@ -28,7 +28,7 @@ enum TapTarget {
     static func scrollToEnd(of button: String, topBar: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let page = app.scrollViews.containing(.button, identifier: button).firstMatch
         let tile = app.buttons[button]
-        guard tile.frame.maxY > page.frame.maxY - 19 else { return }
+        guard page.exists, tile.frame.maxY > page.frame.maxY - 19 else { return }
         let top = app.descendants(matching: .any)[topBar]
         let before = top.frame.minY
         page.swipeUp(velocity: .fast)
