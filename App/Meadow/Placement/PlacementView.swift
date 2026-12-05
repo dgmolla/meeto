@@ -80,7 +80,8 @@ struct PlacementView: View {
             // iPhone SE), so it scrolls then; the margin under the clock sits outside the scroll view.
             ViewThatFits(in: .vertical) {
                 itemContent
-                ScrollView { itemContent }.padding(.top, 12)
+                // Keyed by the item, so each new question opens at its top instead of keeping the last one's scroll position.
+                ScrollView { itemContent }.id(model.item?.id).transition(.identity).padding(.top, 12)
             }
             .readableWidth()
         }
