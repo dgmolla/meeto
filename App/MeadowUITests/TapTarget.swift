@@ -22,6 +22,19 @@ enum TapTarget {
         XCTAssertTrue(pressed(), "a touch \(Int(edgeOffset)) pt above the center of \(button.identifier) presses it", file: file, line: line)
     }
 
+    /// Swipes the page holding `button` to its end when the page overflows (the button's bottom edge sits within the page's
+    /// 20 pt bottom margin of the scroll view's edge or past it), and asserts the top element moved up. A page that fits
+    /// has nothing to scroll and is left alone.
+    static func scrollToEnd(of button: String, topBar: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let page = app.scrollViews.containing(.button, identifier: button).firstMatch
+        let tile = app.buttons[button]
+        guard tile.frame.maxY > page.frame.maxY - 19 else { return }
+        let top = app.descendants(matching: .any)[topBar]
+        let before = top.frame.minY
+        page.swipeUp(velocity: .fast)
+        XCTAssertLessThan(top.frame.minY, before - 10, "the page scrolled to its end", file: file, line: line)
+    }
+
     /// Waits for the element's label to differ from `old`, the sign that a press moved on to the next question.
     static func labelChanges(_ element: XCUIElement, from old: String, timeout: TimeInterval = 3) -> Bool {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", old), object: element)

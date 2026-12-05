@@ -119,11 +119,9 @@ final class SessionLayoutUITests: XCTestCase {
         let equation = app.staticTexts["equation"]
         let before = equation.label
         guard let answer = ProblemReader.answer(app) else { return XCTFail("the question could not be read") }
-        // Scrolled to its end first, so the next question can only open at its top if the page resets.
-        let page = app.scrollViews.containing(.button, identifier: "choice-3").firstMatch
-        let topBefore = app.descendants(matching: .any)["progressBar"].frame.minY
-        page.swipeUp(velocity: .fast)
-        XCTAssertLessThan(app.descendants(matching: .any)["progressBar"].frame.minY, topBefore - 10, "the page scrolled to its end")
+        // A page that overflows is scrolled to its end first, so the next question can only open at its top if the page resets.
+        // One that fits (the 17 Pro) has no scroll position to reset.
+        TapTarget.scrollToEnd(of: "choice-3", topBar: "progressBar", in: app)
         // The right answer's tile, pressed from wherever the page scrolls it to.
         let right = app.buttons.matching(NSPredicate(format: "label == %@", "\(answer)")).firstMatch
         TapTarget.assertFullTarget(right, in: app) { TapTarget.labelChanges(equation, from: before) }
