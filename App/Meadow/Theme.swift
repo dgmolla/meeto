@@ -102,10 +102,11 @@ extension Theme {
 
 /// Plain paper over the meadow: one shape for the day card and, in later screens, the problem card.
 struct PaperCard: ViewModifier {
+    var radius = Theme.cardRadius
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Theme.paper)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.paper)
                 .shadow(color: Theme.cardShadow, radius: 14, y: 6))
     }
 }
-extension View { func paperCard() -> some View { modifier(PaperCard()) } }
+extension View { func paperCard(radius: CGFloat = Theme.cardRadius) -> some View { modifier(PaperCard(radius: radius)) } }

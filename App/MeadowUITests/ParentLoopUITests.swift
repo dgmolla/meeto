@@ -87,12 +87,8 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["adjustScript"].exists)
     }
 
-    func testAFinishedDayShowsTheQuietSummaryAndSomethingWarmToSay() {
-        launch(hour: 10)
-        openMayaPage()
-        setUpPlan(reward: "")
-        app.buttons["kidPageBack"].tap()
-        app.buttons["manageDone"].tap()
+    /// Plays today's session through to the close screen and back to the meadow.
+    func finishTheDay() {
         app.buttons["homeStart"].tap()
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
         app.buttons["startButton"].tap()
@@ -111,6 +107,15 @@ final class ParentLoopUITests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
         app.buttons["meadowButton"].tap()
+    }
+
+    func testAFinishedDayShowsTheQuietSummaryAndSomethingWarmToSay() {
+        launch(hour: 10)
+        openMayaPage()
+        setUpPlan(reward: "")
+        app.buttons["kidPageBack"].tap()
+        app.buttons["manageDone"].tap()
+        finishTheDay()
         openMayaPage()
         XCTAssertTrue(app.staticTexts["loopDone"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["loopSentence"].label, "6 of 6, passed Parts of 5 on their own.")
@@ -164,9 +169,9 @@ final class ParentLoopUITests: XCTestCase {
 
         // The pixels, as a grown-up reads them: a button's label keeps its whole word even where the screen cuts it ("ancel").
         let save = app.buttons["planSave"], cancel = app.buttons["planCancel"]
-        scrollOnScreen(save)
+        // Save and Cancel sit in the page's bar, above the scrolling content, so they are always on screen.
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame) && app.windows.firstMatch.frame.contains(cancel.frame), "the bar's buttons are on screen")
         XCTAssertEqual(ScreenText.lines(in: save, of: app), ["Save"])
-        scrollOnScreen(cancel)
         XCTAssertEqual(ScreenText.lines(in: cancel, of: app), ["Cancel"])
         TapTarget.assertFullFrame(cancel, in: app, picture: "daily-plan-largest-text")
 
@@ -178,7 +183,6 @@ final class ParentLoopUITests: XCTestCase {
         app.buttons["openPlan"].tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["planReward"].value as? String, "Pick a story", "the plan was saved")
-        scrollOnScreen(cancel)
         cancel.tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForNonExistence(timeout: 5), "Cancel closes the plan")
     }
@@ -248,5 +252,40 @@ final class ParentLoopUITests: XCTestCase {
         launch(hour: 20, extra: ["-uitest-misses"])
         openMayaPage()
         XCTAssertTrue(app.staticTexts["adjustText"].waitForExistence(timeout: 5)); shot("pl4-two-misses")
+    }
+
+    /// Review screenshots of all eight grown-up screens. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    func testCaptureGrownUpPagesForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+        launch(hour: 10, extra: ["-uitest-report", "-uitest-kids"])
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5)); shot("g1-gate")
+        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.buttons["open-Maya"].waitForExistence(timeout: 5)); shot("g2-grown-ups")
+        app.buttons["open-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 5))
+        setUpPlan(reward: "A story")
+        shot("g3-kid-waiting")
+        app.buttons["openPlan"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5)); shot("g5-plan")
+        app.buttons["planCancel"].tap()
+        app.buttons["openWeekly"].tap(); XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5)); shot("g6-week")
+        app.buttons["weeklyDone"].tap()
+        app.buttons["openMonthly"].tap(); XCTAssertTrue(app.staticTexts["monthlyTitle"].waitForExistence(timeout: 5)); shot("g7-month")
+        app.buttons["monthlyDone"].tap()
+        app.buttons["summary-Maya"].tap(); XCTAssertTrue(app.staticTexts["summaryTitle"].waitForExistence(timeout: 5)); shot("g8-start")
+        app.buttons["summaryDone"].tap()
+        launch(hour: 20)
+        openMayaPage(); setUpPlan(reward: "")
+        XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5)); shot("g4-kid-not-yet")
+        launch(hour: 10)
+        openMayaPage(); setUpPlan(reward: "")
+        app.buttons["kidPageBack"].tap(); app.buttons["manageDone"].tap()
+        finishTheDay()
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["loopDone"].waitForExistence(timeout: 5)); shot("g3b-kid-done")
     }
 }

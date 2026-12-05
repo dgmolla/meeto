@@ -20,11 +20,20 @@ struct ParentalGate: View {
     var body: some View {
         // At the largest text sizes the gate is taller than a small phone, so there it scrolls instead of cutting its
         // lines short; wherever it fits it stays the same still screen.
-        ViewThatFits(in: .vertical) {
-            gate
-            // The top margin sits outside the scroll view: one that meets the top of the safe area draws what it scrolls
-            // under the clock and battery.
-            ScrollView { gate }.padding(.top, 24)
+        // Cancel sits in a bar above, like a Settings page's; the bar is also the top margin outside the scroll view, since
+        // one that meets the top of the safe area draws what it scrolls under the clock and battery.
+        VStack(spacing: 0) {
+            HStack {
+                Button { onCancel() } label: { Text("Cancel").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                    .roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
+                    .accessibilityIdentifier("gateCancel")
+                Spacer()
+            }
+            .padding(.horizontal, 18).padding(.top, 4).readableWidth()
+            ViewThatFits(in: .vertical) {
+                gate
+                ScrollView { gate }
+            }
         }
         .foregroundColor(Theme.ink)
         .background(Theme.cream.ignoresSafeArea())
@@ -39,30 +48,36 @@ struct ParentalGate: View {
             Text(question.text).roundedFont(44, .heavy).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("gateQuestion")
             if locked { Text("Too many tries. Please wait a moment.").roundedFont(15, .semibold).foregroundColor(Theme.muted).wraps().accessibilityIdentifier("gateLocked") }
             else if tryAgain { Text("Not quite. Here is a new one.").roundedFont(15, .semibold).foregroundColor(Theme.muted).wraps() }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                ForEach(Array(question.choices.enumerated()), id: \.offset) { index, value in
-                    Button("\(value)") {
-                        if value == question.answer { onPass() } else {
-                            wrongCount += 1; question = GateQuestion.make(); tryAgain = true
-                            if wrongCount >= maxWrong {
-                                lockedUntil = Date().addingTimeInterval(lockSeconds)
-                                DispatchQueue.main.asyncAfter(deadline: .now() + lockSeconds) { wrongCount = 0; lockedUntil = nil; tryAgain = false }
-                            }
-                        }
-                    }
-                    .disabled(locked)
-                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
-                    .roundedFont(32, .heavy)
-                    .accessibilityLabel("\(value)").accessibilityIdentifier("gateChoice-\(index)")
+            // Not a lazy grid: inside the scroll view a lazy one draws only the tiles in view, so the last row did not exist
+            // for VoiceOver or a UI test until scrolled to.
+            Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                ForEach([0, 2], id: \.self) { first in
+                    GridRow { ForEach(first..<min(first + 2, question.choices.count), id: \.self) { choiceButton($0) } }
                 }
             }
             Spacer()
-            Button { onCancel() } label: { Text("Cancel").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge)
-                .accessibilityIdentifier("gateCancel")
         }
         .padding(.horizontal, 24).padding(.bottom, 24)
         .readableWidth()
+    }
+}
+
+private extension ParentalGate {
+    func choiceButton(_ index: Int) -> some View {
+        let value = question.choices[index]
+        return Button("\(value)") {
+            if value == question.answer { onPass() } else {
+                wrongCount += 1; question = GateQuestion.make(); tryAgain = true
+                if wrongCount >= maxWrong {
+                    lockedUntil = Date().addingTimeInterval(lockSeconds)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + lockSeconds) { wrongCount = 0; lockedUntil = nil; tryAgain = false }
+                }
+            }
+        }
+        .disabled(locked)
+        .buttonStyle(FlatTileStyle())
+        .roundedFont(32, .heavy)
+        .accessibilityLabel("\(value)").accessibilityIdentifier("gateChoice-\(index)")
     }
 }
 

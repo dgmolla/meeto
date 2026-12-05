@@ -34,7 +34,7 @@ final class ProfilesTests: XCTestCase {
         field.tap()
         field.typeText(name)
         app.buttons["saveProfile"].tap()
-        XCTAssertTrue(app.buttons["remove-\(name)"].waitForExistence(timeout: 3), "\(name) was added")
+        XCTAssertTrue(app.buttons["open-\(name)"].waitForExistence(timeout: 3), "\(name) was added")
     }
 
     func testNoKidFirstAddingTheFirstOneNeedsTheGate() {
@@ -129,18 +129,22 @@ final class ProfilesTests: XCTestCase {
         app.buttons["homeGrownUps"].tap()
         passGate()
         addKid("Leo")
-        // Canceling the confirmation keeps the kid.
+        // Remove is on the kid's own page. Canceling the confirmation keeps the kid.
+        app.buttons["open-Leo"].tap()
+        XCTAssertTrue(app.buttons["remove-Leo"].waitForExistence(timeout: 3))
         app.buttons["remove-Leo"].tap()
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["remove-Leo"].exists)
-        // Confirming removes the kid and frees the slot.
+        // Confirming removes the kid, closes the page and frees the slot.
         app.buttons["remove-Leo"].tap()
         app.alerts.buttons["Remove"].tap()
-        XCTAssertFalse(app.buttons["remove-Leo"].exists)
+        XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["open-Leo"].exists)
         XCTAssertTrue(app.buttons["addKid"].exists)
     }
 
-    /// Guards a bug fix: at the largest text size on an iPhone SE the kid row read "M…" and broke Remove into "Remo" and "ve".
+    /// Guards a bug fix: at the largest text size on an iPhone SE the kid row read "M…" and broke a word across lines.
+    /// Each kid is now one row that opens the kid's page; its name and status read whole and it stays a 44 pt target.
     func testAtTheLargestTextSizeEachKidRowReadsWhole() {
         continueAfterFailure = false
         app = XCUIApplication()
@@ -152,15 +156,12 @@ final class ProfilesTests: XCTestCase {
         passGate()
         addKid("Maria Guadalupe")   // wider than one line at this size on an iPhone SE
         for name in ["Maya", "Maria Guadalupe"] {
-            let label = app.staticTexts["name-\(name)"], remove = app.buttons["remove-\(name)"], open = app.buttons["open-\(name)"]
-            scrollOnScreen([label, remove, open])
-            XCTAssertEqual(ScreenText.lines(in: label, of: app).joined(separator: " "), name, "the whole nickname shows")
-            XCTAssertEqual(ScreenText.lines(in: remove, of: app), ["Remove"], "Remove reads as one word on one line")
-            for target in [remove, open] {
-                // Frames read after scrolling on a 3x screen can come back as 43.999…; a thousandth of a point is not a smaller target.
-                XCTAssertGreaterThanOrEqual(target.frame.width, 44 - 0.001, target.identifier)
-                XCTAssertGreaterThanOrEqual(target.frame.height, 44 - 0.001, target.identifier)
-            }
+            let open = app.buttons["open-\(name)"]
+            scrollOnScreen([open])
+            let words = ScreenText.lines(in: open, of: app).joined(separator: " ")
+            XCTAssertTrue(words.contains(name), "the whole nickname shows: \(words)")
+            XCTAssertGreaterThanOrEqual(open.frame.width, 44 - 0.001, open.identifier)
+            XCTAssertGreaterThanOrEqual(open.frame.height, 44 - 0.001, open.identifier)
         }
     }
 

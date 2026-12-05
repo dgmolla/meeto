@@ -8,59 +8,28 @@ struct ParentKidView: View {
     var notifier: LocalNotifier
     var onChange: (ChildProfile) -> Void
     var onRecheck: (ChildProfile) -> Void = { _ in }
+    var onRemove: (ChildProfile) -> Void = { _ in }
     var onClose: () -> Void
 
     @State private var editingPlan = false
     @State private var showSummary = false
     @State private var showWeekly = false
     @State private var showMonthly = false
+    @State private var confirmRemove = false
     private var now: Date { AppClock.now }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(profile.nickname).roundedFont(28, .heavy).accessibilityIdentifier("kidPageTitle")
-                Text("On this device only. No account, and nothing leaves this device.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                    .accessibilityIdentifier("onDeviceOnly")
-                todayCard
-                lastSessionCard
-                Button(profile.loop.setUp ? "Change \(profile.nickname)'s daily plan" : "Set up \(profile.nickname)'s daily plan") { editingPlan = true }
-                    .buttonStyle(PressableStyle()).roundedFont(18, .heavy).accessibilityIdentifier("openPlan")
-                if WeeklyReport.isReportDay(now) {
-                    Text("It's Sunday: \(profile.nickname)'s week is ready.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge)
-                        .accessibilityIdentifier("sundayReady")
-                }
-                Button("\(profile.nickname)'s week") { showWeekly = true }
-                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy).accessibilityIdentifier("openWeekly")
-                Button("\(profile.nickname)'s month") { showMonthly = true }
-                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy).accessibilityIdentifier("openMonthly")
-                if profile.placement != nil {
-                    Button { showSummary = true } label: { Text("Where \(profile.nickname) starts").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
-                        .accessibilityIdentifier("summary-\(profile.nickname)")
-                } else {
-                    Text("Placement not done yet").roundedFont(14).foregroundColor(Theme.muted)
-                }
-                // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
-                if profile.rewards.hasRestDay(now) {
-                    Text("Rest day today. The streak stays safe, and a session still earns its rewards.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                        .accessibilityIdentifier("restGranted-\(profile.nickname)")
-                } else {
-                    Button { apply { $0.rewards.grantRestDay(now) } } label: {
-                        Text("Give \(profile.nickname) a rest day today").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
-                        .roundedFont(16, .heavy).foregroundColor(Theme.greenEdge)
-                        .accessibilityIdentifier("rest-\(profile.nickname)")
-                }
-                Button { onClose() } label: { Text("Back").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .roundedFont(20, .heavy).foregroundColor(Theme.greenEdge)
-                    .accessibilityIdentifier("kidPageBack")
+        GrownUpPage(title: profile.nickname, titleID: "kidPageTitle",
+                    leading: BarItem(label: "Grown-ups", id: "kidPageBack", systemImage: "chevron.left", action: onClose), trailing: nil) {
+            todayCard
+            lastSessionGroup
+            planGroup
+            reportsGroup
+            // A grown-up's destructive choice, in the system's red, with a confirmation; a kid never reaches this page.
+            SettingsGroup {
+                SettingsRow(title: "Remove \(profile.nickname)…", titleColor: .red, id: "remove-\(profile.nickname)") { confirmRemove = true }
             }
-            .padding(20)
         }
-        .foregroundColor(Theme.ink)
-        .readableWidth()
-        .background(Theme.cream.ignoresSafeArea())
         .onAppear { apply { $0.reconcileLoop(now: now) } }
         .sheet(isPresented: $editingPlan) {
             PlanEditorView(profile: profile) { plan in
@@ -74,6 +43,13 @@ struct ParentKidView: View {
             MonthlyReportView(profile: profile, onRecheck: { showMonthly = false; onRecheck(profile) }) { showMonthly = false }
         }
         .sheet(isPresented: $showSummary) { PlacementSummaryView(profile: profile) { showSummary = false } }
+        // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
+        .alert("Remove \(profile.nickname)?", isPresented: $confirmRemove) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { onRemove(profile) }
+        } message: {
+            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+        }
     }
 
     private func apply(_ change: (inout ChildProfile) -> Void) {
@@ -83,73 +59,117 @@ struct ParentKidView: View {
         onChange(p)
     }
 
-    /// The one-sentence close of the last session, for the grown-up; the kid's close screen carries no copy addressed to a grown-up.
-    /// With a daily plan the Today card already says it when the day is done, so it shows only when that card does not.
-    @ViewBuilder private var lastSessionCard: some View {
-        if let sentence = profile.loop.lastDoneSentence, !sentence.isEmpty {
-            if case .done = profile.loopStatus(now: now) { EmptyView() } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Last session").roundedFont(14, .bold).foregroundColor(Theme.muted)
-                    Text(sentence).roundedFont(16, .semibold).accessibilityIdentifier("lastSessionSentence")
+    private var planGroup: some View {
+        SettingsGroup(header: "Plan") {
+            SettingsRow(title: "Daily plan", value: profile.loop.setUp ? "By \(profile.loop.plan.deadline.on(now).formatted(date: .omitted, time: .shortened))" : "Not set up",
+                        chevron: true, id: "openPlan") { editingPlan = true }
+            RowDivider()
+            // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
+            if profile.rewards.hasRestDay(now) {
+                SettingsText(text: "Rest day today. The streak stays safe, and a session still earns its rewards.", id: "restGranted-\(profile.nickname)", weight: .medium)
+                    .foregroundColor(Theme.muted)
+            } else {
+                SettingsRow(title: "Give \(profile.nickname) a rest day today", titleColor: Theme.greenEdge, id: "rest-\(profile.nickname)") {
+                    apply { $0.rewards.grantRestDay(now) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
             }
         }
     }
 
+    private var reportsGroup: some View {
+        SettingsGroup(header: "Reports", footer: "On this device only. No account, and nothing leaves this device.", footerID: "onDeviceOnly") {
+            if WeeklyReport.isReportDay(now) {
+                SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
+                RowDivider()
+            }
+            SettingsRow(title: "This week", chevron: true, id: "openWeekly") { showWeekly = true }
+            RowDivider()
+            SettingsRow(title: "This month", chevron: true, id: "openMonthly") { showMonthly = true }
+            RowDivider()
+            if profile.placement != nil {
+                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { showSummary = true }
+            } else {
+                SettingsRow(title: "Placement not done yet")
+            }
+        }
+    }
+
+    /// The one-sentence close of the last session, for the grown-up; the kid's close screen carries no copy addressed to a grown-up.
+    /// With a daily plan the Today card already says it when the day is done, so it shows only when that card does not.
+    @ViewBuilder private var lastSessionGroup: some View {
+        if let sentence = profile.loop.lastDoneSentence, !sentence.isEmpty {
+            if case .done = profile.loopStatus(now: now) { EmptyView() } else {
+                SettingsGroup(header: "Last session") { SettingsText(text: sentence, id: "lastSessionSentence") }
+            }
+        }
+    }
+
+    /// The summary on top: how today stands, and what a grown-up can do about it. Honey when something is open, never red.
     @ViewBuilder private var todayCard: some View {
         let status = profile.loopStatus(now: now)
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Today").roundedFont(14, .bold).foregroundColor(Theme.muted)
+        let open: Bool = { switch status { case .missed, .adjust: return true; default: return false } }()
+        VStack(alignment: .leading, spacing: 12) {
             switch status {
             case .notSetUp:
-                Text("Set up a daily goal to hear when \(profile.nickname) finishes, and once if not.").roundedFont(16, .semibold)
-                    .accessibilityIdentifier("loopNotSetUp")
+                header("sparkles", Theme.butter, "Today", subtitle: "Set up a daily goal to hear when \(profile.nickname) finishes, and once if not.", subtitleID: "loopNotSetUp")
             case .waiting(let deadline):
-                Text("\(profile.nickname) has until \(deadline.formatted(date: .omitted, time: .shortened)).").roundedFont(18, .heavy)
-                    .accessibilityIdentifier("loopWaiting")
+                header("sun.max.fill", Theme.butter, "\(profile.nickname) has until \(deadline.formatted(date: .omitted, time: .shortened)).", titleID: "loopWaiting")
             case .done(let sentence):
-                Text("\(profile.nickname) is done for today").roundedFont(18, .heavy).accessibilityIdentifier("loopDone")
-                Text(sentence).roundedFont(16, .semibold).accessibilityIdentifier("loopSentence")
+                header("checkmark", Theme.green, "\(profile.nickname) is done for today", titleID: "loopDone", subtitle: sentence, subtitleID: "loopSentence", whiteMark: true)
                 WeekStrip(days: profile.rewards.week(today: now))
-                Text("Say something warm").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                Text("\"\(ParentScripts.warm[0])\"").roundedFont(16, .semibold).accessibilityIdentifier("loopScript")
+                WarmNote(header: "Say something warm", text: "\"\(ParentScripts.warm[0])\"", id: "loopScript")
             case .restDay:
-                Text("Rest day today. The streak is safe.").roundedFont(18, .heavy).accessibilityIdentifier("loopRest")
+                header("moon.zzz.fill", Theme.butter, "Rest day today. The streak is safe.", titleID: "loopRest")
             case .movedToTomorrow:
-                Text("Today's plan moves to tomorrow.").roundedFont(18, .heavy).accessibilityIdentifier("loopMoved")
+                header("arrow.right.circle.fill", Theme.butter, "Today's plan moves to tomorrow.", titleID: "loopMoved")
             case .missed(let card):
-                Text(card.text).roundedFont(18, .heavy).accessibilityIdentifier("missCardText")
+                header("sun.max.fill", Theme.butter, card.text, titleID: "missCardText")
                 missButtons
                 if let taken = profile.loop.resolutions[Rewards.dayKey(now)] {
                     Text("Done: \(label(taken)).").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("actionTaken")
                 }
                 Text("Rest day: today does not break the streak. Shorter today: fewer problems so it can still be finished.")
-                    .roundedFont(13).foregroundColor(Theme.muted)
-                Text("You could say").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                Text("\"\(card.script)\"").roundedFont(16, .semibold).accessibilityIdentifier("missScript")
+                    .roundedFont(13, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                WarmNote(header: "You could say", text: "\"\(card.script)\"", id: "missScript")
             case .adjust(let suggestion):
-                Text(suggestion.text).roundedFont(18, .heavy).accessibilityIdentifier("adjustText")
-                Text("Try one of these").roundedFont(13, .bold).foregroundColor(Theme.muted)
+                header("sun.max.fill", Theme.butter, suggestion.text, titleID: "adjustText")
+                Text("Try one of these").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
                 Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
-                    .buttonStyle(PressableStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
+                    .buttonStyle(FlatActionStyle(primary: true)).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
                 Button(suggestion.options[1]) { editingPlan = true }
-                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink)).roundedFont(17, .heavy)
-                    .accessibilityIdentifier("adjustTime")
+                    .buttonStyle(FlatActionStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustTime")
                 if profile.smallerGoalActive(now: now) {
                     Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
                 }
-                Text("You could say").roundedFont(13, .bold).foregroundColor(Theme.muted)
-                Text("\"\(suggestion.script)\"").roundedFont(16, .semibold).accessibilityIdentifier("adjustScript")
+                WarmNote(header: "You could say", text: "\"\(suggestion.script)\"", id: "adjustScript")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.paper))
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(open ? Theme.honey.opacity(0.75) : Theme.paper))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(open ? Theme.honeyEdge.opacity(0.35) : Color.clear, lineWidth: 1))
     }
 
+    private func header(_ symbol: String, _ tint: Color, _ title: String, titleID: String? = nil, subtitle: String? = nil,
+                        subtitleID: String? = nil, whiteMark: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .heavy))
+                .foregroundColor(whiteMark ? .white : Theme.ink.opacity(0.75))
+                .frame(width: 44, height: 44).background(Circle().fill(tint)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(titleID ?? "")
+                if let subtitle {
+                    Text(subtitle).roundedFont(16, .semibold).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(subtitleID ?? "")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// The four choices as a grid of two where they fit, one column where the text size leaves no room for two.
     private var missButtons: some View {
-        VStack(spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
             ForEach(MissAction.allCases, id: \.self) { action in
                 Button(label(action)) {
                     apply { p in
@@ -158,8 +178,7 @@ struct ParentKidView: View {
                         }
                     }
                 }
-                .buttonStyle(PressableStyle(fill: action == .nudge ? Theme.green : .white, edge: action == .nudge ? Theme.greenEdge : Theme.tileEdge,
-                                            foreground: action == .nudge ? .white : Theme.ink))
+                .buttonStyle(FlatActionStyle(primary: action == .nudge))
                 .roundedFont(17, .heavy).accessibilityIdentifier("miss-\(action.rawValue)")
             }
         }
@@ -185,28 +204,33 @@ struct PlanEditorView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("\(profile.nickname)'s daily goal").roundedFont(26, .heavy).accessibilityIdentifier("planTitle")
-                Text("On this device only.").roundedFont(14, .semibold).foregroundColor(Theme.muted)
-                row("Goal") { Text("1 session a day").roundedFont(17, .semibold) }
-                row("Deadline") { DatePicker("Deadline", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
-                row("Reminder for \(profile.nickname)") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
-                quietHoursRow
-                row("Reward when done") {
-                    TextField("A story, a walk, a game night", text: $plan.reward).textFieldStyle(.roundedBorder).roundedFont(17)
-                        .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
-                        .accessibilityIdentifier("planReward")
-                }
-                Text("\(profile.nickname) gets a friendly reminder after school, never in quiet hours. You will hear from us two ways: a quiet note on this device when \(profile.nickname) finishes, and one alert if not by the deadline. Both stay on this device.")
-                    .roundedFont(15).foregroundColor(Theme.muted)
-                Button("Save") { onSave(plan) }.buttonStyle(PressableStyle()).roundedFont(20, .heavy).accessibilityIdentifier("planSave")
-                Button { onCancel() } label: { Text("Cancel").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-                    .roundedFont(18, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("planCancel")
+        GrownUpPage(title: "\(profile.nickname)'s daily plan", titleID: "planTitle",
+                    leading: BarItem(label: "Cancel", id: "planCancel", action: onCancel),
+                    trailing: BarItem(label: "Save", id: "planSave", emphasis: true) { onSave(plan) }) {
+            SettingsGroup {
+                row("Goal") { Text("1 session a day").roundedFont(17, .medium).foregroundColor(Theme.muted) }
+                RowDivider()
+                row("Finish by") { DatePicker("Finish by", selection: binding(\.deadline), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planDeadline") }
+                RowDivider()
+                row("Remind \(profile.nickname) at") { DatePicker("Reminder time", selection: binding(\.reminder), displayedComponents: .hourAndMinute).labelsHidden().accessibilityIdentifier("planReminder") }
             }
-            .padding(20)
+            SettingsGroup(footer: "No reminders in quiet hours.") { quietHoursRow }
+            SettingsGroup(header: "Reward when done") {
+                TextField("A story, a walk, a game night", text: $plan.reward).roundedFont(17)
+                    .onChange(of: plan.reward) { new in if new.count > ParentPlan.maxRewardLength { plan.reward = String(new.prefix(ParentPlan.maxRewardLength)) } }
+                    .padding(.horizontal, 16).frame(minHeight: 48)
+                    .accessibilityIdentifier("planReward")
+            }
+            SettingsGroup(header: "What you will hear", footer: "Both stay on this device.") {
+                SettingsRow(title: "A quiet note when \(profile.nickname) finishes") {
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green).accessibilityHidden(true)
+                }
+                RowDivider()
+                SettingsRow(title: "One alert if not done by \(plan.deadline.on(Date()).formatted(date: .omitted, time: .shortened))") {
+                    Image(systemName: "sun.max.fill").foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
+                }
+            }
         }
-        .foregroundColor(Theme.ink).readableWidth().background(Theme.cream.ignoresSafeArea())
         .onAppear { plan = profile.loop.plan }
     }
 
@@ -230,7 +254,7 @@ struct PlanEditorView: View {
                 }
             }
         }
-        .padding(12).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.paper))
+        .padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 44)
     }
 
     /// Beside a title and a Spacer, a stack offers the two times less than they need, and the one part of them that can
