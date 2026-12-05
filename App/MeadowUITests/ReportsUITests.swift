@@ -58,8 +58,14 @@ final class ReportsUITests: XCTestCase {
         // Scrolled by its own scroll view's frame, the way the page shows it: under the bar above it is not on screen.
         let page = app.scrollViews.containing(.staticText, identifier: "monthlyTitle").firstMatch
         TapTarget.save(app, "month-figure-largest-top")
-        for _ in 0..<6 where figure.frame.maxY > page.frame.maxY { page.swipeUp(velocity: .slow) }
-        for _ in 0..<6 where figure.frame.minY < page.frame.minY { page.swipeDown(velocity: .slow) }
+        // A held drag moves the page a known distance; a slow swipe did not move this sheet at all.
+        func drag(from: CGFloat, to: CGFloat) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        for _ in 0..<4 where figure.frame.maxY > page.frame.maxY { drag(from: 0.7, to: 0.55) }
+        for _ in 0..<4 where figure.frame.minY < page.frame.minY { drag(from: 0.55, to: 0.7) }
         TapTarget.save(app, "month-figure-largest")
         XCTAssertGreaterThanOrEqual(figure.frame.minX, page.frame.minX, "the figure starts inside the page")
         XCTAssertLessThanOrEqual(figure.frame.maxX, page.frame.maxX, "the figure ends inside the page")
