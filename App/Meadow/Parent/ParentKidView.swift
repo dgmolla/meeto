@@ -16,6 +16,7 @@ struct ParentKidView: View {
     @State private var showWeekly = false
     @State private var showMonthly = false
     @State private var confirmRemove = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var now: Date { AppClock.now }
 
     var body: some View {
@@ -167,21 +168,31 @@ struct ParentKidView: View {
         }
     }
 
-    /// The four choices as a grid of two where they fit, one column where the text size leaves no room for two.
-    private var missButtons: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
-            ForEach(MissAction.allCases, id: \.self) { action in
-                Button(label(action)) {
-                    apply { p in
-                        if let reminder = p.applyMissAction(action, now: now) {
-                            notifier.schedule(id: "nudge-\(p.id)", at: reminder.fireAt, title: "meadow", body: reminder.text)
-                        }
-                    }
+    /// The four choices as a 2 by 2 grid at the standard text sizes and a stack at the accessibility sizes. This page is a
+    /// sheet, so it gets no text size cap, and two columns would break words such as "tomorrow" there.
+    @ViewBuilder private var missButtons: some View {
+        let actions = MissAction.allCases
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) { ForEach(actions, id: \.self) { missButton($0) } }
+        } else {
+            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                ForEach([0, 2], id: \.self) { first in
+                    GridRow { ForEach(actions[first..<min(first + 2, actions.count)], id: \.self) { missButton($0) } }
                 }
-                .buttonStyle(FlatActionStyle(primary: action == .nudge))
-                .roundedFont(17, .heavy).accessibilityIdentifier("miss-\(action.rawValue)")
             }
         }
+    }
+
+    private func missButton(_ action: MissAction) -> some View {
+        Button(label(action)) {
+            apply { p in
+                if let reminder = p.applyMissAction(action, now: now) {
+                    notifier.schedule(id: "nudge-\(p.id)", at: reminder.fireAt, title: "meadow", body: reminder.text)
+                }
+            }
+        }
+        .buttonStyle(FlatActionStyle(primary: action == .nudge))
+        .roundedFont(17, .heavy).accessibilityIdentifier("miss-\(action.rawValue)")
     }
 
     private func label(_ a: MissAction) -> String {
@@ -221,7 +232,7 @@ struct PlanEditorView: View {
                     .padding(.horizontal, 16).frame(minHeight: 48)
                     .accessibilityIdentifier("planReward")
             }
-            SettingsGroup(header: "What you will hear", footer: "Both stay on this device.") {
+            SettingsGroup(header: "What you will hear", footer: "Both stay on this device.", footerID: "planStaysOnDevice") {
                 SettingsRow(title: "A quiet note when \(profile.nickname) finishes") {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green).accessibilityHidden(true)
                 }

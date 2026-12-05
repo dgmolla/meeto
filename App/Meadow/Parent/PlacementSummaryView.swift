@@ -25,7 +25,7 @@ struct PlacementSummaryView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(16).paperCard(radius: 20)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("summaryStart")
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("summaryStart")
                 } else if let note = s.belowAgeNote {
                     Text(note).roundedFont(16, .semibold).accessibilityIdentifier("summaryBelowAge")
                 }

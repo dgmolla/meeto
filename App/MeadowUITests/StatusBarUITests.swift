@@ -19,7 +19,7 @@ final class StatusBarUITests: XCTestCase {
         launch(["-uitest-noprofiles"])
         XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 5))
         app.buttons["welcomeStart"].tap()
-        assertScrollsBelowStatusBar(page: "gateTitle", end: "gateCancel", mayFit: true, picture: "first-run-gate")
+        assertScrollsBelowStatusBar(page: "gateTitle", end: "gateChoice-3", mayFit: true, picture: "first-run-gate")
         FirstRun.passGate(app)
         assertScrollsBelowStatusBar(page: "formTitle", end: "formBack", picture: "first-run-form")
     }
@@ -27,17 +27,18 @@ final class StatusBarUITests: XCTestCase {
     func testAtTheLargestTextSizeTheGrownUpPagesScrollBelowTheStatusBar() {
         launch(["-uitest-report", "-uitest-kids"])
         app.buttons["homeGrownUps"].tap()
-        assertScrollsBelowStatusBar(page: "gateTitle", end: "gateCancel", mayFit: true, picture: "home-gate")
+        assertScrollsBelowStatusBar(page: "gateTitle", end: "gateChoice-3", mayFit: true, picture: "home-gate")
         FirstRun.passGate(app)
-        assertScrollsBelowStatusBar(page: "manageTitle", end: "manageDone", picture: "kids-on-this-device")
+        assertScrollsBelowStatusBar(page: "manageTitle", end: "privacyNote", picture: "kids-on-this-device")
         app.buttons["open-Maya"].tap()
-        assertScrollsBelowStatusBar(page: "kidPageTitle", end: "kidPageBack", picture: "kid-page")
-        for (open, page, close, picture) in [("openPlan", "planTitle", "planCancel", "daily-plan"),
-                                             ("openWeekly", "weeklyTitle", "weeklyDone", "week"),
-                                             ("openMonthly", "monthlyTitle", "monthlyDone", "month"),
-                                             ("summary-Maya", "summaryTitle", "summaryDone", "where-they-start")] {
+        assertScrollsBelowStatusBar(page: "kidPageTitle", end: "remove-Maya", picture: "kid-page")
+        // `end` is the last thing each page scrolls to; the bar's `close` button never scrolls.
+        for (open, page, end, close, picture) in [("openPlan", "planTitle", "planStaysOnDevice", "planCancel", "daily-plan"),
+                                                  ("openWeekly", "weeklyTitle", "weeklyFooter", "weeklyDone", "week"),
+                                                  ("openMonthly", "monthlyTitle", "monthlyFooter", "monthlyDone", "month"),
+                                                  ("summary-Maya", "summaryTitle", "summaryShortOnPurpose", "summaryDone", "where-they-start")] {
             app.buttons[open].tap()
-            assertScrollsBelowStatusBar(page: page, end: close, picture: picture)
+            assertScrollsBelowStatusBar(page: page, end: end, picture: picture)
             app.buttons[close].tap()
             XCTAssertTrue(app.staticTexts[page].waitForNonExistence(timeout: 5), "\(close) closes \(page)")
         }
@@ -62,7 +63,7 @@ final class StatusBarUITests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
                    withVelocity: .slow, thenHoldForDuration: 0.5)
         TapTarget.save(app, "\(picture)-scrolled")
-        let last = app.buttons[end]
+        let last = app.descendants(matching: .any).matching(identifier: end).firstMatch
         for _ in 0..<15 where last.frame.maxY > scroll.frame.maxY { scroll.swipeUp() }
         XCTAssertLessThanOrEqual(last.frame.maxY, scroll.frame.maxY, "\(page) scrolls to \(end)", file: file, line: line)
         TapTarget.save(app, "\(picture)-end")

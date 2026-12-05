@@ -46,6 +46,30 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertEqual(app.textFields["planReward"].value as? String, "Pick a story", "the plan is kept and editable")
     }
 
+    /// Guards a review finding: the kid page is a sheet with no text size cap, and four actions in two columns broke
+    /// "tomorrow" and "Shorter" mid-word at the largest size. Each action's words read whole there.
+    func testAtTheLargestTextSizeTheFourMissActionsReadWhole() {
+        launch(hour: 20, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openMayaPage()
+        setUpPlan(reward: "")
+        XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5))
+        for (action, words) in [("nudge", "Nudge"), ("restDay", "Rest day"), ("moveToTomorrow", "Move to tomorrow"), ("shorterToday", "Shorter today")] {
+            let button = app.buttons["miss-\(action)"]
+            scrollOnKidPage(to: button)
+            let read = ScreenText.lines(in: button, of: app).joined(separator: " ")
+            XCTAssertEqual(read.replacingOccurrences(of: "-", with: ""), words, "\(action) reads whole: \(read)")
+            TapTarget.assertFullFrame(button, in: app, picture: "miss-\(action)-largest")
+        }
+    }
+
+    /// Swipes the kid page until the whole element shows inside its scroll view.
+    func scrollOnKidPage(to element: XCUIElement) {
+        let page = app.scrollViews.containing(.staticText, identifier: "kidPageTitle").firstMatch
+        for _ in 0..<10 where element.frame.maxY > page.frame.maxY || element.frame.minY < page.frame.minY {
+            if element.frame.maxY > page.frame.maxY { page.swipeUp(velocity: .slow) } else { page.swipeDown(velocity: .slow) }
+        }
+    }
+
     func testAfterTheDeadlineOneMissCardWithFourActions() {
         launch(hour: 20)
         openMayaPage()

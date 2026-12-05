@@ -25,7 +25,7 @@ struct ManageProfilesView: View {
                     SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
                                 action: { openKid = p }) { KidAvatar(nickname: p.nickname, index: index, chosen: false).accessibilityHidden(true) }
                 }
-                RowDivider()
+                if !book.profiles.isEmpty { RowDivider() }
                 if adding {
                     addForm
                 } else if book.canAdd {

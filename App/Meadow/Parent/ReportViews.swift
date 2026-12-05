@@ -23,7 +23,7 @@ struct WeeklyReportView: View {
                 section("Still shaky", r.shaky.isEmpty ? "Nothing shaky right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
                 section("This week / next", "\(r.thisWeek) \(r.next)", id: "weeklyNext")
                 WarmNote(header: "Something to praise", text: "\"\(r.praise)\"", id: "weeklyPraise")
-                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted)
+                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
             }
         } else {
             GrownUpPage(title: "This week", titleID: "weeklyTitle", leading: nil, trailing: BarItem(label: "Done", id: "weeklyDone", emphasis: true, action: onClose)) { EmptyView() }
@@ -54,17 +54,39 @@ struct MonthlyReportView: View {
             let m = MonthlyReport(profile: profile, graph: graph, now: AppClock.now)
             GrownUpPage(title: "\(m.name)'s month", titleID: "monthlyTitle", leading: nil,
                         trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) {
+                skillsFigure(m)
                 section("Compared with their school year (for you only)", levelText(m), id: "monthlyLevel")
                 section("Where \(m.name) started", m.startedOn.map { s in m.startedWith.isEmpty ? s : "\(s). Done alone at the start: \(m.startedWith.joined(separator: ", "))." } ?? "Placement has not been done yet.", id: "monthlyStart")
                 section("Now", nowText(m), id: "monthlyNow")
                 if m.recheckAvailable || m.recheckGain != nil { recheckCard(m) }
                 section("Plan for next month", m.planNextMonth.isEmpty ? "Reviewing what is solid." : m.planNextMonth.joined(separator: ", then "), id: "monthlyPlan")
                 section("Something to talk about", m.talkAbout, id: "monthlyTalk")
-                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted)
+                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("monthlyFooter")
             }
         } else {
             GrownUpPage(title: "This month", titleID: "monthlyTitle", leading: nil, trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) { EmptyView() }
         }
+    }
+
+    /// Skills done alone, at the start and now, side by side.
+    private func skillsFigure(_ m: MonthlyReport) -> some View {
+        HStack(spacing: 16) {
+            VStack(spacing: 2) {
+                Text("\(m.passedAtStart)").roundedFont(40, .heavy).foregroundColor(Theme.muted)
+                Text("at the start").roundedFont(13, .medium).foregroundColor(Theme.muted)
+            }
+            Image(systemName: "arrow.right").font(.system(size: 22, weight: .bold)).foregroundColor(Theme.green).accessibilityHidden(true)
+            VStack(spacing: 2) {
+                Text("\(m.passedNow)").roundedFont(40, .heavy).foregroundColor(Theme.green)
+                Text("now").roundedFont(13, .medium).foregroundColor(Theme.muted)
+            }
+            Text("skills done on their own").roundedFont(15, .semibold).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).paperCard(radius: 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Skills done on their own: \(m.passedAtStart) at the start, \(m.passedNow) now")
+        .accessibilityIdentifier("monthlyProgress")
     }
 
     private func levelText(_ m: MonthlyReport) -> String {
