@@ -55,14 +55,19 @@ final class ReportsUITests: XCTestCase {
         app.buttons["openMonthly"].tap()
         let figure = app.descendants(matching: .any).matching(identifier: "monthlyProgress").firstMatch
         XCTAssertTrue(figure.waitForExistence(timeout: 5))
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<4 where figure.frame.maxY > window.maxY { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(window.contains(figure.frame), "the figure fits the screen")
+        // Scrolled by its own scroll view's frame, the way the page shows it: under the bar above it is not on screen.
+        let page = app.scrollViews.containing(.staticText, identifier: "monthlyTitle").firstMatch
+        TapTarget.save(app, "month-figure-largest-top")
+        for _ in 0..<6 where figure.frame.maxY > page.frame.maxY { page.swipeUp(velocity: .slow) }
+        for _ in 0..<6 where figure.frame.minY < page.frame.minY { page.swipeDown(velocity: .slow) }
+        TapTarget.save(app, "month-figure-largest")
+        XCTAssertGreaterThanOrEqual(figure.frame.minX, page.frame.minX, "the figure starts inside the page")
+        XCTAssertLessThanOrEqual(figure.frame.maxX, page.frame.maxX, "the figure ends inside the page")
+        XCTAssertTrue(page.frame.contains(figure.frame), "the figure shows whole inside the page: \(figure.frame) in \(page.frame)")
         let read = ScreenText.lines(in: figure, of: app).joined(separator: " ")
         for words in ["at the start", "now", "skills done on their own"] {
             XCTAssertTrue(read.contains(words), "\"\(words)\" reads whole: \(read)")
         }
-        TapTarget.save(app, "month-figure-largest")
     }
 
     func testTheKidNeverSeesTheComparisonOrTheReports() {
