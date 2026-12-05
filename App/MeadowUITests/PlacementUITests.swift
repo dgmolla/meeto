@@ -44,7 +44,13 @@ final class PlacementUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached an item with four answers")
         TapTarget.save(app, "placement-item-largest-text")
         for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
-        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { true }
+        let equation = app.staticTexts["equation"]
+        let before = equation.label
+        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { TapTarget.labelChanges(equation, from: before) }
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        let seed = app.descendants(matching: .any)["seedBar"]
+        XCTAssertTrue(seed.waitForExistence(timeout: 3), "the next question shows the seed bar")
+        XCTAssertGreaterThanOrEqual(seed.frame.minY, statusBar.frame.maxY, "the next question opens at its top, below the clock")
     }
 
     func assertNoSchoolWords(_ context: String) {

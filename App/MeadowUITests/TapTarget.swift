@@ -22,6 +22,12 @@ enum TapTarget {
         XCTAssertTrue(pressed(), "a touch \(Int(edgeOffset)) pt above the center of \(button.identifier) presses it", file: file, line: line)
     }
 
+    /// Waits for the element's label to differ from `old`, the sign that a press moved on to the next question.
+    static func labelChanges(_ element: XCUIElement, from old: String, timeout: TimeInterval = 3) -> Bool {
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", old), object: element)
+        return XCTWaiter().wait(for: [changed], timeout: timeout) == .completed
+    }
+
     /// The reported frame alone, for a button whose press has nothing a UI test can see (Replay only speaks).
     static func assertFullFrame(_ button: XCUIElement, in app: XCUIApplication, picture: String? = nil,
                                 file: StaticString = #filePath, line: UInt = #line) {

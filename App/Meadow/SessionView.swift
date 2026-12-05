@@ -190,8 +190,12 @@ struct ItemScreen: View {
             if sheetTurn == nil {
                 // A minimum-height scroll view, not a fit test: the page rests as one screen when it fits and scrolls
                 // when it does not, so answer tiles keep their full height instead of being squeezed on a small phone.
+                // Keyed by the item, so each new question opens at its top instead of keeping the last one's scroll position
+                // (a wrong answer keeps the item, and so the position). The identity transition keeps the swap from cross-fading.
                 GeometryReader { geo in
                     ScrollView { problem.frame(minHeight: geo.size.height) }
+                        .id(model.item?.id)
+                        .transition(.identity)
                 }
                 .transition(.identity)
             } else {

@@ -96,13 +96,15 @@ final class SessionLayoutUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.buttons["choice-0"].frame.height, 88, "answer tiles are 88 to 100 pt tall")
     }
 
-    /// The tallest item (two ten-frames) on a small phone: the answer tiles keep their 88 pt or more and the last one can be reached.
+    /// The tallest item (two ten-frames) on a small phone: the answer tiles keep their 88 pt or more, the last one can be
+    /// reached and pressed from the bottom of the page, and the next question then opens at its top, below the clock.
     func testTheTallestItemKeepsFullHeightAnswerTilesAtTheDefaultTextSize() {
         launch([], skill: "add20", seed: 9)
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
         app.buttons["startButton"].tap()
         var count = 0
-        while !app.buttons["choice-3"].exists && count < 12 {
+        // The warm-up ("From yesterday") shows a single five-frame; the practice items after it carry the ten-frames.
+        while !(app.buttons["choice-3"].exists && !app.staticTexts["From yesterday"].exists) && count < 20 {
             count += 1
             guard app.staticTexts["equation"].waitForExistence(timeout: 3), let answer = ProblemReader.answer(app) else { break }
             if app.buttons["checkTapped"].exists {
@@ -110,9 +112,20 @@ final class SessionLayoutUITests: XCTestCase {
                 app.buttons["checkTapped"].tap()
             } else { app.buttons["\(answer)"].tap() }
         }
-        XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached an item with four answers")
+        XCTAssertTrue(app.buttons["choice-3"].waitForExistence(timeout: 3), "reached a practice item with four answers")
+        XCTAssertFalse(app.staticTexts["From yesterday"].exists, "past the warm-up")
         TapTarget.save(app, "default-item-add20")
         for index in 0..<4 { XCTAssertGreaterThanOrEqual(app.buttons["choice-\(index)"].frame.height, 88, "answer \(index) is not squeezed") }
-        TapTarget.assertFullTarget(app.buttons["choice-3"], in: app) { true }
+        let equation = app.staticTexts["equation"]
+        let before = equation.label
+        guard let answer = ProblemReader.answer(app) else { return XCTFail("the question could not be read") }
+        // The right answer's tile, pressed from wherever the page scrolls it to.
+        let right = app.buttons.matching(NSPredicate(format: "label == %@", "\(answer)")).firstMatch
+        TapTarget.assertFullTarget(right, in: app) { TapTarget.labelChanges(equation, from: before) }
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        let buds = app.descendants(matching: .any)["progressBar"]
+        XCTAssertTrue(buds.waitForExistence(timeout: 3), "the next question shows the buds")
+        TapTarget.save(app, "default-next-item-after-bottom-answer")
+        XCTAssertGreaterThanOrEqual(buds.frame.minY, statusBar.frame.maxY, "the next question opens at its top, below the clock")
     }
 }
