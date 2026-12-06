@@ -614,7 +614,7 @@ struct CloseView: View {
         let others = meadowSkills
         return ZStack(alignment: .bottom) {
             Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 100))
-                .frame(width: 200, height: 200).offset(y: -20)   // inside the 220 pt frame: the scroll view would cut a glow that reached above it
+                .frame(width: 200, height: 200).offset(y: -20)   // reaches 10 pt above the 220 pt frame; the 12 pt space above the hero keeps it inside the scroll view, so keep that space at least 10 pt
                 .opacity(glowing ? 1 : 0)
             Ellipse().fill(LinearGradient(colors: [Theme.hillLight, Theme.hillMid], startPoint: .top, endPoint: .bottom))
                 .frame(width: 300, height: 56)
