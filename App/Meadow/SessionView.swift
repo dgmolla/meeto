@@ -186,9 +186,14 @@ struct ItemScreen: View {
         // On the screen that outlives the sheet's layout swap and each question's rebuild; on the rebuilt views these
         // would start with the new value and never fire.
         .onChange(of: model.lastWrongChoice) { wrong in
-            withAnimation(Motion.fade) { honeyChoice = wrong }
-            // After the turn's rebuild, as the Help tap does: the bee in the rebuilt bar starts at the new count and would not hop.
-            if wrong != nil { DispatchQueue.main.async { beeHops += 1 } }
+            // Set after the turn's rebuild, as the Help tap does: a tile and bee rebuilt in this update start with the
+            // new value and would show honey and sit still instead of fading and hopping. Cleared at once so a stale
+            // index never makes the next wrong tile start honey.
+            guard wrong != nil else { honeyChoice = nil; return }
+            DispatchQueue.main.async {
+                withAnimation(Motion.fade) { honeyChoice = wrong }
+                beeHops += 1
+            }
         }
         .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
