@@ -84,7 +84,7 @@ struct MeadowScene: View {
                                 }
                             }
                             Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
-                                .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Color.white.opacity(0.85)))
+                                .padding(.horizontal, 12).padding(.vertical, 4).clayPill(fill: .white)
                                 .position(x: size.width * 0.5, y: 18)
                                 .accessibilityHidden(true)
                         }
@@ -153,7 +153,7 @@ struct MeadowSky: View {
                 ZStack(alignment: .topLeading) {
                     Circle().fill(RadialGradient(colors: [Theme.sunGlow.opacity(0.9), Theme.sunGlow.opacity(0)], center: .center, startRadius: 10, endRadius: 65))
                         .frame(width: 130, height: 130).position(x: geo.size.width - 48, y: topInset + 34)
-                    Circle().fill(Theme.butter).frame(width: 40, height: 40).position(x: geo.size.width - 48, y: topInset + 34)
+                    Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.93, blue: 0.62), Theme.butter, Color(red: 0.96, green: 0.76, blue: 0.28)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 28)).shadow(color: Theme.honeyEdge.opacity(0.4), radius: 6, y: 4).frame(width: 40, height: 40).position(x: geo.size.width - 48, y: topInset + 34)
                     SoftCloud().frame(width: 110, height: 44)
                         .offset(x: drift ? geo.size.width * 0.55 : geo.size.width * 0.05, y: topInset + 60)
                     SoftCloud().frame(width: 80, height: 32).opacity(0.8)
@@ -184,7 +184,8 @@ struct SoftCloud: View {
                 Circle().frame(width: h * 0.85, height: h * 0.85).position(x: w * 0.32, y: h * 0.45)
                 Circle().frame(width: h * 1.1, height: h * 1.1).position(x: w * 0.56, y: h * 0.38)
             }
-            .foregroundColor(.white.opacity(0.85))
+            .foregroundColor(.white.opacity(0.9))
+            .shadow(color: Color(red: 0.45, green: 0.55, blue: 0.7).opacity(0.25), radius: 4, y: 5)
         }
     }
 }
@@ -232,6 +233,8 @@ struct StepStones: View {
                 Ellipse().fill(Theme.stoneEdge.opacity(0.55)).frame(width: wide, height: 14).offset(y: 3)
                 Ellipse().fill(LinearGradient(colors: [.white.opacity(0.7), done ? Theme.stoneDone : Theme.stone], startPoint: .top, endPoint: .bottom))
                     .frame(width: wide, height: 14)
+                    .overlay(Ellipse().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .clear], startPoint: .top, endPoint: .center), lineWidth: 2))
+                    .shadow(color: Theme.stoneEdge.opacity(0.5), radius: 2, y: 2)
             }
             .rotationEffect(.degrees(Double((i * 37) % 17) - 8))
             .position(x: x, y: y)
@@ -257,7 +260,7 @@ struct FlowerNode: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).background(Capsule().fill(Theme.green)) }
+            if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).claySurface(Capsule(), fill: Theme.green, shade: Theme.greenEdge, lift: 0.3, rim: 1.5) }
             FlowerArt(state: state, petal: petal, phase: phase).frame(width: 74, height: 96)
                 .scaleEffect(pop, anchor: .bottom)
             // Only today's flower wears its name; the others stay clean and say theirs on a tap.
@@ -267,8 +270,7 @@ struct FlowerNode: View {
                 Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 2))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous).stroke(Theme.pillEdge, lineWidth: 1.5))
+                    .claySurface(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous), fill: Theme.paper, shade: Theme.stoneEdge, lift: 0.4, rim: 2)
             }
         }
         // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.

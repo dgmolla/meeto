@@ -217,11 +217,11 @@ struct HomeView: View {
                             Text("Grown-ups").padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }
                             .roundedFont(15, .semibold).foregroundColor(Theme.muted)
-                            .background(Capsule().fill(Color.white.opacity(0.7)))
+                            .clayPill(fill: Theme.paper.opacity(0.85))
                             .accessibilityIdentifier("homeGrownUps")
                     }
                     Text("Hi, \(profile.nickname)!").roundedFont(18, .heavy).foregroundColor(Theme.ink)
-                        .padding(.horizontal, 12).padding(.vertical, 4).background(Capsule().fill(Theme.paper.opacity(0.9)))
+                        .padding(.horizontal, 12).padding(.vertical, 4).clayPill()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("hiName")
                 }
@@ -303,7 +303,7 @@ struct HomeView: View {
                 Text("Grown-ups").padding(.horizontal, 18).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .roundedFont(16, .semibold).foregroundColor(Theme.muted)
-            .background(Capsule().fill(Theme.cream))
+            .clayPill(fill: Theme.cream)
             .accessibilityIdentifier("homeGrownUps")
         }
     }

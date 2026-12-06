@@ -17,7 +17,7 @@ struct WeeklyReportView: View {
                         .roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weeklyDays")
                     WeekStrip(days: r.week)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(16).paperCard(radius: 20)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(16).flatPaperCard(radius: 20)
                 section("Practiced", r.practiced.isEmpty ? "No sessions this week." : r.practiced.joined(separator: ", "), id: "weeklyPracticed")
                 section("Time and skills", timeAndSkills(r), id: "weeklyTime")
                 section("Still shaky", r.shaky.isEmpty ? "Nothing shaky right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
@@ -84,7 +84,7 @@ struct MonthlyReportView: View {
                 HStack(spacing: 16) { start; arrow; now; words; Spacer(minLength: 0) }
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).paperCard(radius: 20)
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading).flatPaperCard(radius: 20)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Skills done on their own: \(m.passedAtStart) at the start, \(m.passedNow) now")
         .accessibilityIdentifier("monthlyProgress")

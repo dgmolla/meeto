@@ -37,9 +37,8 @@ extension Theme {
     /// Petal colours, soft and warm; none of them is red-for-wrong or a lock grey.
     static let petals: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
                                   Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
-    static let pillEdge = Color(red: 0.90, green: 0.84, blue: 0.68)
     static let sunGlow = Color(red: 1, green: 0.96, blue: 0.75)
-    /// One corner radius and one soft shadow for the pills and cards that sit over the scene.
+    /// One corner radius for the pills and cards over the scene, and the plain shadow of the placement seed bar, the avatar of a grown-up page and the open blooms on the meadow.
     static let sceneRadius: CGFloat = 14
     static let sceneShadow = Color.black.opacity(0.10)
 }
@@ -66,7 +65,8 @@ struct ReadableWidth: ViewModifier {
 }
 extension View { func readableWidth() -> some View { modifier(ReadableWidth()) } }
 
-/// A pressable button: a solid darker bottom edge that closes when pressed.
+/// A pressable button in soft clay: a lit top edge, a shaded underside and a soft shadow that shrinks as it is pressed.
+/// `edge` is the shade colour under the button, so the honey tile gets a honey shade and the green button a green one.
 struct PressableStyle: ButtonStyle {
     var fill: Color = Theme.green
     var edge: Color = Theme.greenEdge
@@ -76,13 +76,38 @@ struct PressableStyle: ButtonStyle {
             .foregroundColor(foreground)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(
-                RoundedRectangle(cornerRadius: 32, style: .continuous).fill(fill)
-                    .shadow(color: edge, radius: 0, x: 0, y: configuration.isPressed ? 1 : 6))
-            .offset(y: configuration.isPressed ? 5 : 0)
+            .claySurface(RoundedRectangle(cornerRadius: 32, style: .continuous), fill: fill, shade: edge, lift: configuration.isPressed ? 0.2 : 1)
+            .offset(y: configuration.isPressed ? 4 : 0)
     }
 }
 
+/// The soft clay look: a puffy shape, lighter on top, with a bright rim on its upper edge, a shaded underside and a soft shadow.
+/// It draws only behind the content, so it never changes a frame or a tap target. `lift` scales the shadow (1 resting, small pressed).
+struct ClaySurface<S: InsettableShape>: ViewModifier {
+    var shape: S
+    var fill: Color
+    var shade: Color
+    var lift: CGFloat = 1
+    var rim: CGFloat = 3
+    func body(content: Content) -> some View {
+        content.background(
+            ZStack {
+                shape.fill(fill).shadow(color: shade.opacity(0.5), radius: 10 * lift, x: 0, y: 8 * lift)
+                shape.fill(LinearGradient(colors: [.white.opacity(0.16), .clear], startPoint: .top, endPoint: .center))
+                shape.fill(LinearGradient(colors: [.clear, shade.opacity(0.1)], startPoint: UnitPoint(x: 0.5, y: 0.6), endPoint: .bottom))
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.85), .white.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4)), lineWidth: rim)
+            })
+    }
+}
+extension View {
+    func claySurface<S: InsettableShape>(_ shape: S, fill: Color, shade: Color, lift: CGFloat = 1, rim: CGFloat = 3) -> some View {
+        modifier(ClaySurface(shape: shape, fill: fill, shade: shade, lift: lift, rim: rim))
+    }
+    /// A small clay pill for the labels and chips that sit over the scene.
+    func clayPill(fill: Color = Theme.paper, shade: Color = Theme.stoneEdge) -> some View {
+        claySurface(Capsule(), fill: fill, shade: shade, lift: 0.3, rim: 2)
+    }
+}
 
 /// The clear-meadow look: the meadow frames a screen and plain paper holds what a kid reads or taps.
 extension Theme {
@@ -100,13 +125,18 @@ extension Theme {
     }
 }
 
-/// Plain paper over the meadow: one shape for the day card and, in later screens, the problem card.
+/// A clay card over the meadow: one shape for the day card and the problem card. Inside it, dots and words stay flat.
 struct PaperCard: ViewModifier {
     var radius = Theme.cardRadius
     func body(content: Content) -> some View {
-        content
-            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.paper)
-                .shadow(color: Theme.cardShadow, radius: 14, y: 6))
+        content.claySurface(RoundedRectangle(cornerRadius: radius, style: .continuous), fill: Theme.paper, shade: Theme.soil, lift: 1.2)
     }
 }
 extension View { func paperCard(radius: CGFloat = Theme.cardRadius) -> some View { modifier(PaperCard(radius: radius)) } }
+
+/// The flat paper card the grown-up pages keep: they stay in the Settings look and take no clay.
+extension View {
+    func flatPaperCard(radius: CGFloat = Theme.cardRadius) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.paper).shadow(color: Theme.cardShadow, radius: 14, y: 6))
+    }
+}
