@@ -321,7 +321,12 @@ final class SessionFlowTests: XCTestCase {
         }
         func finishSession() {
             var count = 0
-            while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
+            while !app.staticTexts["doneTitle"].exists && count < 60 {
+                count += 1
+                if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+                if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+                if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+            }
         }
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
         app.buttons["homeStart"].tap()

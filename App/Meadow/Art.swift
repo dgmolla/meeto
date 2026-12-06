@@ -86,7 +86,7 @@ struct GuideView: View {
             guard moving else { return }
             // The loops start once the bee has arrived: a repeating animation begun while a sheet is still sliding
             // the bee into place pulls the wings away from the body.
-            try? await Task.sleep(nanoseconds: UInt64(Motion.arrivalWait * 1e9))
+            do { try await Task.sleep(nanoseconds: UInt64(Motion.arrivalWait * 1e9)) } catch { return }
             hover = true; flutter = true
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: UInt64(Double.random(in: Motion.blinkGap) * 1e9)) } catch { return }
