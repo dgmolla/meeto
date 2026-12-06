@@ -266,6 +266,42 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 3)); shot("10-meadow")
     }
 
+    /// Writes bursts of frames through each motion of the session, to see them in motion: a wrong answer, a Help tap,
+    /// a correct answer and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
+    func testCaptureMotionForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        let prefix = ProcessInfo.processInfo.environment["MEADOW_FRAME_PREFIX"] ?? "motion"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func burst(_ name: String, frames: Int = 6) {
+            for i in 0..<frames {
+                let png = app.screenshot().pngRepresentation
+                try? png.write(to: URL(fileURLWithPath: "\(dir)/\(prefix)-\(name)-\(i).png"))
+            }
+        }
+        startSession()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        answerCorrectly()
+        while app.buttons["walkNext"].waitForExistence(timeout: 2) { app.buttons["walkNext"].tap() }
+        if app.buttons["teachDone"].waitForExistence(timeout: 2) { app.buttons["teachDone"].tap() }
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+        burst("question-arrives", frames: 4)
+        app.buttons["hintButton"].tap()
+        burst("help-tap")
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        answerWrong()
+        burst("first-wrong")
+        app.buttons["tutorReply-0"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        answerCorrectly()
+        burst("correct-answer")
+        var count = 0
+        while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        burst("done", frames: 8)
+    }
+
     // MARK: The meadow
 
     /// A skill not yet checked is its own dotted seed and never looks passed.
