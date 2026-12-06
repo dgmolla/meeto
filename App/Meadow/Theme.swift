@@ -38,7 +38,7 @@ extension Theme {
     static let petals: [Color] = [Color(red: 0.95, green: 0.55, blue: 0.51), Color(red: 0.78, green: 0.71, blue: 0.94),
                                   Color(red: 0.97, green: 0.81, blue: 0.35), Color(red: 0.62, green: 0.83, blue: 0.93)]
     static let sunGlow = Color(red: 1, green: 0.96, blue: 0.75)
-    /// One corner radius for the pills and cards over the scene, and the plain shadow of the placement seed bar, the avatar of a grown-up page and a bloom's centre.
+    /// One corner radius for the pills and cards over the scene, and the plain shadow of the placement seed bar, the avatar of a grown-up page and the open blooms on the meadow.
     static let sceneRadius: CGFloat = 14
     static let sceneShadow = Color.black.opacity(0.10)
 }

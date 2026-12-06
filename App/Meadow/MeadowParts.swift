@@ -57,17 +57,16 @@ struct KidAvatar: View {
     /// The grown-up pages keep a flat avatar.
     var flat = false
     var body: some View {
-        Text(nickname.prefix(1).uppercased())
+        let fill = Theme.avatars[index % Theme.avatars.count]
+        let letter = Text(nickname.prefix(1).uppercased())
             .roundedFont(19, .heavy).foregroundColor(Theme.ink)
             .frame(width: 44, height: 44)
-            .background { avatarBackground }
-            .overlay(Circle().stroke(chosen ? Theme.green : Color.white, lineWidth: chosen ? 3 : 2.5))
-    }
-
-    @ViewBuilder private var avatarBackground: some View {
-        let fill = Theme.avatars[index % Theme.avatars.count]
-        if flat { Circle().fill(fill).shadow(color: Theme.sceneShadow, radius: 3, y: 2) }
-        else { Circle().fill(fill).claySurface(Circle(), fill: fill, shade: Theme.soilDark, lift: 0.3, rim: 2) }
+        let ring = Circle().stroke(chosen ? Theme.green : Color.white, lineWidth: chosen ? 3 : 2.5)
+        if flat {
+            letter.background(Circle().fill(fill)).overlay(ring).shadow(color: Theme.sceneShadow, radius: 3, y: 2)
+        } else {
+            letter.claySurface(Circle(), fill: fill, shade: Theme.soilDark, lift: 0.3, rim: 2).overlay(ring)
+        }
     }
 }
 
