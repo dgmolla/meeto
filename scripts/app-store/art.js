@@ -1,18 +1,13 @@
 // Palette and drawn pieces (bee, flower, cloud, hills) for the App Store frames, matching the app's Art.swift.
 const C = {
-  cream:'#fbf4e2', paper:'#fffaf0', ink:'#2b2a1f', muted:'#5d5642', green:'#2a7d3f', greenEdge:'#1b5a2b',
-  greenSoft:'#d6efc2', butter:'#f7cf5a', sky:'#bfe4f5', honey:'#fff0c2', honeyEdge:'#e0ac3a', tileEdge:'#d8c99a',
-  orange:'#f2a65a', skyTop:'#dee6f2', skyLow:'#e6f2db', hillFar:'#bfe3a3', hillMid:'#9ed180', hillNear:'#80c46b',
-  hillLight:'#e0f5bd', leaf:'#6dba63', leafDark:'#409952', stone:'#f2e0ad', stoneDone:'#fad685', stoneEdge:'#ccba7d',
-  soil:'#d1a370', soilDark:'#a87a4d', pillEdge:'#e6d6ad', sunGlow:'#fff5bf',
+  ink:'#2b2a1f', butter:'#f7cf5a', honeyEdge:'#e0ac3a',
+  hillFar:'#bfe3a3', hillMid:'#9ed180', hillNear:'#80c46b', hillLight:'#e0f5bd', leaf:'#6dba63', leafDark:'#409952',
   petals:['#f28c82','#c7b5f0','#f7cf59','#9ed4ed']
 };
 let _uid = 0; const uid = p => p + (++_uid);
-
-// The guide bee from PR 9: round butter body with clipped stripes, leaf wings, antennae, blush, smile.
-function bee(size = 52, extra = '') {
+function bee(size = 52) {
   const g = uid('bg'), w = uid('bw'), c = uid('bc');
-  return `<svg class="bee" ${extra} width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="the guide bee">
+  return `<svg class="bee" width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="the guide bee">
   <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe380"/><stop offset="1" stop-color="${C.butter}"/></linearGradient>
   <linearGradient id="${w}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#cceaf9" stop-opacity=".75"/></linearGradient>
   <clipPath id="${c}"><ellipse cx="50" cy="56" rx="42" ry="35"/></clipPath></defs>
@@ -30,25 +25,26 @@ function bee(size = 52, extra = '') {
   <path d="M41 57 Q50 66 59 57" stroke="${C.ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>`;
 }
 
-// A bloom from PR 8: eight petals, a lighter inner ring, a butter centre with seeds, a stem and two leaves.
-function flower(color = C.petals[0], size = 80, stem = true) {
+// A bloom: eight petals, a lighter inner ring, a butter centre with seeds, a stem and two leaves.
+function flower(color = C.petals[0], size = 80) {
   const r = 14; let petals = '';
   for (let i = 0; i < 8; i++) petals += `<ellipse cx="50" cy="${36 - r*0.95}" rx="${r*0.48}" ry="${r*0.72}" fill="${color}" transform="rotate(${i*45} 50 36)"/>`;
   for (let i = 0; i < 8; i++) petals += `<ellipse cx="50" cy="${36 - r*0.62}" rx="${r*0.35}" ry="${r*0.5}" fill="#fff" opacity=".35" transform="rotate(${i*45+22} 50 36)"/>`;
-  const st = stem ? `<rect x="47.5" y="40" width="5" height="52" rx="2.5" fill="${C.leafDark}"/>
-   <path d="M50 74 C40 64 28 68 24 74 C34 80 44 80 50 74Z" fill="${C.leaf}"/><path d="M50 64 C60 54 72 58 76 64 C66 70 56 70 50 64Z" fill="${C.leaf}"/>` : '';
-  return `<svg width="${size}" height="${size*(stem?1:0.75)}" viewBox="0 0 100 ${stem?100:75}">${st}${petals}
+  const st = `<rect x="47.5" y="40" width="5" height="52" rx="2.5" fill="${C.leafDark}"/>
+   <path d="M50 74 C40 64 28 68 24 74 C34 80 44 80 50 74Z" fill="${C.leaf}"/><path d="M50 64 C60 54 72 58 76 64 C66 70 56 70 50 64Z" fill="${C.leaf}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100">${st}${petals}
   <circle cx="50" cy="36" r="${r*0.56}" fill="${C.butter}"/><circle cx="46.5" cy="37.5" r="1.6" fill="${C.honeyEdge}" opacity=".7"/><circle cx="53" cy="34" r="1.6" fill="${C.honeyEdge}" opacity=".7"/></svg>`;
 }
 function cloud(w = 110, op = .9) {
   return `<svg width="${w}" height="${w*0.42}" viewBox="0 0 110 46"><g fill="#fff" opacity="${op}"><rect x="0" y="22" width="110" height="24" rx="12"/><circle cx="36" cy="22" r="19"/><circle cx="62" cy="18" r="23"/></g></svg>`;
 }
-// Three rolling hills, lit from the top, as in Art.swift.
-function hills(h = 150, w = 402) {
-  const hill = (hh, o, top, base) => {
-    const id = uid('h'); const y0 = h - hh;
-    const d = `M0 ${h} L0 ${y0 + hh} C ${w*(0.25+o*0.1)} ${y0 - hh*0.1} ${w*(0.65-o*0.1)} ${y0 + hh*0.9} ${w} ${y0 + hh*0.45} L${w} ${h}Z`;
-    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs><path d="${d}" fill="url(#${id})"/>`;
+// Three rolling hill layers across one wide strip. Each layer is a sine wave that repeats `period` pixels, so
+// with one period per frame the hills roll through every frame and meet at the frame edges.
+function hills(h, w, period) {
+  const layer = (hh, phase, top, base) => {
+    const id = uid('h'); let d = `M0 ${h}`;
+    for (let x = 0; x <= w; x += 20) d += ` L${x} ${h - hh * (0.62 + 0.38 * Math.sin(2 * Math.PI * x / period + phase))}`;
+    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${base}"/></linearGradient></defs><path d="${d} L${w} ${h}Z" fill="url(#${id})"/>`;
   };
-  return `<svg class="hills" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${hill(h, 0, C.hillLight, C.hillFar)}${hill(h*0.73, 0.4, C.hillFar, C.hillMid)}${hill(h*0.47, 0.8, C.hillMid, C.hillNear)}</svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${layer(h, 0.6, C.hillLight, C.hillFar)}${layer(h * 0.72, 2.4, C.hillFar, C.hillMid)}${layer(h * 0.46, 4.3, C.hillMid, C.hillNear)}</svg>`;
 }
