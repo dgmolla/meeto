@@ -62,7 +62,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rest-Maya"].exists)
     }
 
-    /// MDW-61 Done B: the meadow on the Done screen shows the kid's other passed skills as the home meadow's flowers, up to six.
+    /// The meadow on the Done screen shows the kid's other passed skills as the home meadow's flowers, up to six.
     func testTheDoneScreenShowsTheKidsOtherFlowersInTheMeadow() {
         app.terminate()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-passed", "8"]

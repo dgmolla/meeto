@@ -585,8 +585,9 @@ struct CloseView: View {
                 .frame(minHeight: geo.size.height)
             }
         }
-        .background(PetalPass().ignoresSafeArea())   // one pass of petals behind the card; they start above the screen's top edge, never under the clock
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
+        // After the padding, so the petal layer's top edge meets the safe area and ignoresSafeArea can stretch it to the screen's top edge: the petals start beyond it, never on the clock.
+        .background(PetalPass().ignoresSafeArea())
         .foregroundColor(Theme.ink)
         .task {
             try? await Task.sleep(nanoseconds: UInt64(Motion.rollDelay * 1e9))
