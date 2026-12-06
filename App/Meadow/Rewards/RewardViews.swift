@@ -63,7 +63,7 @@ struct GrowingFlower: View {
 /// The week on the close screen: finished days are filled, rest days are a soft ring, open days are plain.
 struct WeekStrip: View {
     var days: [WeekDay]
-    /// On the Done screen today's check draws itself once this turns true; elsewhere every check is simply there.
+    /// On the Done screen, when today newly counted, today's check starts hidden and draws itself after a short wait; elsewhere every check is simply there.
     var drawsToday = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn = false

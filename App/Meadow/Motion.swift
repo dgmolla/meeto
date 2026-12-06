@@ -73,15 +73,16 @@ extension View {
 /// A speaker whose waves ripple once each time it is tapped. Under Reduce Motion the waves stay still.
 struct SpeakerIcon: View {
     var size: CGFloat
-    var playing: Bool
+    /// How many times it has been tapped; each tap ripples the waves once.
+    var taps: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var level = 1.0
 
     var body: some View {
         Image(systemName: "speaker.wave.3.fill", variableValue: level)
             .font(.system(size: size, weight: .bold))
-            .task(id: playing) {
-                guard playing, !reduceMotion else { level = 1; return }
+            .task(id: taps) {
+                guard taps > 0, !reduceMotion else { level = 1; return }
                 for step in [0.0, 0.4, 0.7, 1.0, 0.4, 0.7, 1.0] {
                     level = step
                     try? await Task.sleep(nanoseconds: 160_000_000)

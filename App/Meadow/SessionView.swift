@@ -131,6 +131,13 @@ struct WalkPage: View {
 struct ItemScreen: View {
     @ObservedObject var model: SessionModel
     @State private var arrivedItem: String?
+    /// The wrong tile as shown, set after the sheet's layout swap has rebuilt the tiles so that the honey fades in
+    /// on the rebuilt tile instead of appearing with it. A tile is honey only while the model agrees.
+    @State private var honeyChoice: Int?
+    /// Counts the bee's hops. Set after a rebuild, so the bee that is on screen is the one that hops.
+    @State private var beeHops = 0
+    /// The bud that has just filled, so the bar that is rebuilt with each new question can pop it.
+    @State private var filledBud: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
@@ -225,14 +232,23 @@ struct ItemScreen: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 20)
+        .onChange(of: model.lastWrongChoice) { wrong in
+            withAnimation(Motion.fade) { honeyChoice = wrong }
+            if wrong != nil { beeHops += 1 }
+        }
+        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
     private var topBar: some View {
         HStack(spacing: 10) {
-            BudsBar(total: model.totalCount, done: model.completed)
+            BudsBar(total: model.totalCount, done: model.completed, justFilled: filledBud)
             if model.hintAvailable {
-                BeeHelpButton(identifier: "hintButton") { model.askForHint() }
+                BeeHelpButton(identifier: "hintButton", hops: beeHops) {
+                    model.askForHint()
+                    // The sheet opening rebuilds the bee, so hop the one that is left.
+                    DispatchQueue.main.async { beeHops += 1 }
+                }
             }
         }
     }
@@ -245,7 +261,7 @@ struct ItemScreen: View {
                 ForEach(Array(stride(from: 0, to: item.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.choose(index) }
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }
@@ -286,11 +302,11 @@ struct BeeSays: View {
 
 struct SpeakButton: View {
     var text: String
-    @State private var playing = false
+    @State private var taps = 0
     var body: some View {
-        Button { Speaker.shared.say(text); playing.toggle() } label: {
+        Button { Speaker.shared.say(text); taps += 1 } label: {
             HStack(spacing: 8) {
-                SpeakerIcon(size: 16, playing: playing).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+                SpeakerIcon(size: 16, taps: taps).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                     .frame(width: 30, height: 30).background(Circle().fill(Theme.sky))
                 Text("Tap to hear it").roundedFont(17, .bold)
             }
@@ -305,10 +321,10 @@ struct SpeakButton: View {
 /// The speaker as a round button that sits beside the words it reads. Its 44 pt frame is inside the label, so the whole circle takes the touch.
 struct SpeakDot: View {
     var text: String
-    @State private var playing = false
+    @State private var taps = 0
     var body: some View {
-        Button { Speaker.shared.say(text); playing.toggle() } label: {
-            SpeakerIcon(size: 18, playing: playing).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+        Button { Speaker.shared.say(text); taps += 1 } label: {
+            SpeakerIcon(size: 18, taps: taps).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Circle().fill(Theme.sky.opacity(0.7)))
                 .contentShape(Circle())
@@ -537,7 +553,7 @@ struct CloseView: View {
     @ObservedObject var model: SessionModel
     var onFinish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Set once the page has settled: the streak rolls up by one, the bud pops and today's check draws itself.
+    /// Set once the page has settled, which rolls the streak up by one.
     @State private var settled = false
 
     var body: some View {
@@ -548,9 +564,7 @@ struct CloseView: View {
                     if let s = model.summary {
                         Spacer(minLength: 12)
                         ZStack {
-                            GrowingFlower(stage: s.earned.flowerStage)
-                                .scaleEffect(1.5 * (s.earned.flowerGrewToday && !settled && !reduceMotion ? 0.85 : 1), anchor: .bottom)
-                                .animation(Motion.pop, value: settled)
+                            GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
                             GuideView(size: 64).offset(x: 80, y: -44)
                         }
                         .frame(height: 200)
@@ -572,7 +586,9 @@ struct CloseView: View {
         }
     }
 
-    private func rolledStreak(_ streak: Int) -> Int { settled || reduceMotion ? streak : max(streak - 1, 0) }
+    /// The streak rises only on a day that newly counted; a second session the same day leaves it as it was.
+    private func rises(_ s: SessionSummary) -> Bool { s.earned.flowerGrewToday && s.streak > 1 }
+    private func rolledStreak(_ s: SessionSummary) -> Int { rises(s) && !settled && !reduceMotion ? s.streak - 1 : s.streak }
 
     private var card: some View {
         VStack(spacing: 14) {
@@ -588,7 +604,7 @@ struct CloseView: View {
                         Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
                         // The count rolls up from the day before; the spoken and tested label is always the final count.
-                        Text("\(rolledStreak(s.streak)) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Text("\(rolledStreak(s)) \(rolledStreak(s) == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
                             .contentTransition(.numericText())
                             .animation(reduceMotion ? nil : Motion.move, value: settled)
                             .accessibilityLabel("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row")
@@ -607,7 +623,7 @@ struct CloseView: View {
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                WeekStrip(days: s.earned.week, drawsToday: settled)
+                WeekStrip(days: s.earned.week, drawsToday: rises(s))
             }
             Button("Back to my meadow") { onFinish() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
