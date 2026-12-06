@@ -1,0 +1,15 @@
+"""Crop an iPad grown-up page to its floating sheet: the iPad shows these pages as a sheet over a dimmed list,
+and the frame should show the page, not the list behind it. Usage: crop_sheet.py in.png out.png"""
+import sys
+from PIL import Image
+
+PAPER = (251, 244, 226)
+im = Image.open(sys.argv[1]).convert("RGB")
+w, h = im.size
+px = im.load()
+near = lambda p: all(abs(a - b) <= 2 for a, b in zip(p, PAPER))
+rows = [y for y in range(0, h, 4) if sum(near(px[x, y]) for x in range(0, w, 8)) > w // 8 * 0.3]
+cols = [x for x in range(0, w, 4) if sum(near(px[x, y]) for y in range(0, h, 8)) > h // 8 * 0.2]
+box = (min(cols), min(rows), max(cols) + 4, max(rows) + 4)
+im.crop(box).save(sys.argv[2])
+print("sheet", box)
