@@ -267,7 +267,7 @@ final class SessionFlowTests: XCTestCase {
     }
 
     /// Writes bursts of frames through each motion of the session, to see them in motion: a wrong answer, a Help tap,
-    /// a correct answer and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
+    /// a correct answer, the speaker, a Help tap and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
     func testCaptureMotionForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         let prefix = ProcessInfo.processInfo.environment["MEADOW_FRAME_PREFIX"] ?? "motion"
@@ -285,17 +285,20 @@ final class SessionFlowTests: XCTestCase {
         if app.buttons["teachDone"].waitForExistence(timeout: 2) { app.buttons["teachDone"].tap() }
         XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
         burst("question-arrives", frames: 4)
-        app.buttons["hintButton"].tap()
-        burst("help-tap")
-        app.buttons["tutorReply-0"].tap()
-        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
-        Thread.sleep(forTimeInterval: 1)
         answerWrong()
         burst("first-wrong")
-        app.buttons["tutorReply-0"].tap()
-        Thread.sleep(forTimeInterval: 1)
+        // The kid may answer with the sheet open; the correct answer fills a bud and the next question arrives.
         answerCorrectly()
         burst("correct-answer")
+        XCTAssertTrue(app.buttons["speakButton"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["speakButton"].firstMatch.tap()
+        burst("speaker-tap-1", frames: 4)
+        app.buttons["speakButton"].firstMatch.tap()
+        burst("speaker-tap-2", frames: 4)
+        if app.buttons["hintButton"].waitForExistence(timeout: 2) {
+            app.buttons["hintButton"].tap()
+            burst("help-tap")
+        }
         var count = 0
         while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
