@@ -37,7 +37,7 @@ struct Hills: View {
             .fill(LinearGradient(colors: [top, base], startPoint: .top, endPoint: .bottom))
             .overlay(HillShape(offset: offset).stroke(Color.white.opacity(0.7), lineWidth: 3).mask(
                 LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .center)))
-            .shadow(color: Theme.leafDark.opacity(0.28), radius: 10, x: 0, y: -4)
+            .overlay(HillShape(offset: offset).fill(LinearGradient(colors: [Theme.leafDark.opacity(0.14), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45))))
             .frame(height: height)
     }
 }

@@ -23,7 +23,7 @@ struct ManageProfilesView: View {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
                     if index > 0 { RowDivider() }
                     SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
-                                action: { openKid = p }) { KidAvatar(nickname: p.nickname, index: index, chosen: false).accessibilityHidden(true) }
+                                action: { openKid = p }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
                 }
                 if !book.profiles.isEmpty { RowDivider() }
                 if adding {

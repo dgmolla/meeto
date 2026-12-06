@@ -54,12 +54,20 @@ struct KidAvatar: View {
     var nickname: String
     var index: Int
     var chosen: Bool
+    /// The grown-up pages keep a flat avatar.
+    var flat = false
     var body: some View {
         Text(nickname.prefix(1).uppercased())
             .roundedFont(19, .heavy).foregroundColor(Theme.ink)
             .frame(width: 44, height: 44)
-            .claySurface(Circle(), fill: Theme.avatars[index % Theme.avatars.count], shade: Theme.soilDark, lift: 0.3, rim: 2)
+            .background { avatarBackground }
             .overlay(Circle().stroke(chosen ? Theme.green : Color.white, lineWidth: chosen ? 3 : 2.5))
+    }
+
+    @ViewBuilder private var avatarBackground: some View {
+        let fill = Theme.avatars[index % Theme.avatars.count]
+        if flat { Circle().fill(fill).shadow(color: Theme.sceneShadow, radius: 3, y: 2) }
+        else { Circle().fill(fill).claySurface(Circle(), fill: fill, shade: Theme.soilDark, lift: 0.3, rim: 2) }
     }
 }
 
@@ -71,7 +79,7 @@ struct MiniBloom: View {
             let d = min(g.size.width, g.size.height)
             ZStack {
                 ForEach(0..<6) { i in
-                    Ellipse().fill(LinearGradient(colors: [petal.lit(0.35), petal], startPoint: .top, endPoint: .bottom)).shadow(color: petal.opacity(0.4), radius: 1, y: 1).frame(width: d * 0.3, height: d * 0.42).offset(y: -d * 0.28).rotationEffect(.degrees(Double(i) * 60))
+                    Ellipse().fill(petal).overlay(Ellipse().fill(LinearGradient(colors: [.white.opacity(0.3), .clear], startPoint: .top, endPoint: .center))).shadow(color: petal.opacity(0.4), radius: 1, y: 1).frame(width: d * 0.3, height: d * 0.42).offset(y: -d * 0.28).rotationEffect(.degrees(Double(i) * 60))
                 }
                 Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.93, blue: 0.62), Theme.butter], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: d * 0.2)).frame(width: d * 0.3, height: d * 0.3)
             }
