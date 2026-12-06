@@ -27,6 +27,8 @@ These come from the captain and the product docs. They win over generic design a
 - Beside a title and a `Spacer`, a group of controls that cannot shrink (two time pickers) gets less than it needs, and a short `Text` between them ("to") drops to 0 pt and vanishes, even at the default text size: give the group `.fixedSize()`, with a stacked fallback (`ViewThatFits`) where the row may not fit.
 - A screen that does not scroll squeezes its text into an ellipsis once it is taller than the phone, as the largest text size makes it on an iPhone SE: give it a scroll fallback, such as `ViewThatFits(in: .vertical) { content; ScrollView { content } }`.
 - A full-screen scroll view whose top meets the safe area draws what it scrolls under the clock and battery: put the page's top margin outside the scroll view, as the grown-up pages do with their bar (`GrownUpPage`). A sheet starts below the status bar and needs nothing.
+- A scroll view clips its content at its own frame: keep a card's shadow and a button's lower edge inside it by putting the side and bottom margins in the scroll content, and only the top margin outside.
+- A scroll view keeps its position when its content changes: key the scroll view by the item (`.id(item.id)` with `.transition(.identity)`) so each new question opens at its top.
 - Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
 - Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
 

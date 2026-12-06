@@ -170,7 +170,7 @@ Stated by Dawit, Dec 1, 2026: hint trees should not be deterministic. That is wh
 
 | Stays deterministic | LLM | Never the LLM |
 | --- | --- | --- |
-| Problem generation, the correct answer, checking the kid's answer, skill and mastery state, the do-it-alone check | The Socratic hint or talk-through after a miss and from `?`: what to ask next, how to phrase it, narrower after each miss | Grading, stating the current item's answer, deciding Passed or mastery |
+| Problem generation, the correct answer, checking the kid's answer, skill and mastery state, the do-it-alone check | The Socratic hint or talk-through after a miss and from the bee's Help button: what to ask next, how to phrase it, narrower after each miss | Grading, stating the current item's answer, deciding Passed or mastery |
 
 This **changes** the earlier AI rule that AI only picks and phrases hints from reviewed hint trees.
 See section 12.

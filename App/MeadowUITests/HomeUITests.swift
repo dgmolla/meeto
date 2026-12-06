@@ -127,6 +127,8 @@ final class HomeUITests: XCTestCase {
         let help = app.buttons["helpButton"]
         TapTarget.assertFullTarget(help, in: app) { app.staticTexts["helped"].waitForExistence(timeout: 2) }
         XCTAssertEqual(help.label, "Help from the bee")
-        XCTAssertEqual(app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"].label : app.staticTexts["partsBuds"].label, "3 of 9 on the way to done")
+        let buds = app.otherElements["partsBuds"].exists ? app.otherElements["partsBuds"] : app.staticTexts["partsBuds"]
+        XCTAssertEqual(buds.label, "On the way to done")
+        XCTAssertEqual(buds.value as? String, "3 of 9", "the count is read once, as the value")
     }
 }

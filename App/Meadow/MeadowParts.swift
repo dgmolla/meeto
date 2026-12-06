@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Progress as a row of buds that ends in a flower: no count and no timer, just how far along today is.
-/// `done` buds are lit, the next one is ringed, the rest are plain. It reads as "N of M" only to VoiceOver.
+/// `done` buds are lit, the next one is ringed, the rest are plain. VoiceOver reads the label once and the count as its value.
 struct BudsBar: View {
     var total: Int
     var done: Int
@@ -20,13 +20,17 @@ struct BudsBar: View {
         .padding(.horizontal, 14).frame(minHeight: 44)
         .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(min(done, total)) of \(total) on the way to done")
+        .accessibilityLabel("On the way to done")
+        .accessibilityValue("\(min(done, total)) of \(total)")
+        .accessibilityIdentifier("progressBar")
     }
 }
 
 /// The bee as the help control: a honey pill with the guide's face and the word Help, a full 44 pt target.
 /// Its frame sits inside the label so the whole pill takes the touch.
 struct BeeHelpButton: View {
+    /// The session keeps `hintButton`, the identifier the Help control had when it was a question mark.
+    var identifier = "helpButton"
     var action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -40,7 +44,7 @@ struct BeeHelpButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Help from the bee").accessibilityIdentifier("helpButton")
+        .accessibilityLabel("Help from the bee").accessibilityIdentifier(identifier)
     }
 }
 

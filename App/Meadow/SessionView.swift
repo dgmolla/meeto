@@ -8,9 +8,7 @@ struct SessionView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-            Hills().ignoresSafeArea()
+            background
             content.readableWidth()
         }
         // The fixed three-zone session layout is capped at the largest non-accessibility text size.
@@ -18,6 +16,22 @@ struct SessionView: View {
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.tutorTurn)
+    }
+
+    /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
+    /// cream paper with a low strip of grass under every question.
+    @ViewBuilder private var background: some View {
+        if model.phase == .open || model.phase == .close {
+            ZStack {
+                LinearGradient(colors: [Theme.skyTop, Theme.skyLow], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                Hills().ignoresSafeArea()
+            }
+        } else {
+            // The strip hangs off the container's bottom, and the container ignores the safe area, so it reaches the screen's edge on a phone with a home indicator.
+            Theme.cream
+                .overlay(alignment: .bottom) { Hills().frame(height: 56).clipped() }
+                .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -32,37 +46,85 @@ struct SessionView: View {
 
 struct OpenView: View {
     @ObservedObject var model: SessionModel
+
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            GuideView(size: 110)
-            Text("Let's work on \(model.skill.kidName)")
-                .roundedFont(32, .heavy).multilineTextAlignment(.center)
-                .accessibilityIdentifier("openTitle")
-            SpeakButton(text: "Let's work on \(model.skill.kidName). \(model.totalCount) problems today. When you finish them, you're done.")
-            Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
-                .roundedFont(18).multilineTextAlignment(.center)
-            Spacer()
-            Button("Start") { model.begin() }
-                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                .accessibilityIdentifier("startButton")
-                .padding(.horizontal, 20).padding(.bottom, 24)
+        // The scroll fallback keeps Start reachable when the card and the flower do not fit, as at the largest text size on a small phone.
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page }
         }
+        // The top margin is outside the scroll view, so what scrolls stops under the clock instead of passing beneath it.
+        .padding(.top, 12)
         .foregroundColor(Theme.ink)
+    }
+
+    private var page: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 12)
+            ZStack {
+                GrowingFlower(stage: model.profile.rewards.flowerStage).scaleEffect(1.35, anchor: .bottom)
+                GuideView(size: 64).offset(x: 78, y: -38)
+            }
+            .frame(height: 190)
+            Spacer(minLength: 12)
+            VStack(spacing: 14) {
+                VStack(spacing: 2) {
+                    Text("Today's flower").roundedFont(14, .bold).foregroundColor(Theme.muted)
+                    Text(model.skill.kidName).roundedFont(32, .heavy).multilineTextAlignment(.center)
+                        .accessibilityLabel("Let's work on \(model.skill.kidName)")
+                        .accessibilityIdentifier("openTitle")
+                }
+                HStack(spacing: 12) {
+                    SpeakDot(text: "Let's work on \(model.skill.kidName). \(model.totalCount) problems today. When you finish them, you're done.")
+                    Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
+                        .roundedFont(17, .semibold).multilineTextAlignment(.leading)
+                }
+                BudsBar(total: model.totalCount, done: 0)
+                Button("Start") { model.begin() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                    .accessibilityIdentifier("startButton")
+            }
+            .padding(18).frame(maxWidth: .infinity)
+            .paperCard()
+            .padding(.horizontal, 12).padding(.bottom, 10)
+        }
     }
 }
 
 struct TeachView: View {
     @ObservedObject var model: SessionModel
     var body: some View {
-        VStack(spacing: 14) {
-            Badge("Watch one first")
+        Group {
             if let ex = model.teachExample {
-                WalkthroughView(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
+                WalkPage(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
             }
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
         .foregroundColor(Theme.ink)
+    }
+}
+
+/// The bee's line over a walkthrough. The page rests as one screen when it fits and scrolls when it does not, as at the
+/// largest text size on a small phone. Only the top margin is outside the scroll view, so the page stops under the clock;
+/// the side and bottom margins are inside it, because a scroll view clips what it draws (a card's shadow, a button's lower edge) at its own frame.
+/// A scroll view with a minimum height, not a fit test, so a longer caption on a later step never swaps the view and loses the step.
+struct WalkPage: View {
+    var example: Item
+    var steps: [WalkStep]
+    var doneTitle: String
+    var doneId: String
+    var onDone: () -> Void
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 14) {
+                    BeeSays("Watch me do one first.")
+                    WalkthroughView(example: example, steps: steps, doneTitle: doneTitle, doneId: doneId, onDone: onDone)
+                }
+                .padding(.horizontal, 20).padding(.bottom, 20)
+                .frame(minHeight: geo.size.height)
+            }
+        }
+        .padding(.top, 12)
     }
 }
 
@@ -105,12 +167,8 @@ struct ItemScreen: View {
             if let worked = workedExample {
                 // The worked example is a walkthrough over a nearby example: it takes the whole screen, then back to the kid's own item.
                 ZStack {
-                    LinearGradient(colors: [Theme.sky, Color(red: 0.90, green: 0.95, blue: 0.86), Theme.greenSoft], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-                    VStack(spacing: 14) {
-                        Badge("Watch one first")
-                        WalkthroughView(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
-                    }
-                    .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+                    Theme.cream.ignoresSafeArea()
+                    WalkPage(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
                 }
                 .transition(.opacity)
                 .accessibilityAddTraits(.isModal)
@@ -122,20 +180,33 @@ struct ItemScreen: View {
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
     /// it leaves, as on an iPhone SE or a 17 Pro, they scroll, starting at the top: the title shows when the sheet
     /// opens and the answers are one scroll away, because the kid may still answer while the sheet is open.
-    /// Without the sheet they stay one fixed page. A fit test there would pick the scroll at the largest text size
-    /// on an SE, where the page fits only by shrinking the equation.
+    /// Without the sheet they rest as one page and scroll only when they do not fit. A fit test there would pick the
+    /// scroll at the largest text size on an SE, where the page fits only by shrinking the equation.
     /// Neither version fades in or out: inside the session's animation the two cross-faded, so the problem dimmed
     /// as the sheet opened and showed twice as it closed.
     @ViewBuilder private var problemArea: some View {
-        if sheetTurn == nil {
-            problem.transition(.identity)
-        } else {
-            ViewThatFits(in: .vertical) {
-                problem
-                ScrollView { problem }
+        // The top margin is outside any scroll view, so a scrolling problem stops under the clock instead of passing beneath it.
+        Group {
+            if sheetTurn == nil {
+                // A minimum-height scroll view, not a fit test: the page rests as one screen when it fits and scrolls
+                // when it does not, so answer tiles keep their full height instead of being squeezed on a small phone.
+                // Keyed by the item, so each new question opens at its top instead of keeping the last one's scroll position
+                // (a wrong answer keeps the item, and so the position). The identity transition keeps the swap from cross-fading.
+                GeometryReader { geo in
+                    ScrollView { problem.frame(minHeight: geo.size.height) }
+                        .id(model.item?.id)
+                        .transition(.identity)
+                }
+                .transition(.identity)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    problem
+                    ScrollView { problem }
+                }
+                .transition(.identity)
             }
-            .transition(.identity)
         }
+        .padding(.top, 12)
     }
 
     private var problem: some View {
@@ -151,22 +222,15 @@ struct ItemScreen: View {
                 answerArea(item)
             }
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 20)
+        .padding(.horizontal, 20).padding(.bottom, 20)
     }
 
+    /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
     private var topBar: some View {
-        HStack(spacing: 12) {
-            ProgressBar(completed: model.completed, total: model.totalCount)
-            Text("\(model.completed) / \(model.totalCount)").roundedFont(15, .heavy).foregroundColor(Theme.muted)
-                .accessibilityIdentifier("progressLabel")
+        HStack(spacing: 10) {
+            BudsBar(total: model.totalCount, done: model.completed)
             if model.hintAvailable {
-                Button { model.askForHint() } label: {
-                    Text("?").roundedFont(30, .heavy).foregroundColor(Theme.ink)
-                        .frame(width: 64, height: 64)
-                        .background(Circle().fill(Theme.butter)
-                            .shadow(color: Color(red: 0.79, green: 0.60, blue: 0.12), radius: 0, x: 0, y: 5))
-                }
-                .accessibilityLabel("Hint").accessibilityIdentifier("hintButton")
+                BeeHelpButton(identifier: "hintButton") { model.askForHint() }
             }
         }
     }
@@ -193,32 +257,28 @@ struct ItemScreen: View {
     }
 }
 
-struct ProgressBar: View {
-    var completed: Int
-    var total: Int
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white).frame(height: 22)
-                Capsule().fill(LinearGradient(colors: [Color(red: 0.56, green: 0.82, blue: 0.49), Theme.green], startPoint: .top, endPoint: .bottom))
-                    .frame(width: max(22, geo.size.width * CGFloat(completed) / CGFloat(max(total, 1))), height: 22)
-            }
-        }
-        .frame(height: 22)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Progress toward done")
-        .accessibilityValue("\(completed) of \(total)")
-        .accessibilityIdentifier("progressBar")
-    }
-}
-
 struct Badge: View {
     var text: String
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).roundedFont(14, .heavy).foregroundColor(Theme.greenEdge)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(Capsule().fill(Color.white))
+            .background(Capsule().fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+    }
+}
+
+/// The bee says what is happening in one short bubble, as a line of text and never a chat.
+struct BeeSays: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        HStack(spacing: 10) {
+            GuideView(size: 48)
+            Text(text).roundedFont(18, .heavy)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Capsule().fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+            Spacer(minLength: 0)
+        }
     }
 }
 
@@ -239,6 +299,21 @@ struct SpeakButton: View {
     }
 }
 
+/// The speaker as a round button that sits beside the words it reads. Its 44 pt frame is inside the label, so the whole circle takes the touch.
+struct SpeakDot: View {
+    var text: String
+    var body: some View {
+        Button { Speaker.shared.say(text) } label: {
+            Image(systemName: "speaker.wave.2.fill").font(.system(size: 18, weight: .bold)).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Circle().fill(Theme.sky.opacity(0.7)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Plays aloud").accessibilityIdentifier("speakButton")
+    }
+}
+
 struct ChoiceTile: View {
     enum TileState { case normal, tryAgain }
     var value: Int
@@ -247,7 +322,7 @@ struct ChoiceTile: View {
     var body: some View {
         Button(action: action) {
             Text("\(value)").roundedFont(42, .heavy)
-                .frame(maxWidth: .infinity, minHeight: 72)
+                .frame(maxWidth: .infinity, minHeight: 92)
         }
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
                                     edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
@@ -274,10 +349,14 @@ struct ProblemPanel: View {
     var body: some View {
         VStack(spacing: 12) {
             if walk == nil {
-                // The question is the most visible thing on the panel: big and dark, the numbers underneath it.
-                Text(item.prompt).roundedFont(26, .heavy).foregroundColor(Theme.ink)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("prompt")
+                // The question is the most visible thing on the panel, with the speaker beside it where a kid looks first.
+                HStack(spacing: 12) {
+                    SpeakDot(text: item.spokenLine)
+                    Text(item.prompt).roundedFont(26, .heavy).foregroundColor(Theme.ink)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("prompt")
+                }
             }
             // Picture items are one VoiceOver element describing the whole picture; tap items keep their slots.
             workspaceView
@@ -288,12 +367,10 @@ struct ProblemPanel: View {
                 Text(isTap ? "\(tapped.count) of \(item.target)" : (revealAnswer ? item.equation.replacingOccurrences(of: "?", with: String(item.target)) : item.equation))
                     .roundedFont(40, .heavy).foregroundColor(Theme.ink.opacity(0.78)).minimumScaleFactor(0.6).lineLimit(1)
                     .accessibilityIdentifier("equation")
-                SpeakButton(text: item.spokenLine)
             }
         }
         .padding(16).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.paper))
-        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+        .paperCard()
     }
 
     /// One description of the dots for VoiceOver, instead of twenty separate elements.
@@ -455,35 +532,67 @@ struct CloseView: View {
     @ObservedObject var model: SessionModel
     var onFinish: () -> Void
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                Text("Done!").roundedFont(40, .heavy).accessibilityIdentifier("doneTitle").padding(.top, 24)
-                if let s = model.summary {
-                    Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(20, .heavy).accessibilityIdentifier("streakLabel")
-                    WeekStrip(days: s.earned.week)
-                    HStack(alignment: .bottom, spacing: 16) {
-                        VStack(spacing: 6) {
-                            GrowingFlower(stage: s.earned.flowerStage).padding(.top, 4)
-                            Text(s.earned.flowerJustBloomed ? "Your flower bloomed!" : (s.earned.flowerGrewToday ? "Your flower grew today" : "Your flower is growing"))
-                                .roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("flowerCaption")
-                            Text("It grew because you finished.").roundedFont(14, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
-                        }.frame(maxWidth: .infinity)
-                        VStack(spacing: 6) {
-                            StickerView(id: s.earned.sticker.id, size: 72).accessibilityIdentifier("stickerEarned")
-                            Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
-                        }.frame(maxWidth: .infinity)
+        // The card rests at the bottom when everything fits and the page scrolls when it does not, so the button is always reachable.
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let s = model.summary {
+                        Spacer(minLength: 12)
+                        ZStack {
+                            GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
+                            GuideView(size: 64).offset(x: 80, y: -44)
+                        }
+                        .frame(height: 200)
+                        Spacer(minLength: 12)
+                    } else {
+                        Spacer(minLength: 12)
                     }
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white.opacity(0.6)))   // the flower's bed: the sky above a seedling reads as room to grow
+                    card
+                        .padding(.horizontal, 12).padding(.bottom, 10)
                 }
-                Button("Back to my meadow") { onFinish() }
-                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
-                    .accessibilityIdentifier("meadowButton")
-                    .padding(.bottom, 16)
+                .frame(minHeight: geo.size.height)
             }
-            .padding(.horizontal, 20)
         }
+        .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
+    }
+
+    private var card: some View {
+        VStack(spacing: 14) {
+            Text("Done for today!").roundedFont(32, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("doneTitle")
+            if let s = model.summary {
+                VStack(spacing: 2) {
+                    Text(s.earned.flowerJustBloomed ? "Your flower bloomed!" : (s.earned.flowerGrewToday ? "Your flower grew today" : "Your flower is growing"))
+                        .roundedFont(18, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("flowerCaption")
+                    Text("It grew because you finished.").roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                }
+                HStack(spacing: 12) {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
+                        Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("streakLabel")
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        StickerView(id: s.earned.sticker.id, size: 52).accessibilityIdentifier("stickerEarned")
+                        Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                WeekStrip(days: s.earned.week)
+            }
+            Button("Back to my meadow") { onFinish() }
+                .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                .accessibilityIdentifier("meadowButton")
+        }
+        .padding(18).frame(maxWidth: .infinity)
+        .paperCard()
     }
 }
 

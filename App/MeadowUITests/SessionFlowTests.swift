@@ -252,7 +252,9 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3)); shot("05-practice")
         answerWrong()
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3)); shot("06-talk-through")
-        app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap(); shot("07-worked-example")
+        app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap()
+        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3)); Thread.sleep(forTimeInterval: 1)   // the walkthrough fades in; a picture taken mid-fade shows the item through it
+        shot("07-worked-example")
         while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
         app.buttons["tutorReply-0"].tap()
         var count = 0

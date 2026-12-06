@@ -52,7 +52,7 @@ final class SessionModel: ObservableObject {
         if phase == .close { onCompleted?(engine.profile) }
     }
 
-    /// The `?` button, or a reply chip: the next rung of the hint ladder.
+    /// The bee's Help button, or a reply chip: the next rung of the hint ladder.
     func askForHint() {
         guard let turn = try? engine.requestHint() else { return }
         tutorTurn = turn
