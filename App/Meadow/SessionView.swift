@@ -563,6 +563,9 @@ struct CloseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Set once the page has settled, which rolls the streak up by one.
     @State private var settled = false
+    /// The flower stage on show: yesterday's until the card has settled, then today's, so the flower visibly grows.
+    @State private var shownStage: Int?
+    @State private var glowing = false
 
     var body: some View {
         // The card rests at the bottom when everything fits and the page scrolls when it does not, so the button is always reachable.
@@ -571,11 +574,7 @@ struct CloseView: View {
                 VStack(spacing: 0) {
                     if let s = model.summary {
                         Spacer(minLength: 12)
-                        ZStack {
-                            GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
-                            GuideView(size: 64).offset(x: 80, y: -44)
-                        }
-                        .frame(height: 200)
+                        hero(s)
                         Spacer(minLength: 12)
                     } else {
                         Spacer(minLength: 12)
@@ -587,11 +586,55 @@ struct CloseView: View {
             }
         }
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
+        // After the padding, so the petal layer's top edge meets the safe area and ignoresSafeArea can stretch it to the screen's top edge: the petals start beyond it, never on the clock.
+        .background(PetalPass().ignoresSafeArea())
         .foregroundColor(Theme.ink)
         .task {
             try? await Task.sleep(nanoseconds: UInt64(Motion.rollDelay * 1e9))
             settled = true
         }
+        .task {
+            guard let s = model.summary else { return }
+            guard s.earned.flowerGrewToday, !reduceMotion else { shownStage = s.earned.flowerStage; glowing = true; return }
+            shownStage = max(0, s.earned.flowerStage - 1)
+            withAnimation(.easeOut(duration: Motion.glowDuration)) { glowing = true }
+            try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
+            withAnimation(Motion.pop) { shownStage = s.earned.flowerStage }
+        }
+    }
+
+    /// The kid's other passed skills, the same flowers the home meadow shows, up to six.
+    private var meadowSkills: [Skill] {
+        model.graph.skills.filter { $0.id != model.skill.id && model.graph.state(of: $0.id, in: model.profile).countsAsPassed }.prefix(6).map { $0 }
+    }
+
+    /// The meadow grows: a soft glow, a patch of grass with the kid's other flowers, today's flower growing and the bee.
+    private func hero(_ s: SessionSummary) -> some View {
+        let slots: [(x: CGFloat, y: CGFloat)] = [(-122, -4), (-92, 12), (92, 12), (122, -4), (-66, 22), (66, 22)]
+        let others = meadowSkills
+        return ZStack(alignment: .bottom) {
+            Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 100))
+                .frame(width: 200, height: 200).offset(y: -20)   // reaches 10 pt above the 220 pt frame; the 12 pt space above the hero keeps it inside the scroll view, so keep that space at least 10 pt
+                .opacity(glowing ? 1 : 0)
+            Ellipse().fill(LinearGradient(colors: [Theme.hillLight, Theme.hillMid], startPoint: .top, endPoint: .bottom))
+                .frame(width: 300, height: 56)
+            ZStack(alignment: .bottom) {
+                ForEach(Array(others.enumerated()), id: \.element.id) { i, skill in
+                    FlowerArt(state: model.graph.state(of: skill.id, in: model.profile), petal: Theme.petal(for: skill.id, in: model.graph))
+                        .frame(width: 74, height: 96).scaleEffect(0.5, anchor: .bottom)
+                        .offset(x: slots[i].x, y: slots[i].y - 18)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(others.isEmpty ? "Your meadow" : "Your meadow, with \(others.count) other \(others.count == 1 ? "flower" : "flowers")")
+            .accessibilityIdentifier("doneMeadow")
+            GrowingFlower(stage: shownStage ?? s.earned.flowerStage)
+                .id(shownStage)
+                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                .scaleEffect(1.45, anchor: .bottom).offset(y: -18)
+            GuideView(size: 60).offset(x: 88, y: -118)
+        }
+        .frame(maxWidth: .infinity).frame(height: 220)
     }
 
     /// The streak rises only on a day that newly counted; a second session the same day leaves it as it was.

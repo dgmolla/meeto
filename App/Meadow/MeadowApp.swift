@@ -6,7 +6,7 @@ struct MeadowApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if LaunchOptions.current.bees { BeeSheet() } else if LaunchOptions.current.parts { PartsSheet() } else { RootView() }
+            if LaunchOptions.current.bees { BeeSheet() } else if LaunchOptions.current.parts { PartsSheet() } else if LaunchOptions.current.art { ArtSheet() } else { RootView() }
             #else
             RootView()
             #endif

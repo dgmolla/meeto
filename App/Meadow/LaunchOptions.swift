@@ -37,6 +37,8 @@ struct LaunchOptions {
     var report = false
     /// `-uitest-streak`: Maya finished the three days before today and not today, so today's session raises the streak (UI tests and screenshots only).
     var streak = false
+    /// `-uitest-art`: show only the six flower stages and the twelve stickers (UI tests and screenshots only).
+    var art = false
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -62,6 +64,7 @@ struct LaunchOptions {
         o.report = args.contains("-uitest-report")
         o.streak = args.contains("-uitest-streak")
         o.noLessons = args.contains("-uitest-nolessons")
+        o.art = args.contains("-uitest-art")
         o.grown = args.contains("-uitest-grown")
         o.autoPlacement = args.contains("-uitest-placement")
         o.bees = args.contains("-uitest-bees")

@@ -13,6 +13,8 @@ final class SessionModel: ObservableObject {
     @Published var tappedSlots: Set<Int> = []
 
     let skill: Skill
+    /// The skill graph the session runs on, so the Done screen can show the kid's other flowers.
+    let graph: SkillGraph
     /// Called once when the session reaches the close screen, so progress and the streak are saved
     /// even if the app is closed before a button is tapped.
     var onCompleted: ((ChildProfile) -> Void)?
@@ -20,6 +22,7 @@ final class SessionModel: ObservableObject {
 
     init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64, config: SessionConfig = SessionConfig()) throws {
         self.skill = skill
+        self.graph = graph
         self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed)
         sync()
     }

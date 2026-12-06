@@ -62,6 +62,26 @@ final class RewardsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rest-Maya"].exists)
     }
 
+    /// The meadow on the Done screen shows the kid's other passed skills as the home meadow's flowers, up to six.
+    func testTheDoneScreenShowsTheKidsOtherFlowersInTheMeadow() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-passed", "8"]
+        app.launch()
+        playToTheClose()
+        let meadow = app.descendants(matching: .any)["doneMeadow"]
+        XCTAssertTrue(meadow.waitForExistence(timeout: 3))
+        XCTAssertEqual(meadow.label, "Your meadow, with 6 other flowers")
+        XCTAssertTrue(app.buttons["meadowButton"].isHittable)
+        // Review pictures right after the checks above, then 2 s and 7 s later: with Reduce Motion off the first has petals in flight and the last has none; with it on none is drawn. A still picture cannot show the grow; only a screen recording does.
+        if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+            shot("done-t0")
+            sleep(2); shot("done-grown")
+            sleep(5); shot("done-late")
+        }
+    }
+
     /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureCloseForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }

@@ -24,6 +24,14 @@ enum Motion {
     static let hopDuration = 0.18
     static let rollDelay = 0.5
     static let checkDrawDelay = 0.6
+    /// The Done screen waits for its card to settle, then the flower grows, then petals fall once.
+    static let growDelay = 0.5
+    static let petalWait = 0.9
+    static let glowDuration = 0.9
+    /// One petal falls for `petalFall` plus up to four steps of `petalFallSpread`, each petal starting `petalStagger` after the one before.
+    static let petalFall = 2.2
+    static let petalFallSpread = 0.2
+    static let petalStagger = 0.12
 
     /// A short fade for a change of state.
     static let fade = Animation.easeOut(duration: fadeDuration)
