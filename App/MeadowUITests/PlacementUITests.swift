@@ -56,6 +56,29 @@ final class PlacementUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(seed.frame.minY, statusBar.frame.maxY, "the next question opens at its top, below the clock")
     }
 
+    /// Review recording of placement: marks the moment of each answer in the event log so a screen recording can be cut around it.
+    /// Skips unless `MEADOW_EVENT_LOG` is set, and writes beside it so the session recording's log is kept; the simulator's Reduce Motion setting decides which motion the recording shows.
+    func testRecordPlacementForReview() throws {
+        guard let base = ProcessInfo.processInfo.environment["MEADOW_EVENT_LOG"] else { throw XCTSkip("no event log") }
+        let log = base + ".placement"
+        launchWithNewKid()
+        try? "".write(toFile: log, atomically: true, encoding: .utf8)
+        func mark(_ name: String) {
+            guard let h = FileHandle(forWritingAtPath: log) else { return }
+            h.seekToEndOfFile(); h.write("\(Date().timeIntervalSince1970) \(name)\n".data(using: .utf8)!); try? h.close()
+        }
+        XCTAssertTrue(app.buttons["placementStart"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        mark("placement-start"); app.buttons["placementStart"].tap()
+        for step in 1...4 {
+            XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 4))
+            Thread.sleep(forTimeInterval: 1.5)
+            mark("placement-answer-\(step)"); answerItem(correct: step != 2)
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        mark("end")
+    }
+
     func assertNoSchoolWords(_ context: String) {
         for word in ["test", "exam", "score", "grade", "quiz"] {
             for label in app.staticTexts.allElementsBoundByIndex.map(\.label) {

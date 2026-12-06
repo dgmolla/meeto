@@ -8,7 +8,7 @@ struct Pulse: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(active && grown ? 1.12 : 1)
-            .animation(active ? .easeInOut(duration: 0.7).repeatForever(autoreverses: true) : .default, value: grown)
+            .animation(active ? Motion.loop(Motion.pulseDuration) : .default, value: grown)
             .onAppear { grown = active }
             // The same view stays in place from step to step, so follow the highlight moving on and off it.
             .onChange(of: active) { grown = $0 }

@@ -15,7 +15,7 @@ struct SessionView: View {
         // This is a judgment call: typography.md asks for layouts that adapt to all sizes, and the parent
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.tutorTurn)
+        .animation(reduceMotion ? nil : Motion.move, value: model.tutorTurn)
     }
 
     /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
@@ -130,6 +130,14 @@ struct WalkPage: View {
 
 struct ItemScreen: View {
     @ObservedObject var model: SessionModel
+    @State private var arrivedItem: String?
+    /// The wrong tile as shown, set after the sheet's layout swap has rebuilt the tiles so that the honey fades in
+    /// on the rebuilt tile instead of appearing with it. A tile is honey only while the model agrees.
+    @State private var honeyChoice: Int?
+    /// Counts the bee's hops. Set after a rebuild, so the bee that is on screen is the one that hops.
+    @State private var beeHops = 0
+    /// The bud that has just filled, so the bar that is rebuilt with each new question can pop it.
+    @State private var filledBud: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
@@ -155,7 +163,7 @@ struct ItemScreen: View {
                     // While the walkthrough covers the screen, VoiceOver must not reach the kid's own problem underneath.
                     .accessibilityHidden(walkthroughShowing)
                 if let turn = sheetTurn {
-                    TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                    TutorSheet(turn: turn, model: model).transition(Motion.slideUp(reduceMotion: reduceMotion))
                         // The sheet keeps its whole height and the problem takes what is left. Left to the stack, the
                         // height was split evenly, and at the largest text size on an iPhone SE that cut off the end
                         // of the question; a layout priority did not change the split.
@@ -170,11 +178,24 @@ struct ItemScreen: View {
                     Theme.cream.ignoresSafeArea()
                     WalkPage(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
                 }
-                .transition(.opacity)
+                .transition(reduceMotion ? .opacity.animation(Motion.fade) : .opacity)
                 .accessibilityAddTraits(.isModal)
             }
         }
         .foregroundColor(Theme.ink)
+        // On the screen that outlives the sheet's layout swap and each question's rebuild; on the rebuilt views these
+        // would start with the new value and never fire.
+        .onChange(of: model.lastWrongChoice) { wrong in
+            // Set after the turn's rebuild, as the Help tap does: a tile and bee rebuilt in this update start with the
+            // new value and would show honey and sit still instead of fading and hopping. Cleared at once so a stale
+            // index never makes the next wrong tile start honey.
+            guard wrong != nil else { honeyChoice = nil; return }
+            DispatchQueue.main.async {
+                withAnimation(Motion.fade) { honeyChoice = wrong }
+                beeHops += 1
+            }
+        }
+        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
@@ -218,6 +239,7 @@ struct ItemScreen: View {
                 ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
+                .blurFadeIn(key: item.id, seen: $arrivedItem)
                 Spacer(minLength: 0)
                 answerArea(item)
             }
@@ -228,9 +250,13 @@ struct ItemScreen: View {
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
     private var topBar: some View {
         HStack(spacing: 10) {
-            BudsBar(total: model.totalCount, done: model.completed)
+            BudsBar(total: model.totalCount, done: model.completed, justFilled: filledBud)
             if model.hintAvailable {
-                BeeHelpButton(identifier: "hintButton") { model.askForHint() }
+                BeeHelpButton(identifier: "hintButton", hops: beeHops) {
+                    model.askForHint()
+                    // The sheet opening rebuilds the bee, so hop the one that is left.
+                    DispatchQueue.main.async { beeHops += 1 }
+                }
             }
         }
     }
@@ -243,7 +269,7 @@ struct ItemScreen: View {
                 ForEach(Array(stride(from: 0, to: item.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.choose(index) }
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }
@@ -284,10 +310,11 @@ struct BeeSays: View {
 
 struct SpeakButton: View {
     var text: String
+    @State private var taps = 0
     var body: some View {
-        Button { Speaker.shared.say(text) } label: {
+        Button { Speaker.shared.say(text); taps += 1 } label: {
             HStack(spacing: 8) {
-                Image(systemName: "speaker.wave.2.fill").foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+                SpeakerIcon(size: 16, taps: taps).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                     .frame(width: 30, height: 30).background(Circle().fill(Theme.sky))
                 Text("Tap to hear it").roundedFont(17, .bold)
             }
@@ -302,9 +329,10 @@ struct SpeakButton: View {
 /// The speaker as a round button that sits beside the words it reads. Its 44 pt frame is inside the label, so the whole circle takes the touch.
 struct SpeakDot: View {
     var text: String
+    @State private var taps = 0
     var body: some View {
-        Button { Speaker.shared.say(text) } label: {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 18, weight: .bold)).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+        Button { Speaker.shared.say(text); taps += 1 } label: {
+            SpeakerIcon(size: 18, taps: taps).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Circle().fill(Theme.sky.opacity(0.7)))
                 .contentShape(Circle())
@@ -327,6 +355,8 @@ struct ChoiceTile: View {
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
                                     edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
                                     foreground: Theme.ink))
+        // The tile warms to honey instead of snapping to it.
+        .animation(Motion.fade, value: state)
         .accessibilityLabel("\(value)")
     }
 }
@@ -530,6 +560,10 @@ struct TutorSheet: View {
 struct CloseView: View {
     @ObservedObject var model: SessionModel
     var onFinish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set once the page has settled, which rolls the streak up by one.
+    @State private var settled = false
+
     var body: some View {
         // The card rests at the bottom when everything fits and the page scrolls when it does not, so the button is always reachable.
         GeometryReader { geo in
@@ -554,7 +588,15 @@ struct CloseView: View {
         }
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
+        .task {
+            try? await Task.sleep(nanoseconds: UInt64(Motion.rollDelay * 1e9))
+            settled = true
+        }
     }
+
+    /// The streak rises only on a day that newly counted; a second session the same day leaves it as it was.
+    private func rises(_ s: SessionSummary) -> Bool { s.earned.flowerGrewToday && s.streak > 1 }
+    private func rolledStreak(_ s: SessionSummary) -> Int { rises(s) && !settled && !reduceMotion ? s.streak - 1 : s.streak }
 
     private var card: some View {
         VStack(spacing: 14) {
@@ -569,7 +611,12 @@ struct CloseView: View {
                     VStack(spacing: 6) {
                         Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
-                        Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("streakLabel")
+                        // The count rolls up from the day before; the spoken and tested label is always the final count.
+                        Text("\(rolledStreak(s)) \(rolledStreak(s) == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : Motion.move, value: settled)
+                            .accessibilityLabel("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row")
+                            .accessibilityIdentifier("streakLabel")
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
@@ -584,7 +631,7 @@ struct CloseView: View {
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                WeekStrip(days: s.earned.week)
+                WeekStrip(days: s.earned.week, drawsToday: rises(s))
             }
             Button("Back to my meadow") { onFinish() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)

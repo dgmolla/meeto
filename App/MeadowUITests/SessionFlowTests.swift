@@ -233,6 +233,8 @@ final class SessionFlowTests: XCTestCase {
     /// (pass it as TEST_RUNNER_MEADOW_SCREENSHOT_DIR to xcodebuild).
     func testCaptureScreensForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        /// A new question blur-fades in; a picture of it taken at once shows it mid-blur.
+        func shotSettled(_ name: String) { Thread.sleep(forTimeInterval: 1); shot(name) }
         func shot(_ name: String) {
             let png = app.screenshot().pngRepresentation
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -243,13 +245,13 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5)); shot("02-open")
         app.buttons["startButton"].tap()
         // warm-up item
-        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3)); shot("03-warmup")
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3)); shotSettled("03-warmup")
         answerCorrectly()
         XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3)); shot("04-teach")
         while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
         XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3))
         app.buttons["teachDone"].tap()
-        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3)); shot("05-practice")
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3)); shotSettled("05-practice")
         answerWrong()
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3)); shot("06-talk-through")
         app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap()
@@ -259,11 +261,129 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["tutorReply-0"].tap()
         var count = 0
         while !app.staticTexts["Show me you can do it"].exists && count < 20 { count += 1; answerCorrectly() }
-        shot("08-do-it-alone")
+        shotSettled("08-do-it-alone")
         while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 3)); shot("09-close")
         app.buttons["meadowButton"].tap()
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 3)); shot("10-meadow")
+    }
+
+    /// Writes bursts of frames through each motion of the session, to see them in motion, in this order: the question
+    /// arriving, a wrong answer, a correct answer, two speaker taps, a Help tap and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
+    func testCaptureMotionForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        let prefix = ProcessInfo.processInfo.environment["MEADOW_FRAME_PREFIX"] ?? "motion"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func burst(_ name: String, frames: Int = 6) {
+            for i in 0..<frames {
+                let png = app.screenshot().pngRepresentation
+                try? png.write(to: URL(fileURLWithPath: "\(dir)/\(prefix)-\(name)-\(i).png"))
+            }
+        }
+        startSession()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        answerCorrectly()
+        while app.buttons["walkNext"].waitForExistence(timeout: 2) { app.buttons["walkNext"].tap() }
+        if app.buttons["teachDone"].waitForExistence(timeout: 2) { app.buttons["teachDone"].tap() }
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+        burst("question-arrives", frames: 4)
+        answerWrong()
+        burst("first-wrong")
+        // The kid may answer with the sheet open; the correct answer fills a bud and the next question arrives.
+        answerCorrectly()
+        burst("correct-answer")
+        XCTAssertTrue(app.buttons["speakButton"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["speakButton"].firstMatch.tap()
+        burst("speaker-tap-1", frames: 4)
+        app.buttons["speakButton"].firstMatch.tap()
+        burst("speaker-tap-2", frames: 4)
+        if app.buttons["hintButton"].waitForExistence(timeout: 2) {
+            app.buttons["hintButton"].tap()
+            burst("help-tap")
+        }
+        var count = 0
+        while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        burst("done", frames: 8)
+    }
+
+    /// Paces the talk-through sheet's rungs for a screen recording: a wrong answer, the next hint rung replacing the
+    /// sheet's turn, then the worked example. Skipped unless MEADOW_EVENT_LOG is set; writes beside it with ".rungs".
+    func testRecordHintRungsForReview() throws {
+        guard let base = ProcessInfo.processInfo.environment["MEADOW_EVENT_LOG"] else { throw XCTSkip("no event log") }
+        let log = base + ".rungs"
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
+        app.launch()
+        try? "".write(toFile: log, atomically: true, encoding: .utf8)
+        func mark(_ name: String) {
+            guard let h = FileHandle(forWritingAtPath: log) else { return }
+            h.seekToEndOfFile(); h.write("\(Date().timeIntervalSince1970) \(name)\n".data(using: .utf8)!); try? h.close()
+        }
+        startSession()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        answerCorrectly()
+        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3))
+        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3))
+        app.buttons["teachDone"].tap()
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1.5)
+        mark("wrong"); answerWrong(); Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3))
+        mark("rung-2"); app.buttons["tutorReply-0"].tap(); Thread.sleep(forTimeInterval: 2.5)
+        mark("worked-example"); app.buttons["tutorReply-0"].tap(); Thread.sleep(forTimeInterval: 2.5)
+        mark("end")
+    }
+
+    /// Paces one session through every motion at real speed, writing a wall-clock line to MEADOW_EVENT_LOG at each
+    /// step so a screen recording of the run can be cut at them: a held button press, a first wrong answer, a correct
+    /// answer, two speaker taps, a Help tap, a Done screen where the streak rises, then a second session the same day.
+    /// Skipped unless MEADOW_EVENT_LOG is set (pass it as TEST_RUNNER_MEADOW_EVENT_LOG).
+    func testRecordMotionForReview() throws {
+        guard let log = ProcessInfo.processInfo.environment["MEADOW_EVENT_LOG"] else { throw XCTSkip("no event log") }
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-streak"]
+        app.launch()
+        try? "".write(toFile: log, atomically: true, encoding: .utf8)
+        func mark(_ name: String) {
+            guard let h = FileHandle(forWritingAtPath: log) else { return }
+            h.seekToEndOfFile(); h.write("\(Date().timeIntervalSince1970) \(name)\n".data(using: .utf8)!); try? h.close()
+        }
+        func finishSession() {
+            var count = 0
+            while !app.staticTexts["doneTitle"].exists && count < 60 {
+                count += 1
+                if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+                if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+                if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+            }
+        }
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
+        app.buttons["homeStart"].tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        mark("press-start"); app.buttons["startButton"].press(forDuration: 1.5)
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        answerCorrectly()
+        while app.buttons["walkNext"].waitForExistence(timeout: 2) { app.buttons["walkNext"].tap() }
+        if app.buttons["teachDone"].waitForExistence(timeout: 2) { app.buttons["teachDone"].tap() }
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1.5)
+        mark("first-wrong"); answerWrong(); Thread.sleep(forTimeInterval: 2.5)
+        mark("correct"); answerCorrectly(); Thread.sleep(forTimeInterval: 2.5)
+        mark("speaker-1"); app.buttons["speakButton"].firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        mark("speaker-2"); app.buttons["speakButton"].firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        if app.buttons["hintButton"].exists { mark("help"); app.buttons["hintButton"].tap(); Thread.sleep(forTimeInterval: 2.5) }
+        finishSession()
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        mark("done-1"); Thread.sleep(forTimeInterval: 3.5)
+        app.buttons["meadowButton"].tap()
+        startSession()
+        finishSession()
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        mark("done-2"); Thread.sleep(forTimeInterval: 3.5)
+        mark("end")
     }
 
     // MARK: The meadow

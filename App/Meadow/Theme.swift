@@ -72,12 +72,25 @@ struct PressableStyle: ButtonStyle {
     var edge: Color = Theme.greenEdge
     var foreground: Color = .white
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundColor(foreground)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .claySurface(RoundedRectangle(cornerRadius: 32, style: .continuous), fill: fill, shade: edge, lift: configuration.isPressed ? 0.2 : 1)
-            .offset(y: configuration.isPressed ? 4 : 0)
+        PressedLabel(configuration: configuration, fill: fill, edge: edge, foreground: foreground)
+    }
+
+    /// The button closes under a finger on a quick spring. With Reduce Motion it does not travel: it dims instead.
+    struct PressedLabel: View {
+        let configuration: Configuration
+        let fill: Color, edge: Color, foreground: Color
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        var body: some View {
+            let pressed = configuration.isPressed
+            configuration.label
+                .foregroundColor(foreground)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .claySurface(RoundedRectangle(cornerRadius: 32, style: .continuous), fill: fill, shade: edge, lift: pressed && !reduceMotion ? 0.2 : 1)
+                .offset(y: pressed && !reduceMotion ? 4 : 0)
+                .opacity(pressed && reduceMotion ? 0.7 : 1)
+                .animation(reduceMotion ? Motion.fade : Motion.press, value: pressed)
+        }
     }
 }
 
