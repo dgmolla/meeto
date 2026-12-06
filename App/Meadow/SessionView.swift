@@ -263,7 +263,7 @@ struct Badge: View {
     var body: some View {
         Text(text).roundedFont(14, .heavy).foregroundColor(Theme.greenEdge)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(Capsule().fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+            .clayPill()
     }
 }
 
@@ -276,7 +276,7 @@ struct BeeSays: View {
             GuideView(size: 48)
             Text(text).roundedFont(18, .heavy)
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Capsule().fill(Theme.paper).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+                .clayPill()
             Spacer(minLength: 0)
         }
     }
@@ -292,7 +292,7 @@ struct SpeakButton: View {
                 Text("Tap to hear it").roundedFont(17, .bold)
             }
             .padding(.vertical, 10).padding(.leading, 12).padding(.trailing, 18)
-            .background(Capsule().fill(Color.white))
+            .clayPill(fill: .white)
         }
         .accessibilityLabel("Plays aloud").accessibilityIdentifier("speakButton")
         .foregroundColor(Theme.ink)
@@ -486,8 +486,7 @@ struct TutorBubble: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.white))
-        .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
+        .claySurface(RoundedRectangle(cornerRadius: 24, style: .continuous), fill: .white, shade: Theme.soilDark, lift: 0.8)
     }
 }
 

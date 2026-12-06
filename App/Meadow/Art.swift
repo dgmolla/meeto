@@ -35,8 +35,9 @@ struct Hills: View {
     private func hill(height: CGFloat, offset: Double, top: Color, base: Color) -> some View {
         HillShape(offset: offset)
             .fill(LinearGradient(colors: [top, base], startPoint: .top, endPoint: .bottom))
-            .overlay(HillShape(offset: offset).stroke(Color.white.opacity(0.5), lineWidth: 2).mask(
+            .overlay(HillShape(offset: offset).stroke(Color.white.opacity(0.7), lineWidth: 3).mask(
                 LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .center)))
+            .shadow(color: Theme.leafDark.opacity(0.28), radius: 10, x: 0, y: -4)
             .frame(height: height)
     }
 }
@@ -135,6 +136,8 @@ struct GuideView: View {
                 Capsule().fill(Theme.ink.opacity(0.82)).frame(height: size * 0.09)
                 Capsule().fill(Theme.ink.opacity(0.82)).frame(height: size * 0.09)
             }.offset(y: size * 0.2)
+            Ellipse().fill(Color.white.opacity(0.55)).frame(width: size * 0.4, height: size * 0.14).blur(radius: size * 0.03).offset(x: -size * 0.1, y: -size * 0.2)
+            Ellipse().fill(LinearGradient(colors: [.clear, Color(red: 0.8, green: 0.55, blue: 0.1).opacity(0.3)], startPoint: UnitPoint(x: 0.5, y: 0.6), endPoint: .bottom))
         }
         .frame(width: size * 0.84, height: size * 0.72)
         .clipShape(Ellipse())

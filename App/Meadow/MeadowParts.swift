@@ -18,7 +18,7 @@ struct BudsBar: View {
             MiniBloom(petal: Theme.petals[0]).frame(width: 28, height: 28)
         }
         .padding(.horizontal, 14).frame(minHeight: 44)
-        .background(Capsule().fill(Color.white).shadow(color: Theme.sceneShadow, radius: 3, y: 1))
+        .clayPill(fill: .white)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("On the way to done")
         .accessibilityValue("\(min(done, total)) of \(total)")
@@ -40,7 +40,7 @@ struct BeeHelpButton: View {
             }
             .padding(.leading, 6).padding(.trailing, 16)
             .frame(minWidth: 44, minHeight: 56)
-            .background(Capsule().fill(Theme.butter).shadow(color: Theme.honeyEdge, radius: 0, y: 4))
+            .claySurface(Capsule(), fill: Theme.butter, shade: Theme.honeyEdge, lift: 0.6, rim: 2)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -58,9 +58,8 @@ struct KidAvatar: View {
         Text(nickname.prefix(1).uppercased())
             .roundedFont(19, .heavy).foregroundColor(Theme.ink)
             .frame(width: 44, height: 44)
-            .background(Circle().fill(Theme.avatars[index % Theme.avatars.count]))
+            .claySurface(Circle(), fill: Theme.avatars[index % Theme.avatars.count], shade: Theme.soilDark, lift: 0.3, rim: 2)
             .overlay(Circle().stroke(chosen ? Theme.green : Color.white, lineWidth: chosen ? 3 : 2.5))
-            .shadow(color: Theme.sceneShadow, radius: 3, y: 2)
     }
 }
 
@@ -72,9 +71,9 @@ struct MiniBloom: View {
             let d = min(g.size.width, g.size.height)
             ZStack {
                 ForEach(0..<6) { i in
-                    Ellipse().fill(petal).frame(width: d * 0.3, height: d * 0.42).offset(y: -d * 0.28).rotationEffect(.degrees(Double(i) * 60))
+                    Ellipse().fill(LinearGradient(colors: [petal.lit(0.35), petal], startPoint: .top, endPoint: .bottom)).shadow(color: petal.opacity(0.4), radius: 1, y: 1).frame(width: d * 0.3, height: d * 0.42).offset(y: -d * 0.28).rotationEffect(.degrees(Double(i) * 60))
                 }
-                Circle().fill(Theme.butter).frame(width: d * 0.3, height: d * 0.3)
+                Circle().fill(RadialGradient(colors: [Color(red: 1, green: 0.93, blue: 0.62), Theme.butter], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: d * 0.2)).frame(width: d * 0.3, height: d * 0.3)
             }
             .frame(width: g.size.width, height: g.size.height)
         }
