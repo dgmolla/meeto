@@ -183,6 +183,13 @@ struct ItemScreen: View {
             }
         }
         .foregroundColor(Theme.ink)
+        // On the screen that outlives the sheet's layout swap and each question's rebuild; on the rebuilt views these
+        // would start with the new value and never fire.
+        .onChange(of: model.lastWrongChoice) { wrong in
+            withAnimation(Motion.fade) { honeyChoice = wrong }
+            if wrong != nil { beeHops += 1 }
+        }
+        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
@@ -232,11 +239,6 @@ struct ItemScreen: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 20)
-        .onChange(of: model.lastWrongChoice) { wrong in
-            withAnimation(Motion.fade) { honeyChoice = wrong }
-            if wrong != nil { beeHops += 1 }
-        }
-        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.

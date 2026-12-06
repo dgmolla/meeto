@@ -42,24 +42,20 @@ struct BudsBar: View {
 struct BeeHelpButton: View {
     /// The session keeps `hintButton`, the identifier the Help control had when it was a question mark.
     var identifier = "helpButton"
-    /// A count the owner raises to make the bee hop, for a screen that rebuilds the bee as it acts.
+    /// A count the owner raises to make the bee hop; the owner raises it after any rebuild, so the bee on screen hops.
     var hops = 0
     var action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hop = false
-    @State private var taps = 0
     var body: some View {
-        Button {
-            action()
-            taps += 1
-        } label: {
+        Button(action: action) {
             HStack(spacing: 4) {
                 GuideView(size: 40, animated: false)
                     .offset(y: hop ? -Motion.hopHeight : 0)
                     .animation(Motion.pop, value: hop)
                 Text("Help").roundedFont(19, .heavy).foregroundColor(Theme.ink)
             }
-            .onChange(of: hops + taps) { _ in
+            .onChange(of: hops) { _ in
                 guard !reduceMotion else { return }
                 hop = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + Motion.hopDuration) { hop = false }
