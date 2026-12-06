@@ -266,8 +266,8 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["flower-count20"].firstMatch.waitForExistence(timeout: 3)); shot("10-meadow")
     }
 
-    /// Writes bursts of frames through each motion of the session, to see them in motion: a wrong answer, a Help tap,
-    /// a correct answer, the speaker, a Help tap and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
+    /// Writes bursts of frames through each motion of the session, to see them in motion, in this order: the question
+    /// arriving, a wrong answer, a correct answer, two speaker taps, a Help tap and the Done screen. Skipped unless MEADOW_SCREENSHOT_DIR is set; MEADOW_FRAME_PREFIX names the run.
     func testCaptureMotionForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         let prefix = ProcessInfo.processInfo.environment["MEADOW_FRAME_PREFIX"] ?? "motion"
