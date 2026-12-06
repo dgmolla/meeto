@@ -613,8 +613,8 @@ struct CloseView: View {
         let slots: [(x: CGFloat, y: CGFloat)] = [(-122, -4), (-92, 12), (92, 12), (122, -4), (-66, 22), (66, 22)]
         let others = meadowSkills
         return ZStack(alignment: .bottom) {
-            Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 120))
-                .frame(width: 240, height: 240).offset(y: -20)
+            Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 100))
+                .frame(width: 200, height: 200).offset(y: -20)   // inside the 220 pt frame: the scroll view would cut a glow that reached above it
                 .opacity(glowing ? 1 : 0)
             Ellipse().fill(LinearGradient(colors: [Theme.hillLight, Theme.hillMid], startPoint: .top, endPoint: .bottom))
                 .frame(width: 300, height: 56)
