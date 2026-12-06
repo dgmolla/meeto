@@ -187,7 +187,8 @@ struct ItemScreen: View {
         // would start with the new value and never fire.
         .onChange(of: model.lastWrongChoice) { wrong in
             withAnimation(Motion.fade) { honeyChoice = wrong }
-            if wrong != nil { beeHops += 1 }
+            // After the turn's rebuild, as the Help tap does: the bee in the rebuilt bar starts at the new count and would not hop.
+            if wrong != nil { DispatchQueue.main.async { beeHops += 1 } }
         }
         .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
     }
