@@ -9,7 +9,9 @@ CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 for d in iphone ipad; do for f in 1 2 3 4 5 6 7 8; do
   [ -f "$RAW/$d/f$f.png" ] || { echo "compose: missing capture $RAW/$d/f$f.png" >&2; exit 1; }
 done; done
-for i in 5 6 7; do python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f$i.png" "$RAW/ipad/crop-f$i.png"; done
+# Frame 5 ends in a footnote the sheet cuts mid-line: trim the capture above it.
+python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f5.png" "$RAW/ipad/crop-f5.png" 38
+for i in 6 7; do python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f$i.png" "$RAW/ipad/crop-f$i.png"; done
 PROFILE="$(mktemp -d)"; trap 'rm -rf "$PROFILE"' EXIT
 dims() { [ "$1" = iphone ] && echo 1320,2868 || echo 2064,2752; }
 # Render beside the output and move into place, so a failed render never replaces a committed frame.
