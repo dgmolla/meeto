@@ -43,6 +43,14 @@ public struct Item: Equatable, Identifiable, Codable {
     public let correctChoice: Int
     /// The number the kid must reach: the missing number, or how many to tap.
     public let target: Int
+    /// The slip behind each choice, in the choices' order: nil for the right one. Empty where a choice is not a multiple-choice answer.
+    public var choiceSlips: [Slip?] = []
+
+    /// The slip a wrong tap points to. Nil for a right answer or a tap that is not a choice.
+    public func slip(for answer: Answer) -> Slip? {
+        guard case .choice(let index) = answer, choiceSlips.indices.contains(index) else { return nil }
+        return choiceSlips[index]
+    }
 
     /// Deterministic answer check. Screens never contain checking logic.
     public func check(_ answer: Answer) -> Bool {

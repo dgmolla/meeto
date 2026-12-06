@@ -32,6 +32,15 @@ public struct TutorContext {
     public let nearbyExample: Item
     /// The engine-known correct answer, as a do-not-state constraint. Never read it out.
     public let doNotState: String
+    /// The slip behind the last wrong tap, when the engine can name one. Nil for a hint with no tap.
+    public let slip: Slip?
+    /// How many wrong taps on this item, this one included, came from the same slip.
+    public let slipRepeats: Int
+
+    init(item: Item, skillName: String, attempts: [Answer], priorTurns: [TutorTurn], nearbyExample: Item, doNotState: String, slip: Slip? = nil, slipRepeats: Int = 0) {
+        self.item = item; self.skillName = skillName; self.attempts = attempts; self.priorTurns = priorTurns
+        self.nearbyExample = nearbyExample; self.doNotState = doNotState; self.slip = slip; self.slipRepeats = slipRepeats
+    }
 }
 
 /// The seam. It can be an LLM policy or the authored fallback. The engine owns correctness
@@ -43,7 +52,10 @@ public protocol TutorPolicy {
 /// Authored hint templates, written per problem shape. Works offline and is the safe default.
 /// It never states the answer: the questions contain no numbers, and a worked example uses a nearby item.
 public struct ScriptedFallbackPolicy: TutorPolicy {
-    public init() {}
+    private let lines: SlipLines
+
+    /// `lines` are the reviewed lines for a tap's slip. Without one for this tap the two lines per kind below speak.
+    public init(lines: SlipLines = .bundled) { self.lines = lines }
 
     private struct Script { let first: String; let second: String; let chips: [String] }
 
@@ -127,6 +139,11 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
 
     public func nextTurn(for context: TutorContext) -> TutorTurn {
         let s = script(for: context.item)
+        // A wrong tap with a named slip: first it points to where to look, the same slip again names it, a third opens the example.
+        if let slip = context.slip, context.slipRepeats < 3, context.priorTurns.count < 3,
+           let text = lines.text(kind: context.item.kind, slip: slip, rung: context.slipRepeats) {
+            return TutorTurn(kind: .question, text: text, chips: context.slipRepeats <= 1 ? s.chips : ["Show me how to count", s.chips[1]])
+        }
         switch min(context.priorTurns.count, 3) {
         case 0: return TutorTurn(kind: .question, text: s.first, chips: s.chips)
         case 1: return TutorTurn(kind: .question, text: s.second, chips: ["Show me how to count", s.chips[1]])
@@ -163,6 +180,6 @@ public enum TutorGuard {
     /// Returns the policy's turn if safe, otherwise the authored fallback turn.
     public static func sanitize(_ turn: TutorTurn, context: TutorContext) -> TutorTurn {
         if isSafe(turn, answer: context.doNotState) { return turn }
-        return ScriptedFallbackPolicy().nextTurn(for: context)
+        return ScriptedFallbackPolicy(lines: SlipLines(lines: [])).nextTurn(for: context)
     }
 }

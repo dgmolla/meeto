@@ -30,20 +30,35 @@ public enum ItemGenerators {
         }
     }
 
-    /// Plausible wrong answers for a 2-digit result: off by one, off by ten, the digits swapped.
-    private static func plausible(answer: Int, rng: inout SeededGenerator) -> (choices: [Int], correct: Int) {
-        var pool = Set<Int>()
-        let big = answer >= 100
-        // Near misses: off by a one, a ten (a forgotten or doubled trade) or, for 3 digits, a hundred.
-        for d in [1, -1, 10, -10, 2, -2, 20, -20] + (big ? [100, -100] : []) {
-            let v = answer + d; if v >= 0 && v != answer && v < (big ? 1000 : 100) { pool.insert(v) }
-        }
-        let swapped = big ? (answer % 10) * 100 + (answer / 10 % 10) * 10 + answer / 100 : (answer % 10) * 10 + answer / 10
-        if swapped != answer && answer >= 10 && swapped < (big ? 1000 : 100) { pool.insert(swapped) }
-        var list = Array(pool).sorted(); list.shuffle(using: &rng)
-        var opts = Array(list.prefix(3)) + [answer]
-        opts.shuffle(using: &rng)
-        return (opts, opts.firstIndex(of: answer)!)
+    /// Wrong choices for a 2- or 3-digit addition, most common slip first.
+    private static func additionChoices(a: Int, b: Int, rng: inout SeededGenerator) -> (choices: [Int], correct: Int, slips: [Slip?]) {
+        let answer = a + b, big = answer >= 100 || a >= 100
+        let onesCarry = a % 10 + b % 10 >= 10
+        let tensCarry = a / 10 % 10 + b / 10 % 10 + (onesCarry ? 1 : 0) >= 10
+        var c: [SlipCandidate] = []
+        if onesCarry { c.append(SlipCandidate(value: answer - 10, slip: .leftOutNewTen)) }
+        if big && tensCarry { c.append(SlipCandidate(value: answer - 100, slip: .leftOutNewHundred)) }
+        c += SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        if onesCarry { c.append(SlipCandidate(value: answer + 10, slip: .countedExtraTen)) } else { c += SlipChoices.pair(answer, 10, .tensOffByOne, rng: &rng) }
+        if big { c += SlipChoices.pair(answer, 100, .hundredsOffByOne, rng: &rng) }
+        c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits))
+        c.append(SlipCandidate(value: abs(a - b), slip: .subtractedInstead))
+        let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: c, valid: 0...(big ? 999 : 99), rng: &rng)
+        return SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
+    }
+
+    /// Wrong choices for a 2- or 3-digit take-away, most common slip first.
+    private static func subtractionChoices(a: Int, b: Int, rng: inout SeededGenerator) -> (choices: [Int], correct: Int, slips: [Slip?]) {
+        let answer = a - b, big = a >= 100
+        let columns = SlipChoices.columnSlips(top: a, bottom: b)
+        var c = [SlipCandidate(value: columns.smaller, slip: .smallerFromLarger), SlipCandidate(value: columns.kept, slip: .keptTheTen)]
+        c += SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        c += SlipChoices.pair(answer, 10, .tensOffByOne, rng: &rng)
+        if big { c += SlipChoices.pair(answer, 100, .hundredsOffByOne, rng: &rng) }
+        c.append(SlipCandidate(value: a + b, slip: .addedInstead))
+        c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits))
+        let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: c, valid: 0...(big ? 999 : 99), rng: &rng)
+        return SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
     }
 
     /// "How many tens (or ones) in n?", shown as blocks.
@@ -54,13 +69,15 @@ public enum ItemGenerators {
             askTens = Bool.random(using: &rng)
             answer = askTens ? n / 10 : n % 10
         } while n % 10 == n / 10 || avoiding.contains(answer) || avoiding.contains(n)
-        var pool = Array(0...9).filter { $0 != answer }; pool.shuffle(using: &rng)
-        var opts = Array(pool.prefix(3)) + [answer]; opts.shuffle(using: &rng)
+        let other = askTens ? n % 10 : n / 10
+        let candidates = [SlipCandidate(value: other, slip: .wrongPlace), SlipCandidate(value: n / 10 + n % 10, slip: .addedDigits)]
+            + SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        let o = SlipChoices.build(answer: answer, wrongs: SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 0...9, rng: &rng), rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: askTens ? "tensDigit" : "onesDigit", type: .multipleChoice,
             prompt: askTens ? "How many tens are in \(n)?" : "How many ones are in \(n)?", equation: "\(n)",
             workspace: Workspace(filled: n / 10, total: n, blocks: [n]),
-            choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// "How many hundreds (tens, ones) in n?", shown as flats, sticks and dots.
@@ -71,14 +88,16 @@ public enum ItemGenerators {
             place = Int.random(in: 0...2, using: &rng)   // 0 hundreds, 1 tens, 2 ones
             answer = place == 0 ? n / 100 : (place == 1 ? n / 10 % 10 : n % 10)
         } while Set([n / 100, n / 10 % 10, n % 10]).count < 3 || avoiding.contains(answer) || avoiding.contains(n)
-        var pool = Array(0...9).filter { $0 != answer }; pool.shuffle(using: &rng)
-        var opts = Array(pool.prefix(3)) + [answer]; opts.shuffle(using: &rng)
+        let places = [n / 100, n / 10 % 10, n % 10]
+        let candidates = places.enumerated().filter { $0.offset != place }.shuffled(using: &rng).map { SlipCandidate(value: $0.element, slip: .wrongPlace) }
+            + SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        let o = SlipChoices.build(answer: answer, wrongs: SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 0...9, rng: &rng), rng: &rng)
         let kinds = ["hundredsDigit", "tens3Digit", "ones3Digit"], prompts = ["How many hundreds are in \(n)?", "How many tens are in \(n)?", "How many ones are in \(n)?"]
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: kinds[place], type: .multipleChoice,
             prompt: prompts[place], equation: "\(n)",
             workspace: Workspace(filled: n / 100, total: n, blocks: [n]),
-            choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// 3-digit add or subtract, mixed. Carries and trades happen when the numbers call for them.
@@ -89,22 +108,22 @@ public enum ItemGenerators {
             repeat {
                 a = Int.random(in: 101...899, using: &rng); b = Int.random(in: 101...899, using: &rng)
             } while a + b > 999 || a % 10 == 0 || b % 10 == 0 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
-            let o = plausible(answer: a + b, rng: &rng)
+            let o = additionChoices(a: a, b: b, rng: &rng)
             return Item(
                 id: "\(skillId)-\(index)", skillId: skillId, kind: "add3", type: .multipleChoice,
                 prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
                 workspace: Workspace(filled: a, total: a + b, blocks: [a, b]),
-                choices: o.choices, correctChoice: o.correct, target: a + b)
+                choices: o.choices, correctChoice: o.correct, target: a + b, choiceSlips: o.slips)
         }
         repeat {
             a = Int.random(in: 201...999, using: &rng); b = Int.random(in: 101...(a - 1), using: &rng)
         } while b >= a || b % 10 == 0 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a - b)
-        let o = plausible(answer: a - b, rng: &rng)
+        let o = subtractionChoices(a: a, b: b, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: "sub3", type: .multipleChoice,
             prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
             workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]),
-            choices: o.choices, correctChoice: o.correct, target: a - b)
+            choices: o.choices, correctChoice: o.correct, target: a - b, choiceSlips: o.slips)
     }
 
     /// 2-digit add, with or without carrying the ones.
@@ -116,12 +135,12 @@ public enum ItemGenerators {
             a = aT * 10 + aO; b = bT * 10 + bO
         } while (carryMismatch(a, b, regroup)) || a + b > 99 || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
         let answer = a + b
-        let o = plausible(answer: answer, rng: &rng)
+        let o = additionChoices(a: a, b: b, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "add2Regroup" : "add2", type: .multipleChoice,
             prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
             workspace: Workspace(filled: a, total: a + b, blocks: [a, b]),
-            choices: o.choices, correctChoice: o.correct, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     private static func carryMismatch(_ a: Int, _ b: Int, _ regroup: Bool) -> Bool {
@@ -138,20 +157,12 @@ public enum ItemGenerators {
             if b % 10 == 0 { b += 1 }
         } while b >= a || ((a % 10 < b % 10) != regroup) || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a - b)
         let answer = a - b
-        let o = plausible(answer: answer, rng: &rng)
+        let o = subtractionChoices(a: a, b: b, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: regroup ? "sub2Regroup" : "sub2", type: .multipleChoice,
             prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
             workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]),
-            choices: o.choices, correctChoice: o.correct, target: answer)
-    }
-
-    private static func options(answer: Int, range: ClosedRange<Int>, rng: inout SeededGenerator) -> (choices: [Int], correct: Int) {
-        var pool = Array(range).filter { $0 != answer }
-        pool.shuffle(using: &rng)
-        var opts = Array(pool.prefix(3)) + [answer]
-        opts.shuffle(using: &rng)
-        return (opts, opts.firstIndex(of: answer)!)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// "f + ? = total", multiple choice.
@@ -160,12 +171,13 @@ public enum ItemGenerators {
         repeat { filled = Int.random(in: 1...(total - 1), using: &rng) }
         while avoiding.contains(filled) || avoiding.contains(total - filled)
         let answer = total - filled
-        let o = options(answer: answer, range: 1...(total - 1), rng: &rng)
+        let candidates = [SlipCandidate(value: filled, slip: .gaveThePart)] + SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        let o = SlipChoices.build(answer: answer, wrongs: SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 1...(total - 1), rng: &rng), rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: "fillTo", type: .multipleChoice,
             prompt: "How many more make \(total)?", equation: "\(filled) + ? = \(total)",
             workspace: Workspace(filled: filled, total: total),
-            choices: o.choices, correctChoice: o.correct, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// "Tap n objects", workspace tap.
@@ -194,7 +206,8 @@ public enum ItemGenerators {
             id: "\(skillId)-\(index)", skillId: skillId, kind: asksMore ? "compareMore" : "compareLess", type: .multipleChoice,
             prompt: asksMore ? "Which group has more dots?" : "Which group has fewer dots?", equation: "\(a) or \(b)?",
             workspace: Workspace(filled: a, total: a + b, groups: [a, b]),
-            choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer)
+            choices: opts, correctChoice: opts.firstIndex(of: answer)!, target: answer,
+            choiceSlips: opts.map { $0 == answer ? nil : .pickedOtherGroup })
     }
 
     /// "a + b = ?", multiple choice. When `crossTen`, the sum goes past 10, so making 10 first helps.
@@ -205,12 +218,17 @@ public enum ItemGenerators {
             b = Int.random(in: minAddend...9, using: &rng)
         } while !sum.contains(a + b) || (crossTen && a + b <= 10) || avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a + b)
         let answer = a + b
-        let o = options(answer: answer, range: max(1, answer - 4)...(answer + 4), rng: &rng)
+        var candidates = SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        if crossTen { candidates.append(SlipCandidate(value: 10, slip: .stoppedAtTen)) }
+        candidates.append(SlipCandidate(value: abs(a - b), slip: .subtractedInstead))
+        candidates += [a, b].shuffled(using: &rng).map { SlipCandidate(value: $0, slip: .gaveAnAddend) }
+        let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 0...20, near: max(1, answer - 4)...(answer + 4), rng: &rng)
+        let o = SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: kind, type: .multipleChoice,
             prompt: "How many altogether?", equation: "\(a) + \(b) = ?",
             workspace: Workspace(filled: a, total: a + b, groups: [a, b]),
-            choices: o.choices, correctChoice: o.correct, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// "a - b = ?", multiple choice, shown as dots taken away.
@@ -221,12 +239,22 @@ public enum ItemGenerators {
             b = Int.random(in: 1...min(9, a - 1), using: &rng)
         } while avoiding.contains(a) || avoiding.contains(b) || avoiding.contains(a - b)
         let answer = a - b
-        let o = options(answer: answer, range: max(0, answer - 4)...(answer + 4), rng: &rng)
+        var candidates: [SlipCandidate] = []
+        if a > 10 && a % 10 < b {
+            // Crossing ten: the ones are too few, so the smaller digit comes from the larger, or the ten is kept.
+            candidates.append(SlipCandidate(value: a / 10 * 10 + (b - a % 10), slip: .smallerFromLarger))
+            candidates.append(SlipCandidate(value: answer + 10, slip: .keptTheTen))
+        }
+        candidates += SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
+        candidates.append(SlipCandidate(value: a + b, slip: .addedInstead))
+        candidates.append(SlipCandidate(value: b, slip: .gaveTheTakenAway))
+        let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 0...30, near: max(0, answer - 4)...(answer + 4), rng: &rng)
+        let o = SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
         return Item(
             id: "\(skillId)-\(index)", skillId: skillId, kind: kind, type: .multipleChoice,
             prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
             workspace: Workspace(filled: a - b, total: a, groups: [a - b, b], takeAway: true),
-            choices: o.choices, correctChoice: o.correct, target: answer)
+            choices: o.choices, correctChoice: o.correct, target: answer, choiceSlips: o.slips)
     }
 
     /// A nearby worked example for the teach step and the worked-example rung.

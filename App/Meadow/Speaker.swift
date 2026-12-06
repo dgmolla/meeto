@@ -49,9 +49,15 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    func say(_ text: String) {
+    /// Called on the main queue when the last sentence of the newest line finishes. A line cut off by another one never calls it.
+    private var onFinish: (() -> Void)?
+    private var lastUtterance: AVSpeechUtterance?
+
+    /// `onFinish` runs when speech ends, at once when nothing will be spoken (voice off, or no words).
+    func say(_ text: String, onFinish: (() -> Void)? = nil) {
         let sentences = SpeechText.sentences(text)
-        guard enabled, !sentences.isEmpty else { return }
+        guard enabled, !sentences.isEmpty else { self.onFinish = nil; onFinish?(); return }
+        self.onFinish = onFinish
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -65,11 +71,15 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
             u.pitchMultiplier = 1.03
             if i == 0 { u.preUtteranceDelay = 0.1 }
             if i < sentences.count - 1 { u.postUtteranceDelay = 0.2 }
+            lastUtterance = u
             synth.speak(u)
         }
     }
 
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { release(synthesizer) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        if utterance === lastUtterance, let done = onFinish { onFinish = nil; DispatchQueue.main.async(execute: done) }
+        release(synthesizer)
+    }
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { release(synthesizer) }
 
     /// Deactivate once nothing is speaking, so other audio is not left ducked.
