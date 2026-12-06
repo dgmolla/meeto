@@ -585,7 +585,7 @@ struct CloseView: View {
                 .frame(minHeight: geo.size.height)
             }
         }
-        .background(PetalPass())   // one pass of petals, behind the card
+        .background(PetalPass().ignoresSafeArea())   // one pass of petals behind the card; they start above the screen's top edge, never under the clock
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
         .task {
@@ -602,24 +602,31 @@ struct CloseView: View {
         }
     }
 
-    /// Earlier blooms stand in the meadow beside today's flower; today's bloom is the big one.
-    private func earlierBlooms(_ s: SessionSummary) -> Int {
-        min(6, max(0, model.profile.rewards.bloomed - (s.earned.flowerJustBloomed && s.earned.flowerGrewToday ? 1 : 0)))
+    /// The kid's other passed skills, the same flowers the home meadow shows, up to six.
+    private var meadowSkills: [Skill] {
+        model.graph.skills.filter { $0.id != model.skill.id && model.graph.state(of: $0.id, in: model.profile).countsAsPassed }.prefix(6).map { $0 }
     }
 
-    /// The meadow grows: a soft glow, a patch of grass with earlier blooms, today's flower growing and the bee.
+    /// The meadow grows: a soft glow, a patch of grass with the kid's other flowers, today's flower growing and the bee.
     private func hero(_ s: SessionSummary) -> some View {
-        let slots: [(x: CGFloat, y: CGFloat)] = [(-118, -6), (-84, 10), (84, 10), (118, -6), (-52, 18), (52, 18)]
+        let slots: [(x: CGFloat, y: CGFloat)] = [(-122, -4), (-92, 12), (92, 12), (122, -4), (-66, 22), (66, 22)]
+        let others = meadowSkills
         return ZStack(alignment: .bottom) {
             Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 120))
                 .frame(width: 240, height: 240).offset(y: -20)
                 .opacity(glowing ? 1 : 0)
             Ellipse().fill(LinearGradient(colors: [Theme.hillLight, Theme.hillMid], startPoint: .top, endPoint: .bottom))
                 .frame(width: 300, height: 56)
-            ForEach(0..<earlierBlooms(s), id: \.self) { i in
-                EarlierBloom(color: Theme.petals[(i + 1) % Theme.petals.count])
-                    .offset(x: slots[i].x, y: slots[i].y - 22)
+            ZStack(alignment: .bottom) {
+                ForEach(Array(others.enumerated()), id: \.element.id) { i, skill in
+                    FlowerArt(state: model.graph.state(of: skill.id, in: model.profile), petal: Theme.petal(for: skill.id, in: model.graph))
+                        .frame(width: 74, height: 96).scaleEffect(0.5, anchor: .bottom)
+                        .offset(x: slots[i].x, y: slots[i].y - 18)
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(others.isEmpty ? "Your meadow" : "Your meadow, with \(others.count) other \(others.count == 1 ? "flower" : "flowers")")
+            .accessibilityIdentifier("doneMeadow")
             GrowingFlower(stage: shownStage ?? s.earned.flowerStage)
                 .id(shownStage)
                 .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))

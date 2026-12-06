@@ -111,29 +111,6 @@ enum GrowingFlowerArt {
     }
 }
 
-/// A small flower from an earlier bloom, standing in the meadow behind today's.
-struct EarlierBloom: View {
-    var color: Color
-    var body: some View {
-        Canvas { ctx, size in
-            ctx.scaleBy(x: size.width / 40, y: size.height / 52)
-            var stem = Path(); stem.move(to: CGPoint(x: 20, y: 50)); stem.addLine(to: CGPoint(x: 20, y: 22))
-            ctx.stroke(stem, with: .color(Theme.leafDark), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-            for side in [-1.0, 1.0] {
-                var r = ctx; r.translateBy(x: 20, y: 40); r.rotate(by: .degrees(side * 60))
-                r.fill(Path(ellipseIn: CGRect(x: -3, y: -10, width: 6, height: 11)), with: .color(Theme.leaf))
-            }
-            for i in 0..<6 {
-                var r = ctx; r.translateBy(x: 20, y: 16); r.rotate(by: .degrees(Double(i) * 60))
-                r.fill(Path(ellipseIn: CGRect(x: -5, y: -14, width: 10, height: 13)), with: .color(color))
-            }
-            ctx.fill(Path(ellipseIn: CGRect(x: 14, y: 10, width: 12, height: 12)), with: .color(Theme.butter))
-        }
-        .frame(width: 30, height: 39)
-        .accessibilityHidden(true)
-    }
-}
-
 /// One pass of petals falling behind the Done card, then gone. It draws nothing under Reduce Motion.
 struct PetalPass: View {
     private static let count = 14
@@ -163,11 +140,11 @@ struct PetalPass: View {
         let sway: CGFloat = 14 + CGFloat(i % 4) * 8
         let drift: CGFloat = i % 2 == 0 ? sway : -sway
         let turn: Double = fallen ? Double(160 + i * 20) : Double(i * 25)
-        let seconds: Double = 2.2 + Double(i % 5) * 0.2
+        let seconds: Double = Motion.petalFall + Double(i % 5) * Motion.petalFallSpread
         return Ellipse().fill(Theme.petals[i % Theme.petals.count]).frame(width: 9, height: 13)
             .rotationEffect(.degrees(turn))
-            .position(x: x + (fallen ? drift : 0), y: fallen ? size.height + 20 : -20)
+            .position(x: x + (fallen ? drift : 0), y: fallen ? size.height + 20 : -30)
             .opacity(fallen ? 0 : 1)
-            .animation(.easeIn(duration: seconds).delay(Double(i) * 0.12), value: fallen)
+            .animation(.easeIn(duration: seconds).delay(Double(i) * Motion.petalStagger), value: fallen)
     }
 }

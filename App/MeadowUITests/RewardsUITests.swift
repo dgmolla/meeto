@@ -62,19 +62,20 @@ final class RewardsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rest-Maya"].exists)
     }
 
-    /// The Done screen after a day that blooms the flower: the meadow shows the earlier blooms, and the card keeps its parts.
-    func testTheDoneScreenOfABloomDayKeepsItsParts() {
+    /// MDW-61 Done B: the meadow on the Done screen shows the kid's other passed skills as the home meadow's flowers, up to six.
+    func testTheDoneScreenShowsTheKidsOtherFlowersInTheMeadow() {
         app.terminate()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-blooms"]
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-passed", "8"]
         app.launch()
         playToTheClose()
-        XCTAssertEqual(app.staticTexts["flowerCaption"].label, "Your flower bloomed!")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'A flower in bloom'")).firstMatch.waitForExistence(timeout: 3))
+        let meadow = app.descendants(matching: .any)["doneMeadow"]
+        XCTAssertTrue(meadow.waitForExistence(timeout: 3))
+        XCTAssertEqual(meadow.label, "Your meadow, with 6 other flowers")
         XCTAssertTrue(app.buttons["meadowButton"].isHittable)
         if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             sleep(2)
-            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/done-bloom.png"))
+            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/done-grown.png"))
         }
     }
 

@@ -23,11 +23,10 @@ struct StickerView: View {
     }
 }
 
-/// The twelve drawings, each on a 100 by 100 grid. Colours come from the meadow palette; none is red-for-wrong.
+/// The twelve drawings, each on a 100 by 100 grid. Warm, soft colours; none is red-for-wrong or a lock grey.
 enum StickerArt {
     static let ink = Theme.ink.opacity(0.85)
     static let coral = Theme.petals[0]
-    static let sunny = Theme.petals[2]
 
     static func draw(_ id: String, in ctx: inout GraphicsContext, unit u: CGFloat) {
         ctx.scaleBy(x: u, y: u)

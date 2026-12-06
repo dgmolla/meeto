@@ -1,6 +1,6 @@
 import XCTest
 
-/// MDW-61 part 2: the flower has six drawn stages and each of the twelve stickers has its own drawing, each still one labelled element.
+/// The gallery draws the flower's six stages and the twelve stickers, and each stays one labelled element for VoiceOver. How they look is judged from the gallery picture, not here.
 final class RewardArtTests: XCTestCase {
     func testEveryFlowerStageAndStickerIsOneLabelledPicture() throws {
         continueAfterFailure = false
