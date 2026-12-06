@@ -6,7 +6,7 @@ struct MeadowApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if LaunchOptions.current.bees { BeeSheet() } else if LaunchOptions.current.parts { PartsSheet() } else { RootView() }
+            if LaunchOptions.current.bees { BeeSheet() } else if LaunchOptions.current.parts { PartsSheet() } else if LaunchOptions.current.art { ArtSheet() } else { RootView() }
             #else
             RootView()
             #endif
@@ -98,6 +98,11 @@ struct RootView: View {
             if options.streak, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
                 let cal = Calendar.current
                 for n in [3, 2, 1] { _ = maya.rewards.finishSession(on: cal.date(byAdding: .day, value: -n, to: AppClock.now) ?? AppClock.now) }
+                try? book.update(maya)
+            }
+            if options.blooms, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
+                maya.rewards.bloomed = 3
+                maya.rewards.flowerStage = Rewards.flowerStages - 1
                 try? book.update(maya)
             }
             if options.report, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {

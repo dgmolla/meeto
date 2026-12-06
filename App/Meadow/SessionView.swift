@@ -563,6 +563,9 @@ struct CloseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Set once the page has settled, which rolls the streak up by one.
     @State private var settled = false
+    /// The flower stage on show: yesterday's until the card has settled, then today's, so the flower visibly grows.
+    @State private var shownStage: Int?
+    @State private var glowing = false
 
     var body: some View {
         // The card rests at the bottom when everything fits and the page scrolls when it does not, so the button is always reachable.
@@ -571,11 +574,7 @@ struct CloseView: View {
                 VStack(spacing: 0) {
                     if let s = model.summary {
                         Spacer(minLength: 12)
-                        ZStack {
-                            GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
-                            GuideView(size: 64).offset(x: 80, y: -44)
-                        }
-                        .frame(height: 200)
+                        hero(s)
                         Spacer(minLength: 12)
                     } else {
                         Spacer(minLength: 12)
@@ -586,12 +585,48 @@ struct CloseView: View {
                 .frame(minHeight: geo.size.height)
             }
         }
+        .background(PetalPass())   // one pass of petals, behind the card
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
         .task {
             try? await Task.sleep(nanoseconds: UInt64(Motion.rollDelay * 1e9))
             settled = true
         }
+        .task {
+            guard let s = model.summary else { return }
+            guard s.earned.flowerGrewToday, !reduceMotion else { shownStage = s.earned.flowerStage; glowing = true; return }
+            shownStage = max(0, s.earned.flowerStage - 1)
+            withAnimation(.easeOut(duration: Motion.glowDuration)) { glowing = true }
+            try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
+            withAnimation(Motion.pop) { shownStage = s.earned.flowerStage }
+        }
+    }
+
+    /// Earlier blooms stand in the meadow beside today's flower; today's bloom is the big one.
+    private func earlierBlooms(_ s: SessionSummary) -> Int {
+        min(6, max(0, model.profile.rewards.bloomed - (s.earned.flowerJustBloomed && s.earned.flowerGrewToday ? 1 : 0)))
+    }
+
+    /// The meadow grows: a soft glow, a patch of grass with earlier blooms, today's flower growing and the bee.
+    private func hero(_ s: SessionSummary) -> some View {
+        let slots: [(x: CGFloat, y: CGFloat)] = [(-118, -6), (-84, 10), (84, 10), (118, -6), (-52, 18), (52, 18)]
+        return ZStack(alignment: .bottom) {
+            Circle().fill(RadialGradient(colors: [Theme.sunGlow, Theme.sunGlow.opacity(0)], center: .center, startRadius: 4, endRadius: 120))
+                .frame(width: 240, height: 240).offset(y: -20)
+                .opacity(glowing ? 1 : 0)
+            Ellipse().fill(LinearGradient(colors: [Theme.hillLight, Theme.hillMid], startPoint: .top, endPoint: .bottom))
+                .frame(width: 300, height: 56)
+            ForEach(0..<earlierBlooms(s), id: \.self) { i in
+                EarlierBloom(color: Theme.petals[(i + 1) % Theme.petals.count])
+                    .offset(x: slots[i].x, y: slots[i].y - 22)
+            }
+            GrowingFlower(stage: shownStage ?? s.earned.flowerStage)
+                .id(shownStage)
+                .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                .scaleEffect(1.45, anchor: .bottom).offset(y: -18)
+            GuideView(size: 60).offset(x: 88, y: -118)
+        }
+        .frame(maxWidth: .infinity).frame(height: 220)
     }
 
     /// The streak rises only on a day that newly counted; a second session the same day leaves it as it was.

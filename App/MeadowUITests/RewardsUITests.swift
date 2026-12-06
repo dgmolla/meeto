@@ -62,6 +62,22 @@ final class RewardsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["rest-Maya"].exists)
     }
 
+    /// The Done screen after a day that blooms the flower: the meadow shows the earlier blooms, and the card keeps its parts.
+    func testTheDoneScreenOfABloomDayKeepsItsParts() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-blooms"]
+        app.launch()
+        playToTheClose()
+        XCTAssertEqual(app.staticTexts["flowerCaption"].label, "Your flower bloomed!")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'A flower in bloom'")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["meadowButton"].isHittable)
+        if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            sleep(2)
+            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/done-bloom.png"))
+        }
+    }
+
     /// Review screenshots. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureCloseForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
