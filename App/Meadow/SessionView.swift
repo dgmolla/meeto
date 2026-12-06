@@ -15,7 +15,7 @@ struct SessionView: View {
         // This is a judgment call: typography.md asks for layouts that adapt to all sizes, and the parent
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.tutorTurn)
+        .animation(Motion.moving(reduceMotion: reduceMotion), value: model.tutorTurn)
     }
 
     /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
@@ -155,7 +155,7 @@ struct ItemScreen: View {
                     // While the walkthrough covers the screen, VoiceOver must not reach the kid's own problem underneath.
                     .accessibilityHidden(walkthroughShowing)
                 if let turn = sheetTurn {
-                    TutorSheet(turn: turn, model: model).transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                    TutorSheet(turn: turn, model: model).transition(Motion.slideUp(reduceMotion: reduceMotion))
                         // The sheet keeps its whole height and the problem takes what is left. Left to the stack, the
                         // height was split evenly, and at the largest text size on an iPhone SE that cut off the end
                         // of the question; a layout priority did not change the split.

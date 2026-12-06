@@ -167,7 +167,7 @@ struct MeadowSky: View {
                     }
                     GrassTufts(size: geo.size, bottomInset: bottomInset)
                 }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 48).repeatForever(autoreverses: true), value: drifted)
+                .animation(reduceMotion ? nil : Motion.loop(Motion.driftDuration), value: drifted)
             }
         }
         .onAppear { if !reduceMotion { drifted = true } }
@@ -278,7 +278,7 @@ struct FlowerNode: View {
         .onAppear {
             guard grew, !reduceMotion else { return }
             pop = 0.88
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.45).delay(0.25)) { pop = 1 }
+            withAnimation(Motion.pop.delay(0.25)) { pop = 1 }
         }
         .onTapGesture { Speaker.shared.say(skill.kidName) }
         .accessibilityElement(children: .ignore)
@@ -337,7 +337,7 @@ struct FlowerArt: View {
         .drawingGroup()
         .padding(EdgeInsets(top: -110, leading: -50, bottom: -8, trailing: -50))
         .rotationEffect(.degrees(swaying ? (swayed ? 1.5 : -1.5) : 0), anchor: .bottom)
-        .animation(swaying ? .easeInOut(duration: 2.6 + phase * 1.6).repeatForever(autoreverses: true) : nil, value: swayed)
+        .animation(swaying ? Motion.loop(Motion.swayBase + phase * Motion.swayRange) : nil, value: swayed)
         .onAppear { if swaying { swayed = true } }
         // A flower that grows while shown starts swaying then, and Reduce Motion stops it at once.
         .onChange(of: swaying) { now in swayed = now }
