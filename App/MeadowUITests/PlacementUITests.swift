@@ -161,7 +161,7 @@ final class PlacementUITests: XCTestCase {
         launchWithNewKid()
         XCTAssertTrue(app.staticTexts["placementTitle"].waitForExistence(timeout: 5)); shot("pl2-intro")
         app.buttons["placementStart"].tap()
-        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5)); shot("pl3-item")
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5)); Thread.sleep(forTimeInterval: 1) /* the question blur-fades in */; shot("pl3-item")
         var count = 0
         while !app.staticTexts["placementDoneTitle"].exists && count < 30 {
             count += 1
