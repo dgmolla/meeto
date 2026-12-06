@@ -53,7 +53,7 @@ struct PlacementView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the other kid screens (see SessionView)
-        .animation(Motion.fade, value: model.progress)
+        .animation(reduceMotion ? nil : Motion.fade, value: model.progress)
     }
 
     private var intro: some View {

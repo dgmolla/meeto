@@ -86,9 +86,9 @@ struct GuideView: View {
         .task(id: moving) {
             guard moving else { return }
             while !Task.isCancelled {
-                do { try await Task.sleep(nanoseconds: UInt64.random(in: 2_500_000_000...5_000_000_000)) } catch { return }
+                do { try await Task.sleep(nanoseconds: UInt64(Double.random(in: Motion.blinkGap) * 1e9)) } catch { return }
                 withAnimation(Motion.blink(closing: true)) { blink = true }
-                try? await Task.sleep(nanoseconds: 140_000_000)
+                try? await Task.sleep(nanoseconds: UInt64(Motion.blinkHold * 1e9))
                 withAnimation(Motion.blink(closing: false)) { blink = false }
             }
         }

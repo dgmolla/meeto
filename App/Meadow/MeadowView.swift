@@ -278,7 +278,7 @@ struct FlowerNode: View {
         .onAppear {
             guard grew, !reduceMotion else { return }
             pop = 0.88
-            withAnimation(Motion.pop.delay(0.25)) { pop = 1 }
+            withAnimation(Motion.pop.delay(Motion.popDelay)) { pop = 1 }
         }
         .onTapGesture { Speaker.shared.say(skill.kidName) }
         .accessibilityElement(children: .ignore)

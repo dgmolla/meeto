@@ -32,10 +32,19 @@ struct BeeHelpButton: View {
     /// The session keeps `hintButton`, the identifier the Help control had when it was a question mark.
     var identifier = "helpButton"
     var action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hop = false
     var body: some View {
-        Button(action: action) {
+        Button {
+            action()
+            guard !reduceMotion else { return }
+            hop = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.hopDuration) { hop = false }
+        } label: {
             HStack(spacing: 4) {
                 GuideView(size: 40, animated: false)
+                    .offset(y: hop ? -Motion.hopHeight : 0)
+                    .animation(Motion.pop, value: hop)
                 Text("Help").roundedFont(19, .heavy).foregroundColor(Theme.ink)
             }
             .padding(.leading, 6).padding(.trailing, 16)

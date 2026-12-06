@@ -15,7 +15,7 @@ struct SessionView: View {
         // This is a judgment call: typography.md asks for layouts that adapt to all sizes, and the parent
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(Motion.moving(reduceMotion: reduceMotion), value: model.tutorTurn)
+        .animation(reduceMotion ? nil : Motion.move, value: model.tutorTurn)
     }
 
     /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
@@ -130,6 +130,7 @@ struct WalkPage: View {
 
 struct ItemScreen: View {
     @ObservedObject var model: SessionModel
+    @State private var arrivedItem: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
@@ -170,7 +171,7 @@ struct ItemScreen: View {
                     Theme.cream.ignoresSafeArea()
                     WalkPage(example: worked.example, steps: worked.turn.walkthrough, doneTitle: "Try again", doneId: "tutorReply-0") { model.dismissTutor() }
                 }
-                .transition(.opacity)
+                .transition(reduceMotion ? .opacity.animation(Motion.fade) : .opacity)
                 .accessibilityAddTraits(.isModal)
             }
         }
@@ -218,6 +219,7 @@ struct ItemScreen: View {
                 ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
+                .blurFadeIn(key: item.id, seen: $arrivedItem)
                 Spacer(minLength: 0)
                 answerArea(item)
             }
@@ -284,10 +286,11 @@ struct BeeSays: View {
 
 struct SpeakButton: View {
     var text: String
+    @State private var playing = false
     var body: some View {
-        Button { Speaker.shared.say(text) } label: {
+        Button { Speaker.shared.say(text); playing.toggle() } label: {
             HStack(spacing: 8) {
-                Image(systemName: "speaker.wave.2.fill").foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+                SpeakerIcon(size: 16, playing: playing).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                     .frame(width: 30, height: 30).background(Circle().fill(Theme.sky))
                 Text("Tap to hear it").roundedFont(17, .bold)
             }
@@ -302,9 +305,10 @@ struct SpeakButton: View {
 /// The speaker as a round button that sits beside the words it reads. Its 44 pt frame is inside the label, so the whole circle takes the touch.
 struct SpeakDot: View {
     var text: String
+    @State private var playing = false
     var body: some View {
-        Button { Speaker.shared.say(text) } label: {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 18, weight: .bold)).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
+        Button { Speaker.shared.say(text); playing.toggle() } label: {
+            SpeakerIcon(size: 18, playing: playing).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Circle().fill(Theme.sky.opacity(0.7)))
                 .contentShape(Circle())
@@ -327,6 +331,8 @@ struct ChoiceTile: View {
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
                                     edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
                                     foreground: Theme.ink))
+        // The tile warms to honey instead of snapping to it.
+        .animation(Motion.fade, value: state)
         .accessibilityLabel("\(value)")
     }
 }
@@ -530,6 +536,10 @@ struct TutorSheet: View {
 struct CloseView: View {
     @ObservedObject var model: SessionModel
     var onFinish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set once the page has settled: the streak rolls up by one, the bud pops and today's check draws itself.
+    @State private var settled = false
+
     var body: some View {
         // The card rests at the bottom when everything fits and the page scrolls when it does not, so the button is always reachable.
         GeometryReader { geo in
@@ -538,7 +548,9 @@ struct CloseView: View {
                     if let s = model.summary {
                         Spacer(minLength: 12)
                         ZStack {
-                            GrowingFlower(stage: s.earned.flowerStage).scaleEffect(1.5, anchor: .bottom)
+                            GrowingFlower(stage: s.earned.flowerStage)
+                                .scaleEffect(1.5 * (s.earned.flowerGrewToday && !settled && !reduceMotion ? 0.85 : 1), anchor: .bottom)
+                                .animation(Motion.pop, value: settled)
                             GuideView(size: 64).offset(x: 80, y: -44)
                         }
                         .frame(height: 200)
@@ -554,7 +566,13 @@ struct CloseView: View {
         }
         .padding(.top, 12)   // outside the scroll view, so the page stops under the clock
         .foregroundColor(Theme.ink)
+        .task {
+            try? await Task.sleep(nanoseconds: UInt64(Motion.rollDelay * 1e9))
+            settled = true
+        }
     }
+
+    private func rolledStreak(_ streak: Int) -> Int { settled || reduceMotion ? streak : max(streak - 1, 0) }
 
     private var card: some View {
         VStack(spacing: 14) {
@@ -569,7 +587,12 @@ struct CloseView: View {
                     VStack(spacing: 6) {
                         Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
-                        Text("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("streakLabel")
+                        // The count rolls up from the day before; the spoken and tested label is always the final count.
+                        Text("\(rolledStreak(s.streak)) \(s.streak == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : Motion.move, value: settled)
+                            .accessibilityLabel("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row")
+                            .accessibilityIdentifier("streakLabel")
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)
@@ -584,7 +607,7 @@ struct CloseView: View {
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.cream))
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                WeekStrip(days: s.earned.week)
+                WeekStrip(days: s.earned.week, drawsToday: settled)
             }
             Button("Back to my meadow") { onFinish() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
