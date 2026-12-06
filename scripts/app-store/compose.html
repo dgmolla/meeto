@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>Meadow App Store frame</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:var(--W);height:var(--H);overflow:hidden;background:#cfe8f6}
+body{font-family:"SF Pro Rounded",-apple-system,system-ui,sans-serif;position:relative}
+.pano{position:absolute;top:0;height:100%}
+.abs{position:absolute}
+h1{position:absolute;left:0;right:0;text-align:center;font-weight:800;color:#2b2a1f;letter-spacing:-.02em;text-wrap:balance;z-index:5}
+p.sub{position:absolute;left:0;right:0;text-align:center;font-weight:700;color:#5d5642;z-index:5}
+.dev{position:absolute;z-index:4;background:#1d1c16;box-shadow:0 0 0 3px #4a4636,0 40px 90px rgba(40,30,0,.32)}
+.dev img{display:block;width:100%}
+.beewrap{position:absolute;z-index:6}
+</style></head><body>
+<script src="art.js"></script>
+<script>
+// The set is one picture: a single meadow eight frames wide, cut into eight, so hills, clouds and flowers continue
+// across every edge. Each page renders frame f of device d at the store's exact pixel size.
+const q = new URLSearchParams(location.search);
+const d = q.get('d') || 'iphone', f = +(q.get('f') || 1), raw = q.get('raw') || '';
+const DEV = {
+  iphone: { W: 1320, H: 2868, head: 128, sub: 56, top: 190, devW: 1010, devTop: 830, bezel: 22, radius: 150, hill: 560, beeSize: 230 },
+  ipad:   { W: 2064, H: 2752, head: 168, sub: 72, top: 200, devW: 1480, devTop: 830, bezel: 24, radius: 70, hill: 560, beeSize: 300 },
+};
+const D = DEV[d], N = 8;
+document.documentElement.style.setProperty('--W', D.W + 'px'); document.documentElement.style.setProperty('--H', D.H + 'px');
+const FR = [
+  { h: 'A patient math guide, 10 minutes a day', s: 'For ages 6 to 8' },
+  { h: 'Mistakes get help, not red marks' },
+  { h: 'No ads. No accounts. Works offline.' },
+  { h: 'Finishing the day grows their meadow' },
+  { h: 'See their day at a glance' },
+  { h: 'A weekly note in plain words' },
+  { h: 'You set the plan. Quiet hours keep it.' },
+  { h: 'A picture for every number' },
+];
+function pano() {
+  const W = D.W * N, H = D.H;
+  let out = `<div class="abs" style="inset:0;background:linear-gradient(180deg,#dee6f2 0%,#cfe8f6 38%,#e6f2db 74%,#d9eec9 100%)"></div>`;
+  for (let i = 0; i < 14; i++) {
+    const w = (i % 3 ? 300 : 420) * (D.W / 1320);
+    out += `<div class="abs" style="left:${(i + .2) * W / 14}px;top:${(i % 2 ? .26 : .19) * H}px;opacity:.88">${cloud(w, .85)}</div>`;
+  }
+  out += `<div class="abs" style="left:0;bottom:0">${hills(D.hill, W, D.W)}</div>`;
+  // Flowers stand on the frame edges, in the side margins beside the device, so they carry across each cut.
+  for (let k = 0; k <= N; k++) {
+    const s = (k % 2 ? 170 : 215) * (D.W / 1320);
+    out += `<div class="abs" style="left:${k * D.W - s / 2}px;bottom:${70 + (k % 3) * 45}px">${flower(C.petals[k % 4], s)}</div>`;
+  }
+  // The bee leaves frame 1 and arrives in frame 2 along a dotted trail over the shared edge.
+  const bx = D.W - D.beeSize * .45, by = D.H * .255;
+  out += `<svg class="abs" style="left:${D.W * .62}px;top:${by - 40}px;z-index:3" width="${D.W * .7}" height="260" viewBox="0 0 700 260"><path d="M0 220 C 110 90, 230 250, 350 130 S 560 40, 690 110" stroke="#c99a1e" stroke-width="7" stroke-dasharray="3 22" stroke-linecap="round" fill="none" opacity=".75"/></svg>`;
+  out += `<div class="beewrap abs" style="left:${bx}px;top:${by - 60}px;transform:rotate(-8deg)">${bee(D.beeSize)}</div>`;
+  return out;
+}
+document.body.insertAdjacentHTML('beforeend', `<div class="pano" style="left:${-(f - 1) * D.W}px;width:${D.W * N}px">${pano()}</div>`);
+const fr = FR[f - 1];
+document.body.insertAdjacentHTML('beforeend', `<h1 style="top:${D.top}px;font-size:${D.head}px;line-height:1.04;padding:0 ${D.W * .07}px">${fr.h}</h1>` +
+  (fr.s ? `<p class="sub" style="top:${D.top + (f === 1 ? (d === 'iphone' ? 3.1 : 2.1) : 2.1) * D.head * 1.04 + 20}px;font-size:${D.sub}px">${fr.s}</p>` : ''));
+// The raw capture sits in a plain dark frame and runs off the bottom edge, the way a held phone would be cropped.
+const sheet = d === 'ipad' && f >= 5 && f <= 7;   // a cropped grown-up sheet ends inside the frame, so it is a whole rounded card
+const src = `${raw}/${d}/${sheet ? 'crop-' : ''}f${f}.png`;
+const bottomR = sheet ? 64 + D.bezel : 0, inner = sheet ? 64 : D.radius - D.bezel;
+const left = (D.W - D.devW) / 2;
+document.body.insertAdjacentHTML('beforeend', `<div class="dev" style="left:${left}px;top:${D.devTop + (f === 1 ? 60 : 0)}px;width:${D.devW}px;padding:${D.bezel}px;border-radius:${sheet ? inner + D.bezel : D.radius}px ${sheet ? inner + D.bezel : D.radius}px ${bottomR}px ${bottomR}px">
+  <img src="${src}" style="border-radius:${inner}px ${inner}px ${sheet ? inner : 0}px ${sheet ? inner : 0}px"></div>`);
+</script></body></html>
