@@ -72,7 +72,7 @@ final class RewardsUITests: XCTestCase {
         XCTAssertTrue(meadow.waitForExistence(timeout: 3))
         XCTAssertEqual(meadow.label, "Your meadow, with 6 other flowers")
         XCTAssertTrue(app.buttons["meadowButton"].isHittable)
-        // Review pictures right after the checks above, then 2 s and 7 s later: with Reduce Motion off the first has petals in flight and the last has none; with it on none is drawn. The grow itself is seen in the motion frames of testCaptureMotionForReview.
+        // Review pictures right after the checks above, then 2 s and 7 s later: with Reduce Motion off the first has petals in flight and the last has none; with it on none is drawn. A still picture cannot show the grow; only a screen recording does.
         if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
             func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
