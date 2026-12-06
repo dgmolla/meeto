@@ -81,10 +81,13 @@ struct GuideView: View {
             .animation(moving ? Motion.loop(Motion.hoverDuration) : nil, value: hover)
         }
         .frame(width: size, height: size)
-        .onAppear { if moving { hover = true; flutter = true } }
-        .onChange(of: moving) { now in hover = now; flutter = now; if !now { blink = false } }
+        .onChange(of: moving) { now in if !now { hover = false; flutter = false; blink = false } }
         .task(id: moving) {
             guard moving else { return }
+            // The loops start once the bee has arrived: a repeating animation begun while a sheet is still sliding
+            // the bee into place pulls the wings away from the body.
+            try? await Task.sleep(nanoseconds: UInt64(Motion.arrivalWait * 1e9))
+            hover = true; flutter = true
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: UInt64(Double.random(in: Motion.blinkGap) * 1e9)) } catch { return }
                 withAnimation(Motion.blink(closing: true)) { blink = true }

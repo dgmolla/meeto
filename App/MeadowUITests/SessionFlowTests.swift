@@ -305,6 +305,51 @@ final class SessionFlowTests: XCTestCase {
         burst("done", frames: 8)
     }
 
+    /// Paces one session through every motion at real speed, writing a wall-clock line to MEADOW_EVENT_LOG at each
+    /// step so a screen recording of the run can be cut at them: a held button press, a first wrong answer, a correct
+    /// answer, two speaker taps, a Help tap, a Done screen where the streak rises, then a second session the same day.
+    /// Skipped unless MEADOW_EVENT_LOG is set (pass it as TEST_RUNNER_MEADOW_EVENT_LOG).
+    func testRecordMotionForReview() throws {
+        guard let log = ProcessInfo.processInfo.environment["MEADOW_EVENT_LOG"] else { throw XCTSkip("no event log") }
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-streak"]
+        app.launch()
+        try? "".write(toFile: log, atomically: true, encoding: .utf8)
+        func mark(_ name: String) {
+            guard let h = FileHandle(forWritingAtPath: log) else { return }
+            h.seekToEndOfFile(); h.write("\(Date().timeIntervalSince1970) \(name)\n".data(using: .utf8)!); try? h.close()
+        }
+        func finishSession() {
+            var count = 0
+            while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }
+        }
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
+        app.buttons["homeStart"].tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        mark("press-start"); app.buttons["startButton"].press(forDuration: 1.5)
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
+        answerCorrectly()
+        while app.buttons["walkNext"].waitForExistence(timeout: 2) { app.buttons["walkNext"].tap() }
+        if app.buttons["teachDone"].waitForExistence(timeout: 2) { app.buttons["teachDone"].tap() }
+        XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1.5)
+        mark("first-wrong"); answerWrong(); Thread.sleep(forTimeInterval: 2.5)
+        mark("correct"); answerCorrectly(); Thread.sleep(forTimeInterval: 2.5)
+        mark("speaker-1"); app.buttons["speakButton"].firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        mark("speaker-2"); app.buttons["speakButton"].firstMatch.tap(); Thread.sleep(forTimeInterval: 2)
+        if app.buttons["hintButton"].exists { mark("help"); app.buttons["hintButton"].tap(); Thread.sleep(forTimeInterval: 2.5) }
+        finishSession()
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        mark("done-1"); Thread.sleep(forTimeInterval: 3.5)
+        app.buttons["meadowButton"].tap()
+        startSession()
+        finishSession()
+        XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))
+        mark("done-2"); Thread.sleep(forTimeInterval: 3.5)
+        mark("end")
+    }
+
     // MARK: The meadow
 
     /// A skill not yet checked is its own dotted seed and never looks passed.

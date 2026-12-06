@@ -35,6 +35,8 @@ struct LaunchOptions {
     var parts = false
     /// `-uitest-report`: Maya has a week of finished days, a session log and a placement from a month ago (UI tests only).
     var report = false
+    /// `-uitest-streak`: Maya finished the three days before today and not today, so today's session raises the streak (UI tests and screenshots only).
+    var streak = false
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -58,6 +60,7 @@ struct LaunchOptions {
         o.teach = args.contains("-uitest-teach")
         o.autostart = args.contains("-uitest-autostart")
         o.report = args.contains("-uitest-report")
+        o.streak = args.contains("-uitest-streak")
         o.noLessons = args.contains("-uitest-nolessons")
         o.grown = args.contains("-uitest-grown")
         o.autoPlacement = args.contains("-uitest-placement")

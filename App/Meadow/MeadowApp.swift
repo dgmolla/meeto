@@ -95,6 +95,11 @@ struct RootView: View {
                 maya.reconcileLoop(now: AppClock.now)
                 try? book.update(maya)
             }
+            if options.streak, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
+                let cal = Calendar.current
+                for n in [3, 2, 1] { _ = maya.rewards.finishSession(on: cal.date(byAdding: .day, value: -n, to: AppClock.now) ?? AppClock.now) }
+                try? book.update(maya)
+            }
             if options.report, var maya = book.profiles.first(where: { $0.nickname == "Maya" }) {
                 // UI tests: a week of practice and a placement a month ago, so the reports have something to say.
                 let cal = Calendar.current

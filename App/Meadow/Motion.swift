@@ -18,6 +18,8 @@ enum Motion {
     static let swayRange = 1.6
     static let blinkOpen = 0.1
     static let popDelay = 0.25
+    /// Long enough for the move spring to settle before a repeating loop starts on the view it carries.
+    static let arrivalWait = 0.6
     static let hopHeight: CGFloat = 8
     static let hopDuration = 0.18
     static let rollDelay = 0.5
