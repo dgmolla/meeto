@@ -166,12 +166,13 @@ struct RootView: View {
                 var records: [String: SkillRecord] = [:]
                 func pass(_ s: Skill) { for p in s.prerequisites { if let ps = graph.skill(p) { pass(ps) }; records[p] = SkillRecord(state: .passedAlone, lastCheck: Date(), reviewDue: options.teach ? Date().addingTimeInterval(30 * 86_400) : nil) } }
                 pass(target)
-                records[id] = SkillRecord(state: .current, lastCheck: options.teach ? nil : Date())
+                records[id] = SkillRecord(state: .current, lastCheck: options.teach ? nil : Date(), fadeLevel: options.fadeLevel ?? 0)
                 profile.records = records
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "All done for today. See you tomorrow!"; return }
             var config = profile.sessionConfig(now: AppClock.now)
             if options.noSteps { config.stepProblems = 0 }
+            if options.teach, !options.fade, options.fadeLevel == nil { config.maxTeachExamples = 1 }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
                                          seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
                                          config: config)

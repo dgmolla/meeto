@@ -95,11 +95,24 @@ struct TeachView: View {
     @ObservedObject var model: SessionModel
     var body: some View {
         Group {
-            if let ex = model.teachExample {
-                WalkPage(example: ex, steps: WorkedExample.steps(for: ex), doneTitle: "My turn", doneId: "teachDone") { model.finishTeach() }
+            if let ex = model.teach {
+                // Keyed by example, so each one opens at its first step.
+                WalkPage(example: ex.item, steps: ex.steps, doneTitle: model.teachContinues ? "Next one" : "My turn",
+                         doneId: model.teachContinues ? "teachNextExample" : "teachDone",
+                         bee: beeLine(for: ex),
+                         faded: ex.questions.isEmpty ? nil : FadedWalk(firstFaded: ex.firstFaded, questions: ex.questions, equation: ex.item.equation, recaps: ex.recaps, answered: model.teachAnswered) { model.chooseTeachStep($0) }) { model.finishTeachExample() }
+                    .id(ex.number)
             }
         }
         .foregroundColor(Theme.ink)
+    }
+
+    private func beeLine(for example: TeachExample) -> String {
+        switch example.questions.count {
+        case 0: return "Watch me do one first."
+        case 1: return "Now you finish the last step."
+        default: return "Now you finish the last two steps."
+        }
     }
 }
 
@@ -112,13 +125,15 @@ struct WalkPage: View {
     var steps: [WalkStep]
     var doneTitle: String
     var doneId: String
+    var bee = "Watch me do one first."
+    var faded: FadedWalk? = nil
     var onDone: () -> Void
     var body: some View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 14) {
-                    BeeSays("Watch me do one first.")
-                    WalkthroughView(example: example, steps: steps, doneTitle: doneTitle, doneId: doneId, onDone: onDone)
+                    BeeSays(bee)
+                    WalkthroughView(example: example, steps: steps, doneTitle: doneTitle, doneId: doneId, onDone: onDone, faded: faded)
                 }
                 .padding(.horizontal, 20).padding(.bottom, 20)
                 .frame(minHeight: geo.size.height)

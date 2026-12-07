@@ -41,6 +41,10 @@ struct LaunchOptions {
     var art = false
     /// `-uitest-nosteps`: practice never starts a problem as steps, so a flow test that is not about steps answers one tap; a wrong tap that names a place still opens the steps (UI tests only).
     var noSteps = false
+    /// `-uitest-fade`: the teach step runs its full faded run of examples; without it `-uitest-teach` shows the one example to watch, so a flow test that is not about fading taps one button (UI tests only).
+    var fade = false
+    /// `-uitest-fadelevel <n>`: Maya's record for today's skill already has this fade level (UI tests only).
+    var fadeLevel: Int?
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -66,6 +70,7 @@ struct LaunchOptions {
         o.report = args.contains("-uitest-report")
         o.streak = args.contains("-uitest-streak")
         o.noLessons = args.contains("-uitest-nolessons")
+        o.fade = args.contains("-uitest-fade")
         o.noSteps = args.contains("-uitest-nosteps")
         o.art = args.contains("-uitest-art")
         o.grown = args.contains("-uitest-grown")
@@ -73,6 +78,7 @@ struct LaunchOptions {
         o.bees = args.contains("-uitest-bees")
         o.parts = args.contains("-uitest-parts")
         o.moreKids = args.contains("-uitest-kids")
+        if let i = args.firstIndex(of: "-uitest-fadelevel"), i + 1 < args.count { o.fadeLevel = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-passed"), i + 1 < args.count { o.passedCount = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }

@@ -12,6 +12,9 @@ final class SessionModel: ObservableObject {
     /// The step the child is on while a bigger problem is worked a step at a time.
     @Published private(set) var step: StepProgress?
     private var spokenStep: String?
+    /// The teach example on screen, with how many of the child's steps in it are answered.
+    @Published private(set) var teach: TeachExample?
+    @Published private(set) var teachAnswered = 0
     @Published private(set) var summary: SessionSummary?
     @Published var tappedSlots: Set<Int> = []
 
@@ -36,10 +39,21 @@ final class SessionModel: ObservableObject {
     var totalCount: Int { engine.totalCount }
     var hintAvailable: Bool { engine.hintAvailable }
     var teachExample: Item? { engine.teachExample }
+    /// Whether another example follows the one on screen, once its steps are done.
+    var teachContinues: Bool { engine.teachContinues }
     var profile: ChildProfile { engine.profile }
 
     func begin() { try? engine.begin(); sync() }
     func finishTeach() { try? engine.finishTeach(); sync() }
+    func finishTeachExample() { try? engine.finishTeachExample(); sync() }
+
+    /// A tile on a step of a teach example. A slipped one comes back as Bee's line; the step is then shown worked.
+    func chooseTeachStep(_ index: Int) -> String? {
+        guard let outcome = try? engine.submitTeachStep(index) else { return nil }
+        sync()
+        if case .missed(let turn) = outcome { return turn.text }
+        return nil
+    }
 
     func choose(_ index: Int) { submit(.choice(index)); lastWrongChoice = wrongTurnShown && step == nil ? index : nil }
 
@@ -94,6 +108,7 @@ final class SessionModel: ObservableObject {
         phase = engine.phase; item = engine.currentItem
         completed = engine.completed; summary = engine.summary
         step = engine.currentStep
+        teach = engine.teach; teachAnswered = engine.teachAnswered
         // Bee reads each new step's question once; a slipped tile speaks its own line instead.
         let key = step.map { "\(item?.id ?? "")-\($0.number)" }
         if let step, key != spokenStep, tutorTurn == nil { beeSays(step.question.prompt) }
