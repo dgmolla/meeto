@@ -21,9 +21,13 @@ final class SlipLineTests: XCTestCase {
     }
 
     func shippedFile() throws -> [SlipLine] {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "slip-lines", withExtension: "json"))
-        struct File: Codable { let lines: [SlipLine] }
-        return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).lines
+        try SlipLines.loadBundled().lines
+    }
+
+    func testTheAppLoadsTheShippedLinesAndServesOne() throws {
+        let served = SlipLines.bundled.text(kind: "add2Regroup", slip: .leftOutNewTen, rung: 1)
+        XCTAssertEqual(served, "Look at the ones. Did they make a new tall stick?")
+        XCTAssertEqual(SlipLines.bundled.text(kind: "fillTo", slip: .tappedBeforeLooking, rung: 1), "Let's look first. Point to each part of the picture.")
     }
 
     // MARK: The rules fail on a bad line

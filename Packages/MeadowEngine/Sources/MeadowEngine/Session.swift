@@ -228,6 +228,8 @@ public final class SessionEngine {
         }
         let slip: Slip? = item.type == .multipleChoice ? (tappedBeforeLooking(item) ? .tappedBeforeLooking : item.slip(for: answer)) : nil
         tapSlips.append(slip)
+        // The next look is counted from this tap until the app reports Bee speaking and stopping (it does not when her voice is off).
+        if lookStart != nil { lookStart = now() }
         return .wrong(try tutorTurn(slip: slip))
     }
 

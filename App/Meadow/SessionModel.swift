@@ -25,6 +25,9 @@ final class SessionModel: ObservableObject {
         self.graph = graph
         self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed)
         sync()
+        Speaker.shared.onSpeakingChange = { [weak self] speaking in
+            Task { @MainActor in speaking ? self?.engine.beeIsSpeaking() : self?.engine.beeStoppedSpeaking() }
+        }
     }
 
     var totalCount: Int { engine.totalCount }
@@ -64,11 +67,8 @@ final class SessionModel: ObservableObject {
 
     func replay() { if let t = tutorTurn { beeSays(t.text) } }
 
-    /// The engine counts how long a child takes to look from when Bee stops speaking.
-    private func beeSays(_ text: String) {
-        engine.beeIsSpeaking()
-        Speaker.shared.say(text) { [weak self] in self?.engine.beeStoppedSpeaking() }
-    }
+    /// The engine counts how long a child takes to look from when Bee stops speaking, whatever she was saying.
+    private func beeSays(_ text: String) { Speaker.shared.say(text) }
 
     /// "Try again" after the worked example: back to retrying the same item.
     func dismissTutor() { tutorTurn = nil; lastWrongChoice = nil }

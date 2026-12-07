@@ -54,7 +54,7 @@ final class SlipTutorTests: XCTestCase {
         let clock = Clock(), s = try session(clock: clock, lines: testLines())
         let item = s.currentItem!
         let first = wrongChoice(item), others = item.choiceSlips.indices.filter { $0 != item.correctChoice && item.choiceSlips[$0] != first.1 }
-        guard let other = others.first else { return }
+        let other = try XCTUnwrap(others.first, "the choices point to more than one slip")
         clock.advance(5); _ = try s.submit(first.0)
         clock.advance(5)
         XCTAssertEqual(text(try s.submit(.choice(other))), "A looks at \(item.choiceSlips[other]!.rawValue)")

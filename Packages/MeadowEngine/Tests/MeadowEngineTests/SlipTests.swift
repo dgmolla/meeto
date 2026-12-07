@@ -46,10 +46,22 @@ final class SlipTests: XCTestCase {
                     case .gaveThePart: XCTAssertEqual(v, ops[0], note)
                     case .nearMiss: XCTAssertLessThanOrEqual(abs(v - t), 4, note)
                     case .countedExtraTen: XCTAssertEqual(v, t + 10, note)
-                    case .swappedDigits: XCTAssertEqual(v, SlipChoices.swapped(t), note)
-                    case .keptTheTen where item.kind.hasPrefix("sub") && !item.kind.hasPrefix("subtract"): XCTAssertGreaterThan(v, t, note)
-                    case .smallerFromLarger, .keptTheTen, .wrongPlace, .addedDigits, .pickedOtherGroup:
-                        break
+                    case .swappedDigits:
+                        XCTAssertGreaterThanOrEqual(t, 10, "a one-digit answer has no digits to swap: \(note)")
+                        XCTAssertEqual(v, Int(String(String(t).reversed())), note)
+                    case .keptTheTen: XCTAssertGreaterThan(v, t, note)
+                    case .smallerFromLarger: XCTAssertNotEqual(v, t, note)
+                    case .wrongPlace:
+                        let n = ops[0], digits = [n / 100, n / 10 % 10, n % 10]
+                        switch item.kind {
+                        case "tensDigit": XCTAssertEqual(v, n % 10, note)
+                        case "onesDigit": XCTAssertEqual(v, n / 10, note)
+                        default: XCTAssertTrue(digits.contains(v) && v != t, note)
+                        }
+                    case .addedDigits: XCTAssertEqual(v, ops[0] / 10 + ops[0] % 10, note)
+                    case .pickedOtherGroup:
+                        XCTAssertNotEqual(v, t, note)
+                        XCTAssertTrue(ops.contains(v) && ops.contains(t), note)
                     case .tappedBeforeLooking: XCTFail(note)
                     }
                 }
@@ -66,6 +78,9 @@ final class SlipTests: XCTestCase {
         XCTAssertEqual(b.smaller, 527)   // |1-8| = 7, |4-6| = 2, |7-2| = 5
         XCTAssertEqual(b.kept, 583)      // 11-8 = 3, 14-6 = 8, 7-2 = 5
         XCTAssertEqual(SlipChoices.columnSlips(top: 76, bottom: 31).smaller, 45, "no trade: the slip is the answer, so it is never offered")
+        let c = SlipChoices.columnSlips(top: 15, bottom: 8)   // taking 8 from 15 within 20: 3 ones and 1 ten, or 7 ones and the ten kept
+        XCTAssertEqual(c.smaller, 13)
+        XCTAssertEqual(c.kept, 17)
     }
 
     func testAddingWithANewTenAlwaysOffersTheLeftOutNewTen() throws {
@@ -85,10 +100,10 @@ final class SlipTests: XCTestCase {
         for skill in try SkillGraph.loadBundled().skills {
             for item in try items(skill) where item.kind == "sub2Regroup" || item.kind == "sub3" || item.kind == "subtractWithin20" {
                 let a = item.operands[0], b = item.operands[1]
-                guard a % 10 < b % 10 || (item.kind == "subtractWithin20" && a > 10 && a % 10 < b) else { continue }
+                let columns = SlipChoices.columnSlips(top: a, bottom: b)
+                guard columns.smaller != item.target, item.kind != "subtractWithin20" || a > 10 else { continue }   // no trade needed otherwise
                 let limit = item.kind == "sub3" ? 999 : (item.kind == "sub2Regroup" ? 99 : 30)
-                let smaller = item.kind == "subtractWithin20" ? a / 10 * 10 + (b - a % 10) : SlipChoices.columnSlips(top: a, bottom: b).smaller
-                let kept = item.kind == "subtractWithin20" ? item.target + 10 : SlipChoices.columnSlips(top: a, bottom: b).kept
+                let smaller = columns.smaller, kept = columns.kept
                 for (value, slip) in [(smaller, Slip.smallerFromLarger), (kept, .keptTheTen)] where value != item.target && value <= limit && smaller != kept {
                     let i = item.choiceSlips.firstIndex(of: slip)
                     XCTAssertNotNil(i, "\(item.equation) misses \(slip) \(value)")
@@ -115,5 +130,18 @@ final class SlipTests: XCTestCase {
         XCTAssertEqual(item.slip(for: .choice(wrong)), .leftOutNewTen)
         XCTAssertNil(item.slip(for: .choice(item.correctChoice)))
         XCTAssertNil(item.slip(for: .tapped(3)))
+    }
+}
+
+extension SlipTests {
+    func testAOneDigitAnswerNeverOffersSwappedDigits() throws {
+        var checked = 0
+        for skill in try SkillGraph.loadBundled().skills {
+            for item in try items(skill) where item.target < 10 && item.type == .multipleChoice {
+                XCTAssertFalse(item.choiceSlips.contains(.swappedDigits), "\(item.equation)")
+                checked += 1
+            }
+        }
+        XCTAssertGreaterThan(checked, 1000)
     }
 }

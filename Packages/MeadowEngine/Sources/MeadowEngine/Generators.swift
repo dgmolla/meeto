@@ -41,7 +41,7 @@ public enum ItemGenerators {
         c += SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
         if onesCarry { c.append(SlipCandidate(value: answer + 10, slip: .countedExtraTen)) } else { c += SlipChoices.pair(answer, 10, .tensOffByOne, rng: &rng) }
         if big { c += SlipChoices.pair(answer, 100, .hundredsOffByOne, rng: &rng) }
-        c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits))
+        if answer >= 10 { c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits)) }
         c.append(SlipCandidate(value: abs(a - b), slip: .subtractedInstead))
         let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: c, valid: 0...(big ? 999 : 99), rng: &rng)
         return SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
@@ -56,7 +56,7 @@ public enum ItemGenerators {
         c += SlipChoices.pair(answer, 10, .tensOffByOne, rng: &rng)
         if big { c += SlipChoices.pair(answer, 100, .hundredsOffByOne, rng: &rng) }
         c.append(SlipCandidate(value: a + b, slip: .addedInstead))
-        c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits))
+        if answer >= 10 { c.append(SlipCandidate(value: SlipChoices.swapped(answer), slip: .swappedDigits)) }
         let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: c, valid: 0...(big ? 999 : 99), rng: &rng)
         return SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
     }
@@ -242,8 +242,9 @@ public enum ItemGenerators {
         var candidates: [SlipCandidate] = []
         if a > 10 && a % 10 < b {
             // Crossing ten: the ones are too few, so the smaller digit comes from the larger, or the ten is kept.
-            candidates.append(SlipCandidate(value: a / 10 * 10 + (b - a % 10), slip: .smallerFromLarger))
-            candidates.append(SlipCandidate(value: answer + 10, slip: .keptTheTen))
+            let columns = SlipChoices.columnSlips(top: a, bottom: b)
+            candidates.append(SlipCandidate(value: columns.smaller, slip: .smallerFromLarger))
+            candidates.append(SlipCandidate(value: columns.kept, slip: .keptTheTen))
         }
         candidates += SlipChoices.pair(answer, 1, .countedOneOff, rng: &rng)
         candidates.append(SlipCandidate(value: a + b, slip: .addedInstead))

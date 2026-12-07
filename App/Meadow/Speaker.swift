@@ -49,15 +49,15 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    /// Called on the main queue when the last sentence of the newest line finishes. A line cut off by another one never calls it.
-    private var onFinish: (() -> Void)?
+    /// Told when Bee starts speaking a line and when its last sentence ends, whoever asked for it (a tutor line or the
+    /// problem's speaker button). A line cut off by another one never reports the end. The session uses it to time how long a child looks.
+    var onSpeakingChange: ((Bool) -> Void)?
     private var lastUtterance: AVSpeechUtterance?
 
-    /// `onFinish` runs when speech ends, at once when nothing will be spoken (voice off, or no words).
-    func say(_ text: String, onFinish: (() -> Void)? = nil) {
+    func say(_ text: String) {
         let sentences = SpeechText.sentences(text)
-        guard enabled, !sentences.isEmpty else { self.onFinish = nil; onFinish?(); return }
-        self.onFinish = onFinish
+        guard enabled, !sentences.isEmpty else { return }
+        onSpeakingChange?(true)
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -77,7 +77,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        if utterance === lastUtterance, let done = onFinish { onFinish = nil; DispatchQueue.main.async(execute: done) }
+        if utterance === lastUtterance { DispatchQueue.main.async { [weak self] in self?.onSpeakingChange?(false) } }
         release(synthesizer)
     }
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { release(synthesizer) }
