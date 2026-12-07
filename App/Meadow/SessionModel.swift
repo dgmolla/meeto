@@ -25,6 +25,9 @@ final class SessionModel: ObservableObject {
         self.graph = graph
         self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed)
         sync()
+        Speaker.shared.onSpeakingChange = { [weak self] speaking in
+            Task { @MainActor in speaking ? self?.engine.beeIsSpeaking() : self?.engine.beeStoppedSpeaking() }
+        }
     }
 
     var totalCount: Int { engine.totalCount }
@@ -48,7 +51,7 @@ final class SessionModel: ObservableObject {
             tutorTurn = nil; lastWrongChoice = nil
         case .wrong(let turn):
             tutorTurn = turn
-            if let turn, turn.kind != .workedExample { Speaker.shared.say(turn.text) }   // the walkthrough speaks its own steps
+            if let turn, turn.kind != .workedExample { beeSays(turn.text) }   // the walkthrough speaks its own steps
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()
@@ -59,10 +62,13 @@ final class SessionModel: ObservableObject {
     func askForHint() {
         guard let turn = try? engine.requestHint() else { return }
         tutorTurn = turn
-        if turn.kind != .workedExample { Speaker.shared.say(turn.text) }
+        if turn.kind != .workedExample { beeSays(turn.text) }
     }
 
-    func replay() { if let t = tutorTurn { Speaker.shared.say(t.text) } }
+    func replay() { if let t = tutorTurn { beeSays(t.text) } }
+
+    /// The engine counts how long a child takes to look from when Bee stops speaking, whatever she was saying.
+    private func beeSays(_ text: String) { Speaker.shared.say(text) }
 
     /// "Try again" after the worked example: back to retrying the same item.
     func dismissTutor() { tutorTurn = nil; lastWrongChoice = nil }

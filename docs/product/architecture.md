@@ -114,6 +114,9 @@ From [Session structure](../lesson-plans/session-structure.md).
 A wrong answer does not show the solution.
 The ladder is: narrower hint, narrower still, worked example, then a retry of the **same item**.
 The engine tracks the rung.
+A wrong choice is built from a named slip, and its line follows that slip: the first tap of a slip gets a line that points where to look, the same slip again gets a line that names it, and the third same-slip tap opens the worked example (a mix of slips reaches it on the fourth turn).
+The lines are reviewed text in the engine's `slip-lines.json`, at most 12 words, and a line is spoken only once its `reviewed` mark names who read it.
+A wrong tap faster than a tenth of the child's usual time for that kind of problem, counted from when Bee stops speaking, gets the look-first line instead.
 The Socratic rungs are written by the tutor policy (section 4), not by a fixed script.
 The screen shows what the engine says.
 

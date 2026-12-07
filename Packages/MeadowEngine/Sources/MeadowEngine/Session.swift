@@ -14,6 +14,11 @@ public struct SessionConfig {
     public var flyingAfter = 3
     /// This many missed do-it-alone checks in a row step the plan back one prerequisite.
     public var stepBackAfterMisses = 2
+    /// A wrong tap faster than this fraction of the usual time for its kind is a tap before looking.
+    public var fastTapFraction = 0.1
+    /// The usual time for a kind until the child has `usualAnswersNeeded` first-try right answers of it.
+    public var placeholderUsualSeconds = 8.0
+    public var usualAnswersNeeded = 5
     public init() {}
 }
 
@@ -59,6 +64,10 @@ public final class SessionEngine {
     private var attempts: [Answer] = []
     private var turns: [TutorTurn] = []
     private var itemHadWrong = false
+    /// When Bee stopped speaking, or the problem appeared. Nil while Bee is speaking: a tap then comes before looking.
+    private var lookStart: Date?
+    /// The slip behind each wrong tap on this item, in order; a fast tap is recorded as tapped before looking.
+    private var tapSlips: [Slip?] = []
     private var usedHint = false
     /// Warm-up and practice bookkeeping for the plan's adjustments.
     private var warmUpShaky = false
@@ -148,7 +157,32 @@ public final class SessionEngine {
         }
     }
 
-    private func resetItemState() { attempts = []; turns = []; itemHadWrong = false; usedHint = false }
+    private func resetItemState() { attempts = []; turns = []; tapSlips = []; itemHadWrong = false; usedHint = false; lookStart = now() }
+
+    /// Bee starts speaking: until she stops, a wrong tap counts as before looking.
+    public func beeIsSpeaking() { lookStart = nil }
+    /// Bee stops speaking. The time a child takes to look is counted from here.
+    public func beeStoppedSpeaking() { lookStart = now() }
+
+    private func usualSeconds(for kind: String) -> Double {
+        let times = (profile.answerSeconds[kind] ?? []).sorted()
+        guard times.count >= config.usualAnswersNeeded else { return config.placeholderUsualSeconds }
+        return times.count % 2 == 1 ? times[times.count / 2] : (times[times.count / 2 - 1] + times[times.count / 2]) / 2
+    }
+
+    private func tappedBeforeLooking(_ item: Item) -> Bool {
+        guard let start = lookStart else { return true }
+        return now().timeIntervalSince(start) < usualSeconds(for: item.kind) * config.fastTapFraction
+    }
+
+    private func recordAnswerTime(for item: Item) {
+        guard !itemHadWrong, let start = lookStart else { return }
+        let seconds = now().timeIntervalSince(start)
+        guard seconds > 0 else { return }
+        var times = profile.answerSeconds[item.kind] ?? []
+        times.append(min(seconds, 60))
+        profile.answerSeconds[item.kind] = Array(times.suffix(20))
+    }
 
     // MARK: Answers and the hint ladder
 
@@ -180,6 +214,7 @@ public final class SessionEngine {
             if phase == .practice, itemHadWrong || usedHint { practiceAllClean = false }   // a hint is help: not flying
             if phase == .practice, !itemHadWrong { firstTry += 1 }
             if phase == .doItAlone, !itemHadWrong { checkCorrect += 1; firstTry += 1 }
+            recordAnswerTime(for: item)
             completed += 1
             nextItem()
             return .correct
@@ -191,7 +226,11 @@ public final class SessionEngine {
             nextItem()
             return .wrong(nil)
         }
-        return .wrong(try tutorTurn())
+        let slip: Slip? = item.type == .multipleChoice ? (tappedBeforeLooking(item) ? .tappedBeforeLooking : item.slip(for: answer)) : nil
+        tapSlips.append(slip)
+        // The next look is counted from this tap until the app reports Bee speaking and stopping (it does not when her voice is off).
+        if lookStart != nil { lookStart = now() }
+        return .wrong(try tutorTurn(slip: slip))
     }
 
     /// The `?` button. Returns the next rung, or nil where no hint exists (the do-it-alone check).
@@ -201,11 +240,12 @@ public final class SessionEngine {
         return try tutorTurn()
     }
 
-    private func tutorTurn() throws -> TutorTurn {
+    private func tutorTurn(slip: Slip? = nil) throws -> TutorTurn {
         guard let item = currentItem else { throw EngineError.invalidPhase }
         let example = try ItemGenerators.nearby(of: item, generator: generatorForCurrentItem(item), seed: seed &+ UInt64(turns.count))
         let context = TutorContext(item: item, skillName: skill.kidName, attempts: attempts, priorTurns: turns,
-                                   nearbyExample: example, doNotState: item.answerText)
+                                   nearbyExample: example, doNotState: item.answerText,
+                                   slip: slip, slipRepeats: slip.map { s in tapSlips.filter { $0 == s }.count } ?? 0)
         let turn = TutorGuard.sanitize(policy.nextTurn(for: context), context: context)
         turns.append(turn)
         return turn

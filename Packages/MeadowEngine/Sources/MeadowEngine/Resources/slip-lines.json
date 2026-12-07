@@ -1,0 +1,1078 @@
+{
+ "version": 1,
+ "note": "Slip lines Bee says after a wrong tap. Rung 1 points to where to look; rung 2, the same slip again, names it. A line is spoken only once reviewed names who read it.",
+ "lines": [
+  {
+   "id": "add2.countedOneOff.r1",
+   "kind": "add2",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Count the little dots again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.countedOneOff.r2",
+   "kind": "add2",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "Your ones were just one away. Count the little dots slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.subtractedInstead.r1",
+   "kind": "add2",
+   "slip": "subtractedInstead",
+   "rung": 1,
+   "text": "Look at the plus sign. Are we putting together or taking away?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.subtractedInstead.r2",
+   "kind": "add2",
+   "slip": "subtractedInstead",
+   "rung": 2,
+   "text": "That takes some away. This one puts both numbers together.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.swappedDigits.r1",
+   "kind": "add2",
+   "slip": "swappedDigits",
+   "rung": 1,
+   "text": "Check the order of your digits.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.swappedDigits.r2",
+   "kind": "add2",
+   "slip": "swappedDigits",
+   "rung": 2,
+   "text": "Those digits swapped places. Say the tens first, then the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.tensOffByOne.r1",
+   "kind": "add2",
+   "slip": "tensOffByOne",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2.tensOffByOne.r2",
+   "kind": "add2",
+   "slip": "tensOffByOne",
+   "rung": 2,
+   "text": "Your tens were just one away. Count the tall sticks again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.countedExtraTen.r1",
+   "kind": "add2Regroup",
+   "slip": "countedExtraTen",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.countedExtraTen.r2",
+   "kind": "add2Regroup",
+   "slip": "countedExtraTen",
+   "rung": 2,
+   "text": "You counted a tall stick too many. Count them again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.countedOneOff.r1",
+   "kind": "add2Regroup",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Count the little dots again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.countedOneOff.r2",
+   "kind": "add2Regroup",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "Your ones were just one away. Count the little dots slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.leftOutNewTen.r1",
+   "kind": "add2Regroup",
+   "slip": "leftOutNewTen",
+   "rung": 1,
+   "text": "Look at the ones. Did they make a new tall stick?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.leftOutNewTen.r2",
+   "kind": "add2Regroup",
+   "slip": "leftOutNewTen",
+   "rung": 2,
+   "text": "The ones made a new tall stick. Did you add it?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.swappedDigits.r1",
+   "kind": "add2Regroup",
+   "slip": "swappedDigits",
+   "rung": 1,
+   "text": "Check the order of your digits.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add2Regroup.swappedDigits.r2",
+   "kind": "add2Regroup",
+   "slip": "swappedDigits",
+   "rung": 2,
+   "text": "Those digits swapped places. Say the tens first, then the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.countedExtraTen.r1",
+   "kind": "add3",
+   "slip": "countedExtraTen",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.countedExtraTen.r2",
+   "kind": "add3",
+   "slip": "countedExtraTen",
+   "rung": 2,
+   "text": "You counted a tall stick too many. Count them again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.countedOneOff.r1",
+   "kind": "add3",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Count the little dots again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.countedOneOff.r2",
+   "kind": "add3",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "Your ones were just one away. Count the little dots slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.hundredsOffByOne.r1",
+   "kind": "add3",
+   "slip": "hundredsOffByOne",
+   "rung": 1,
+   "text": "Count the big flats again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.hundredsOffByOne.r2",
+   "kind": "add3",
+   "slip": "hundredsOffByOne",
+   "rung": 2,
+   "text": "Your hundreds were just one away. Count the flats slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.leftOutNewHundred.r1",
+   "kind": "add3",
+   "slip": "leftOutNewHundred",
+   "rung": 1,
+   "text": "Look at the tens. Did they make a big flat?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.leftOutNewHundred.r2",
+   "kind": "add3",
+   "slip": "leftOutNewHundred",
+   "rung": 2,
+   "text": "The tens made a new flat. Did you add it in?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.leftOutNewTen.r1",
+   "kind": "add3",
+   "slip": "leftOutNewTen",
+   "rung": 1,
+   "text": "Look at the ones. Did they make a new tall stick?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.leftOutNewTen.r2",
+   "kind": "add3",
+   "slip": "leftOutNewTen",
+   "rung": 2,
+   "text": "The ones made a new tall stick. Did you add it?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.tensOffByOne.r1",
+   "kind": "add3",
+   "slip": "tensOffByOne",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "add3.tensOffByOne.r2",
+   "kind": "add3",
+   "slip": "tensOffByOne",
+   "rung": 2,
+   "text": "Your tens were just one away. Count the tall sticks again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.countedOneOff.r1",
+   "kind": "addMakeTen",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each dot as you count them all.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.countedOneOff.r2",
+   "kind": "addMakeTen",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each dot and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.gaveAnAddend.r1",
+   "kind": "addMakeTen",
+   "slip": "gaveAnAddend",
+   "rung": 1,
+   "text": "Look at both groups of dots. How do they go together?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.gaveAnAddend.r2",
+   "kind": "addMakeTen",
+   "slip": "gaveAnAddend",
+   "rung": 2,
+   "text": "You counted one group. Put both groups together and count all.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.stoppedAtTen.r1",
+   "kind": "addMakeTen",
+   "slip": "stoppedAtTen",
+   "rung": 1,
+   "text": "Did you fill the group? What about the dots left over?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.stoppedAtTen.r2",
+   "kind": "addMakeTen",
+   "slip": "stoppedAtTen",
+   "rung": 2,
+   "text": "You filled the group, but stopped. Add the dots left over.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.subtractedInstead.r1",
+   "kind": "addMakeTen",
+   "slip": "subtractedInstead",
+   "rung": 1,
+   "text": "Look at both groups. Are we putting them together or apart?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addMakeTen.subtractedInstead.r2",
+   "kind": "addMakeTen",
+   "slip": "subtractedInstead",
+   "rung": 2,
+   "text": "That takes dots away. We want to put both groups together.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.countedOneOff.r1",
+   "kind": "addWithin10",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each dot as you count them all.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.countedOneOff.r2",
+   "kind": "addWithin10",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each dot and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.gaveAnAddend.r1",
+   "kind": "addWithin10",
+   "slip": "gaveAnAddend",
+   "rung": 1,
+   "text": "Look at both groups of dots. How do they go together?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.gaveAnAddend.r2",
+   "kind": "addWithin10",
+   "slip": "gaveAnAddend",
+   "rung": 2,
+   "text": "You counted one group. Put both groups together and count all.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.subtractedInstead.r1",
+   "kind": "addWithin10",
+   "slip": "subtractedInstead",
+   "rung": 1,
+   "text": "Look at both groups. Are we putting them together or apart?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "addWithin10.subtractedInstead.r2",
+   "kind": "addWithin10",
+   "slip": "subtractedInstead",
+   "rung": 2,
+   "text": "That takes dots away. We want to put both groups together.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "compareLess.pickedOtherGroup.r1",
+   "kind": "compareLess",
+   "slip": "pickedOtherGroup",
+   "rung": 1,
+   "text": "Count each group. Which group has fewer?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "compareLess.pickedOtherGroup.r2",
+   "kind": "compareLess",
+   "slip": "pickedOtherGroup",
+   "rung": 2,
+   "text": "That group has more. Which group has fewer dots?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "compareMore.pickedOtherGroup.r1",
+   "kind": "compareMore",
+   "slip": "pickedOtherGroup",
+   "rung": 1,
+   "text": "Count each group. Which group has more?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "compareMore.pickedOtherGroup.r2",
+   "kind": "compareMore",
+   "slip": "pickedOtherGroup",
+   "rung": 2,
+   "text": "That group has fewer. Which group has more dots?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.countedOneOff.r1",
+   "kind": "fillTo",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each empty spot and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.countedOneOff.r2",
+   "kind": "fillTo",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each empty spot again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.gaveThePart.r1",
+   "kind": "fillTo",
+   "slip": "gaveThePart",
+   "rung": 1,
+   "text": "Look at the empty spots. How many are empty?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.gaveThePart.r2",
+   "kind": "fillTo",
+   "slip": "gaveThePart",
+   "rung": 2,
+   "text": "That is how many are filled. Count the empty spots instead.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.nearMiss.r1",
+   "kind": "fillTo",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each empty spot and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "fillTo.nearMiss.r2",
+   "kind": "fillTo",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each empty spot and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.countedOneOff.r1",
+   "kind": "hundredsDigit",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each block in that place and count slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.countedOneOff.r2",
+   "kind": "hundredsDigit",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.nearMiss.r1",
+   "kind": "hundredsDigit",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each block and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.nearMiss.r2",
+   "kind": "hundredsDigit",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.wrongPlace.r1",
+   "kind": "hundredsDigit",
+   "slip": "wrongPlace",
+   "rung": 1,
+   "text": "Count only the big flats. They are the hundreds.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "hundredsDigit.wrongPlace.r2",
+   "kind": "hundredsDigit",
+   "slip": "wrongPlace",
+   "rung": 2,
+   "text": "You counted another place. The big flats are the hundreds.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.countedOneOff.r1",
+   "kind": "ones3Digit",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each block in that place and count slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.countedOneOff.r2",
+   "kind": "ones3Digit",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.nearMiss.r1",
+   "kind": "ones3Digit",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each block and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.nearMiss.r2",
+   "kind": "ones3Digit",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.wrongPlace.r1",
+   "kind": "ones3Digit",
+   "slip": "wrongPlace",
+   "rung": 1,
+   "text": "Count only the little dots. They are the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "ones3Digit.wrongPlace.r2",
+   "kind": "ones3Digit",
+   "slip": "wrongPlace",
+   "rung": 2,
+   "text": "You counted another place. The little dots are the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.addedDigits.r1",
+   "kind": "onesDigit",
+   "slip": "addedDigits",
+   "rung": 1,
+   "text": "Look at one place only. Do not add the places.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.addedDigits.r2",
+   "kind": "onesDigit",
+   "slip": "addedDigits",
+   "rung": 2,
+   "text": "You added both places together. Count only one place.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.countedOneOff.r1",
+   "kind": "onesDigit",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each block in that place and count slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.countedOneOff.r2",
+   "kind": "onesDigit",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.nearMiss.r1",
+   "kind": "onesDigit",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each block and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.nearMiss.r2",
+   "kind": "onesDigit",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.wrongPlace.r1",
+   "kind": "onesDigit",
+   "slip": "wrongPlace",
+   "rung": 1,
+   "text": "Count only the little dots. They are the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "onesDigit.wrongPlace.r2",
+   "kind": "onesDigit",
+   "slip": "wrongPlace",
+   "rung": 2,
+   "text": "You counted the tens. The little dots are the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.addedInstead.r1",
+   "kind": "sub2",
+   "slip": "addedInstead",
+   "rung": 1,
+   "text": "Look at the minus sign. Are we adding or taking away?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.addedInstead.r2",
+   "kind": "sub2",
+   "slip": "addedInstead",
+   "rung": 2,
+   "text": "That adds the numbers. This one takes the second number away.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.countedOneOff.r1",
+   "kind": "sub2",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Take away and count the little dots again, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.countedOneOff.r2",
+   "kind": "sub2",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Count what is left, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.swappedDigits.r1",
+   "kind": "sub2",
+   "slip": "swappedDigits",
+   "rung": 1,
+   "text": "Check the order of your digits.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.swappedDigits.r2",
+   "kind": "sub2",
+   "slip": "swappedDigits",
+   "rung": 2,
+   "text": "Those digits swapped places. Say the tens first, then the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.tensOffByOne.r1",
+   "kind": "sub2",
+   "slip": "tensOffByOne",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2.tensOffByOne.r2",
+   "kind": "sub2",
+   "slip": "tensOffByOne",
+   "rung": 2,
+   "text": "Your tens were just one away. Count the tall sticks again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.addedInstead.r1",
+   "kind": "sub2Regroup",
+   "slip": "addedInstead",
+   "rung": 1,
+   "text": "Look at the minus sign. Are we adding or taking away?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.addedInstead.r2",
+   "kind": "sub2Regroup",
+   "slip": "addedInstead",
+   "rung": 2,
+   "text": "That adds the numbers. This one takes the second number away.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.countedOneOff.r1",
+   "kind": "sub2Regroup",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Take away and count the little dots again, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.countedOneOff.r2",
+   "kind": "sub2Regroup",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Count what is left, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.keptTheTen.r1",
+   "kind": "sub2Regroup",
+   "slip": "keptTheTen",
+   "rung": 1,
+   "text": "Think about the trade. Did the tens go down by one?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.keptTheTen.r2",
+   "kind": "sub2Regroup",
+   "slip": "keptTheTen",
+   "rung": 2,
+   "text": "You traded, but forgot the tens go down by one.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.smallerFromLarger.r1",
+   "kind": "sub2Regroup",
+   "slip": "smallerFromLarger",
+   "rung": 1,
+   "text": "Look at the ones. Can you take the bottom from the top?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.smallerFromLarger.r2",
+   "kind": "sub2Regroup",
+   "slip": "smallerFromLarger",
+   "rung": 2,
+   "text": "You took the small number from the big one. Trade first.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.swappedDigits.r1",
+   "kind": "sub2Regroup",
+   "slip": "swappedDigits",
+   "rung": 1,
+   "text": "Check the order of your digits.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.swappedDigits.r2",
+   "kind": "sub2Regroup",
+   "slip": "swappedDigits",
+   "rung": 2,
+   "text": "Those digits swapped places. Say the tens first, then the ones.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.tensOffByOne.r1",
+   "kind": "sub2Regroup",
+   "slip": "tensOffByOne",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub2Regroup.tensOffByOne.r2",
+   "kind": "sub2Regroup",
+   "slip": "tensOffByOne",
+   "rung": 2,
+   "text": "Your tens were just one away. Count the tall sticks again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.countedOneOff.r1",
+   "kind": "sub3",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Take away and count the little dots again, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.countedOneOff.r2",
+   "kind": "sub3",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Count what is left, slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.hundredsOffByOne.r1",
+   "kind": "sub3",
+   "slip": "hundredsOffByOne",
+   "rung": 1,
+   "text": "Count the big flats again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.hundredsOffByOne.r2",
+   "kind": "sub3",
+   "slip": "hundredsOffByOne",
+   "rung": 2,
+   "text": "Your hundreds were just one away. Count the flats slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.keptTheTen.r1",
+   "kind": "sub3",
+   "slip": "keptTheTen",
+   "rung": 1,
+   "text": "Think about the trade. Did the tens go down by one?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.keptTheTen.r2",
+   "kind": "sub3",
+   "slip": "keptTheTen",
+   "rung": 2,
+   "text": "You traded, but forgot the tens go down by one.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.smallerFromLarger.r1",
+   "kind": "sub3",
+   "slip": "smallerFromLarger",
+   "rung": 1,
+   "text": "Look at the ones. Can you take the bottom from the top?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.smallerFromLarger.r2",
+   "kind": "sub3",
+   "slip": "smallerFromLarger",
+   "rung": 2,
+   "text": "You took the small number from the big one. Trade first.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.tensOffByOne.r1",
+   "kind": "sub3",
+   "slip": "tensOffByOne",
+   "rung": 1,
+   "text": "Count the tall sticks again, one at a time.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.tensOffByOne.r2",
+   "kind": "sub3",
+   "slip": "tensOffByOne",
+   "rung": 2,
+   "text": "Your tens were just one away. Count the tall sticks again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.addedInstead.r1",
+   "kind": "subtractWithin10",
+   "slip": "addedInstead",
+   "rung": 1,
+   "text": "Some dots are taken away. Do we add or take away?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.addedInstead.r2",
+   "kind": "subtractWithin10",
+   "slip": "addedInstead",
+   "rung": 2,
+   "text": "That puts more dots in. We are taking dots away.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.countedOneOff.r1",
+   "kind": "subtractWithin10",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Count only the dots that are left. Touch each one.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.countedOneOff.r2",
+   "kind": "subtractWithin10",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Count the dots that are left again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.gaveTheTakenAway.r1",
+   "kind": "subtractWithin10",
+   "slip": "gaveTheTakenAway",
+   "rung": 1,
+   "text": "Look at the dots taken away. Are they what is left?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin10.gaveTheTakenAway.r2",
+   "kind": "subtractWithin10",
+   "slip": "gaveTheTakenAway",
+   "rung": 2,
+   "text": "That is how many were taken away. Count the dots that stay.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.addedInstead.r1",
+   "kind": "subtractWithin20",
+   "slip": "addedInstead",
+   "rung": 1,
+   "text": "Some dots are taken away. Do we add or take away?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.addedInstead.r2",
+   "kind": "subtractWithin20",
+   "slip": "addedInstead",
+   "rung": 2,
+   "text": "That puts more dots in. We are taking dots away.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.countedOneOff.r1",
+   "kind": "subtractWithin20",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Count only the dots that are left. Touch each one.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.countedOneOff.r2",
+   "kind": "subtractWithin20",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Count the dots that are left again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.gaveTheTakenAway.r1",
+   "kind": "subtractWithin20",
+   "slip": "gaveTheTakenAway",
+   "rung": 1,
+   "text": "Look at the dots taken away. Are they what is left?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.gaveTheTakenAway.r2",
+   "kind": "subtractWithin20",
+   "slip": "gaveTheTakenAway",
+   "rung": 2,
+   "text": "That is how many were taken away. Count the dots that stay.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.keptTheTen.r1",
+   "kind": "subtractWithin20",
+   "slip": "keptTheTen",
+   "rung": 1,
+   "text": "Think about the trade. Did the tens go down by one?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.keptTheTen.r2",
+   "kind": "subtractWithin20",
+   "slip": "keptTheTen",
+   "rung": 2,
+   "text": "You traded, but forgot the tens go down by one.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.smallerFromLarger.r1",
+   "kind": "subtractWithin20",
+   "slip": "smallerFromLarger",
+   "rung": 1,
+   "text": "Look at the ones. Can you take the bottom from the top?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "subtractWithin20.smallerFromLarger.r2",
+   "kind": "subtractWithin20",
+   "slip": "smallerFromLarger",
+   "rung": 2,
+   "text": "You took the small number from the big one. Trade first.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.countedOneOff.r1",
+   "kind": "tens3Digit",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each block in that place and count slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.countedOneOff.r2",
+   "kind": "tens3Digit",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.nearMiss.r1",
+   "kind": "tens3Digit",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each block and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.nearMiss.r2",
+   "kind": "tens3Digit",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.wrongPlace.r1",
+   "kind": "tens3Digit",
+   "slip": "wrongPlace",
+   "rung": 1,
+   "text": "Count only the tall sticks. They are the tens.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tens3Digit.wrongPlace.r2",
+   "kind": "tens3Digit",
+   "slip": "wrongPlace",
+   "rung": 2,
+   "text": "You counted another place. The tall sticks are the tens.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.addedDigits.r1",
+   "kind": "tensDigit",
+   "slip": "addedDigits",
+   "rung": 1,
+   "text": "Look at one place only. Do not add the places.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.addedDigits.r2",
+   "kind": "tensDigit",
+   "slip": "addedDigits",
+   "rung": 2,
+   "text": "You added both places together. Count only one place.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.countedOneOff.r1",
+   "kind": "tensDigit",
+   "slip": "countedOneOff",
+   "rung": 1,
+   "text": "Touch each block in that place and count slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.countedOneOff.r2",
+   "kind": "tensDigit",
+   "slip": "countedOneOff",
+   "rung": 2,
+   "text": "You were just one away. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.nearMiss.r1",
+   "kind": "tensDigit",
+   "slip": "nearMiss",
+   "rung": 1,
+   "text": "Touch each block and count them slowly.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.nearMiss.r2",
+   "kind": "tensDigit",
+   "slip": "nearMiss",
+   "rung": 2,
+   "text": "That is close. Touch each block and count again.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.wrongPlace.r1",
+   "kind": "tensDigit",
+   "slip": "wrongPlace",
+   "rung": 1,
+   "text": "Count only the tall sticks. They are the tens.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "tensDigit.wrongPlace.r2",
+   "kind": "tensDigit",
+   "slip": "wrongPlace",
+   "rung": 2,
+   "text": "You counted the ones. The tall sticks are the tens.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "any.tappedBeforeLooking.r1",
+   "kind": "any",
+   "slip": "tappedBeforeLooking",
+   "rung": 1,
+   "text": "Let's look first. Point to each part of the picture.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "any.tappedBeforeLooking.r2",
+   "kind": "any",
+   "slip": "tappedBeforeLooking",
+   "rung": 2,
+   "text": "Take your time. Look at the whole picture, then choose.",
+   "reviewed": "captain"
+  }
+ ]
+}

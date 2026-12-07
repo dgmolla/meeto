@@ -183,6 +183,30 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertNotEqual(progress(), progressBefore, "progress moves")
     }
 
+    /// The same wrong choice tapped again, after looking, gets a new line each time, and a third tap opens the worked example.
+    /// What the lines say is owned by the slip line tests. The waits keep each tap past the look-first window.
+    func testTheSameWrongChoiceTappedAgainGetsANewLineThenTheWorkedExample() {
+        startSession()
+        reachPractice()
+        guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
+        guard let tile = (0..<4).map({ app.buttons["choice-\($0)"] }).first(where: { $0.exists && $0.label != "\(answer)" }) else { return XCTFail("no wrong choice found") }
+        let label = tile.label
+        var lines: [String] = []
+        for tap in 1...2 {
+            Thread.sleep(forTimeInterval: 1.5)
+            app.buttons[label].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["tutorText"].waitForExistence(timeout: 3), "tap \(tap) brings Bee's line")
+            lines.append(app.staticTexts["tutorText"].label)
+            TapTarget.save(app, "slip-line-\(tap)")
+        }
+        XCTAssertNotEqual(lines[0], lines[1], "tapping the same choice again brings a new line")
+        for line in lines { XCTAssertFalse(statesNumber(line, answer), "a line never states the answer: \(line)") }
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons[label].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3), "a third tap of the same slip opens the worked example")
+        TapTarget.save(app, "slip-line-3-worked-example")
+    }
+
     /// The same reported defect after a wrong answer, where on an iPhone SE the worked example's Next button was below
     /// the screen too: every question and every step keeps its buttons on the screen, down to Try again.
     func testTalkThroughAfterAWrongAnswerFitsOnTheScreenThroughTheWorkedExample() {
