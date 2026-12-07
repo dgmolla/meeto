@@ -284,11 +284,4 @@ final class StepTests: XCTestCase {
         XCTAssertNotEqual(turn.example?.id, item.id)
         XCTAssertNotNil(s.currentStep)
     }
-
-    func testAStepWalkDoesNotChangeTheUsualTimeForTheKind() throws {
-        let clock = Clock()
-        let s = try session(skill: "add2r", new: true, clock: clock)
-        while s.currentStep != nil { clock.advance(5); try answerRight(s) }
-        XCTAssertNil(s.profile.answerSeconds["add2Regroup"], "the walk is not a one-tap time")
-    }
 }

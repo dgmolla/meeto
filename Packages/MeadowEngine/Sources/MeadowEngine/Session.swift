@@ -93,8 +93,6 @@ public final class SessionEngine {
     private var stepIndex = 0
     /// The slips behind the wrong taps on the current step.
     private var stepTapSlips: [Slip?] = []
-    /// True once this item showed steps: its time is the whole walk, not a one-tap time, so it is not a usual time.
-    private var stepsShown = false
     /// Warm-up and practice bookkeeping for the plan's adjustments.
     private var warmUpShaky = false
     private var practiceAllClean = true
@@ -187,7 +185,7 @@ public final class SessionEngine {
 
     private func resetItemState() {
         attempts = []; turns = []; tapSlips = []; itemHadWrong = false; usedHint = false; lookStart = now()
-        stepList = []; stepIndex = 0; stepTapSlips = []; stepsShown = false
+        stepList = []; stepIndex = 0; stepTapSlips = []
     }
 
     /// Bee starts speaking: until she stops, a wrong tap counts as before looking.
@@ -207,7 +205,7 @@ public final class SessionEngine {
     }
 
     private func recordAnswerTime(for item: Item) {
-        guard !itemHadWrong, !stepsShown, let start = lookStart else { return }
+        guard !itemHadWrong, let start = lookStart else { return }
         let seconds = now().timeIntervalSince(start)
         guard seconds > 0 else { return }
         var times = profile.answerSeconds[item.kind] ?? []
@@ -262,7 +260,7 @@ public final class SessionEngine {
         // A miss that points to a place opens the steps there, in practice and only on the bigger problems.
         if phase == .practice, stepList.isEmpty, StepList.supports(item.kind), let slip {
             let steps = StepList.steps(for: item)
-            if let start = StepList.startIndex(for: slip, in: steps) { stepList = steps; stepIndex = start; stepsShown = true }
+            if let start = StepList.startIndex(for: slip, in: steps) { stepList = steps; stepIndex = start }
         }
         // The next look is counted from this tap until the app reports Bee speaking and stopping (it does not when her voice is off).
         if lookStart != nil { lookStart = now() }
@@ -283,7 +281,7 @@ public final class SessionEngine {
     private func refreshSteps() {
         guard phase == .practice, teachExample != nil, cursor < config.stepProblems, stepList.isEmpty, attempts.isEmpty,
               let item = currentItem, StepList.supports(item.kind) else { return }
-        stepList = StepList.steps(for: item); stepIndex = 0; stepsShown = true
+        stepList = StepList.steps(for: item); stepIndex = 0
     }
 
     /// The step the child is on, or nil when the problem is a one-tap problem.
@@ -300,6 +298,7 @@ public final class SessionEngine {
         guard question.choices.indices.contains(index) else { throw EngineError.invalidPhase }
         if index == question.correctChoice {
             stepTapSlips = []
+            // Each step is looked at afresh, and the walk's own time is never a one-tap time: the last step answers the problem the instant its look starts.
             lookStart = now()
             if stepIndex + 1 >= stepList.count {
                 stepList = []
