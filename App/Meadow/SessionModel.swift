@@ -38,13 +38,11 @@ final class SessionModel: ObservableObject {
 
     var totalCount: Int { engine.totalCount }
     var hintAvailable: Bool { engine.hintAvailable }
-    var teachExample: Item? { engine.teachExample }
     /// Whether another example follows the one on screen, once its steps are done.
     var teachContinues: Bool { engine.teachContinues }
     var profile: ChildProfile { engine.profile }
 
     func begin() { try? engine.begin(); sync() }
-    func finishTeach() { try? engine.finishTeach(); sync() }
     func finishTeachExample() { try? engine.finishTeachExample(); sync() }
 
     /// A tile on a step of a teach example. A slipped one comes back as Bee's line; the step is then shown worked.

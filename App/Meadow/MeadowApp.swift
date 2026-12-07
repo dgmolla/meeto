@@ -172,7 +172,7 @@ struct RootView: View {
             guard let skill = graph.todaySkill(for: profile) else { loadError = "All done for today. See you tomorrow!"; return }
             var config = profile.sessionConfig(now: AppClock.now)
             if options.noSteps { config.stepProblems = 0 }
-            if options.teach, !options.fade, options.fadeLevel == nil { config.maxTeachExamples = 1 }
+            if options.resetProfile, !options.fade, options.fadeLevel == nil { config.maxTeachExamples = 1 }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
                                          seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
                                          config: config)

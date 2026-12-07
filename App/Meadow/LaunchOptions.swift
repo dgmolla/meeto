@@ -41,7 +41,7 @@ struct LaunchOptions {
     var art = false
     /// `-uitest-nosteps`: practice never starts a problem as steps, so a flow test that is not about steps answers one tap; a wrong tap that names a place still opens the steps (UI tests only).
     var noSteps = false
-    /// `-uitest-fade`: the teach step runs its full faded run of examples; without it `-uitest-teach` shows the one example to watch, so a flow test that is not about fading taps one button (UI tests only).
+    /// `-uitest-fade`: the teach step runs its full faded run of examples; every other UI-test launch (one with `-uitest-reset`) shows the one example to watch, so a flow test that is not about fading taps one button (UI tests only).
     var fade = false
     /// `-uitest-fadelevel <n>`: Maya's record for today's skill already has this fade level (UI tests only).
     var fadeLevel: Int?

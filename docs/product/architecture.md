@@ -104,7 +104,7 @@ From [Session structure](../lesson-plans/session-structure.md).
 | --- | --- |
 | Open | `open`: today's skill, problem count, audio and picture |
 | Warm-up from yesterday | `warmUp`: due review items and placement confirming items |
-| Teach, only when needed | `teach`: one worked example, then a near-copy with Socratic questions |
+| Teach, only when needed | `teach`: up to four examples that fade backward (watch, finish the last step, finish the last two); the fade level is kept per skill in its record |
 | Practice | `practice`: items, the hint ladder |
 | Do-it-alone check | `doItAlone`: no hint state exists |
 | Close | `close`: "done", the streak, the parent sentence |

@@ -130,8 +130,6 @@ public final class SessionEngine {
     private var teachCleanLevel: Int?
     private var teachAnyMiss = false
     private var shownTeach: Set<String> = []
-    /// The fade level the teach step ended on, kept in the skill's record when the session closes.
-    private var teachFade: Int?
 
     private var firstTry = 0
     private var checkCorrect = 0
@@ -410,8 +408,9 @@ public final class SessionEngine {
     private func endTeach() {
         guard teach != nil else { return }
         let reached = teachCleanLevel ?? (teachAnyMiss ? max(0, teachStart - 1) : teachStart)
-        if var record = profile.records[skill.id] { record.fadeLevel = reached; profile.records[skill.id] = record }
-        teachFade = reached
+        var record = profile.records[skill.id] ?? SkillRecord(state: .current)
+        record.fadeLevel = reached
+        profile.records[skill.id] = record
         teach = nil
     }
 
@@ -528,7 +527,6 @@ public final class SessionEngine {
         let total = practiceItems.count + checkItems.count
         var record = profile.records[skill.id] ?? SkillRecord(state: .current)
         record.lastCheck = now()
-        if let fade = teachFade { record.fadeLevel = fade }
         if record.state.countsAsPassed {
             // Extra practice on a due review skill: the check is its cold recall.
             record.applyColdRecall(success: passed, at: now(), intervalsInDays: ReviewSchedule.intervalsInDays)

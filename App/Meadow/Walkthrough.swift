@@ -87,7 +87,8 @@ struct WalkthroughView: View {
                     .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
                     .disabled(index == 0).opacity(index == 0 ? 0.4 : 1)
                     .accessibilityLabel("Back one step").accessibilityIdentifier("walkBack")
-                Button { Speaker.shared.say(step.spoken) } label: { Image(systemName: "speaker.wave.2.fill").font(.system(size: 20, weight: .heavy)).frame(width: 56, height: 56) }
+                // On the child's own step the worked caption states the answer, so replay says what Bee said on arrival.
+                Button { speakStep() } label: { Image(systemName: "speaker.wave.2.fill").font(.system(size: 20, weight: .heavy)).frame(width: 56, height: 56) }
                     .buttonStyle(PressableStyle(fill: Theme.sky, edge: Color(red: 0.31, green: 0.55, blue: 0.72), foreground: Theme.ink))
                     .accessibilityLabel("Hear this step again").accessibilityIdentifier("walkReplay")
                 if asking != nil {

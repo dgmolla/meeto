@@ -93,17 +93,25 @@ final class FadeTests: XCTestCase {
         XCTAssertEqual(s.phase, .practice)
     }
 
-    func testAMissThenACleanRepeatMovesOnAndNeverShowsMoreThanFourExamples() throws {
+    func testAMissThenACleanRepeatMovesOnToLevelTwoAndNeverShowsMoreThanFourExamples() throws {
         let s = try teachSession("add2r")
-        var shown = 0
-        // Watch, a miss at one, a clean repeat of one, a miss at two: the fourth example is the last.
+        var levels: [Int] = []
+        // Watch, a miss at one, a clean repeat of one, then level two: the fourth example is the last.
         while s.phase == .teach {
-            shown += 1
-            try answer(s, slipAt: shown == 2 || shown == 4 ? 0 : nil)
+            levels.append(try XCTUnwrap(s.teach).questions.count)
+            try answer(s, slipAt: levels.count == 2 ? 0 : nil)
             try s.finishTeachExample()
         }
-        XCTAssertEqual(shown, 4)
-        XCTAssertLessThanOrEqual(shown, SessionConfig().maxTeachExamples)
+        XCTAssertEqual(levels, [0, 1, 1, 2])
+        // A miss at the fourth example has no fifth to repeat in.
+        let t = try teachSession("add2r")
+        var count = 0
+        while t.phase == .teach {
+            count += 1
+            try answer(t, slipAt: count == 2 || count == 4 ? 0 : nil)
+            try t.finishTeachExample()
+        }
+        XCTAssertEqual(count, 4)
     }
 
     func testAShorterProblemFadesItsLastStepOnlyAndASmallerSkillFadesItsLastStepToo() throws {

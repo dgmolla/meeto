@@ -24,7 +24,7 @@ The kid is told how many problems there are, and it ends when they are done.
 | --- | --- | --- | --- |
 | 1 | Open | About 30 seconds | Audio and a picture. Today's skill in kid words, how many problems, and that it ends when they are done. No menu to wander in. |
 | 2 | Warm-up from yesterday | 2-3 minutes | Due spaced-review items. If the kid is shaky, shrink today's new work so the session still finishes. |
-| 3 | Teach | 2-4 minutes, most days skipped | Only if the skill is new or was shaky. One worked example, then a near-copy with Socratic questions. |
+| 3 | Teach | 2-4 minutes, most days skipped | Only if the skill is new or was shaky. A worked example that fades: watch one, finish its last step, then finish its last two. |
 | 4 | Practice | About 8-15 minutes, the bulk | Short tap and drag items. Audio for anything the kid would have to read. Accuracy first, then speed. |
 | 5 | Do-it-alone check | 1-2 minutes | A few items with no hints. This decides whether the skill counts. |
 | 6 | Close | About 30 seconds | "Done", a sticker or streak. The one plain parent sentence is not shown here; it is under Grown-ups. |
@@ -46,8 +46,11 @@ The session finishing matters more than covering the planned material.
 Most days there is no teaching step, and the kid goes straight to practice.
 When the skill is new or was shaky yesterday:
 
-1. One worked example.
-2. A near-copy of that example, done with Socratic questions, one at a time.
+1. Watch one worked example.
+2. Finish the last step of the next example, answering on tiles.
+3. Finish the last two steps of a third, on a problem with four or more steps. The smaller skills fade only their last step, and counting stays watch-only.
+
+A step that slips is shown worked, with Bee's reviewed line, and its level repeats once with a new example. The teach step shows at most four examples. Each skill keeps the fade level the child reached, and a skill taught again starts at that level.
 
 ### 4. Practice
 
