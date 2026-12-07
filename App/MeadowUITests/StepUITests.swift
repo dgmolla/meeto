@@ -102,4 +102,29 @@ final class StepUITests: XCTestCase {
             if app.otherElements["tutorSheet"].exists { TapTarget.save(app, "step-slip"); answerStep() }
         }
     }
+
+    /// A skill that is not new is one tap; a tap whose slip names a place opens the steps there, Bee's line sits on the sheet with no one-tap chips,
+    /// and finishing the steps fills one bud.
+    func testAOneTapMissThatNamesAPlaceOpensTheSteps() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", "add2r", "-uitest-autostart"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 8), "a skill that is not new starts as one tap")
+        XCTAssertFalse(app.staticTexts["stepPrompt"].exists)
+        let buds = app.otherElements["progressBar"]
+        let start = buds.value as? String
+        guard let answer = ProblemReader.answer(app) else { return XCTFail("no equation") }
+        for index in 0..<4 where app.buttons["choice-\(index)"].label != "\(answer)" {
+            app.buttons["choice-\(index)"].tap()
+            if app.staticTexts["stepPrompt"].waitForExistence(timeout: 1.5) { break }
+        }
+        XCTAssertTrue(app.staticTexts["stepPrompt"].exists, "a tap that names a place opened the steps")
+        XCTAssertTrue(app.otherElements["tutorSheet"].exists, "Bee's line for the slip")
+        XCTAssertFalse(app.buttons["tutorReply-0"].exists, "no one-tap reply chips on a step")
+        XCTAssertEqual(buds.value as? String, start, "a miss fills no bud")
+        let item = app.staticTexts["equation"].label
+        while app.staticTexts["equation"].label == item, app.staticTexts["stepPrompt"].exists { answerStep() }
+        XCTAssertNotEqual(buds.value as? String, start, "the problem finished and filled one bud")
+    }
 }
