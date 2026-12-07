@@ -120,7 +120,6 @@ final class StepUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["stepPrompt"].exists)
         let start = buds.value as? String
         guard let answer = ProblemReader.answer(app) else { return XCTFail("no equation") }
-        if app.buttons["checkTapped"].exists { app.buttons["checkTapped"].tap() }
         XCTAssertTrue(app.buttons["choice-0"].waitForExistence(timeout: 5))
         for index in 0..<4 where app.buttons["choice-\(index)"].label != "\(answer)" {
             app.buttons["choice-\(index)"].tap()
