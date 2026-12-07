@@ -34,6 +34,13 @@ final class StepTests: XCTestCase {
                         choiceSlips: [.countedOneOff, nil, .countedOneOff, .tensOffByOne])
         let tens = StepList.steps(for: item).first { $0.kind == .tens }
         XCTAssertEqual(tens?.prompt, "Tens next. 2 tens and 1 ten make how many?")
+        // 47 + 34: the ones make 11, so one one is left after the trade.
+        let item2 = Item(id: "add2r-1", skillId: "add2r", kind: "add2Regroup", type: .multipleChoice, prompt: "How many altogether?", equation: "47 + 34 = ?",
+                     workspace: Workspace(filled: 47, total: 81, blocks: [47, 34]), choices: [71, 81, 82, 91], correctChoice: 1, target: 81,
+                     choiceSlips: [.leftOutNewTen, nil, .countedOneOff, .countedExtraTen])
+        let trade = StepList.steps(for: item2).first { $0.kind == .newTen }
+        XCTAssertEqual(trade?.recap, "1 one left")
+        XCTAssertEqual(trade?.caption, "That is ten or more. Trade ten ones for a new ten. 1 one is left.")
     }
 
     func testATapOfSeventyFiveOpensTheNewTenStep() {

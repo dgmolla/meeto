@@ -96,8 +96,8 @@ public enum StepList {
                             caption: "Add the ones: \(ao) and \(bo) make \(o).", highlight: .ones, answer: o, candidates: pair(o, .countedOneOff)))
         let carryT = o >= 10 ? 1 : 0
         if carryT == 1 {
-            out.append(question(item, .newTen, prompt: "That is ten or more. Trade ten ones for a new ten. How many ones are left?", recap: "\(o - 10) ones left",
-                                caption: "That is ten or more. Trade ten ones for a new ten. \(o - 10) ones are left.", highlight: .ones, answer: o - 10, candidates: [SlipCandidate(value: o, slip: .leftOutNewTen)] + pair(o - 10, .countedOneOff)))
+            out.append(question(item, .newTen, prompt: "That is ten or more. Trade ten ones for a new ten. How many ones are left?", recap: "\(units(o - 10, "ones")) left",
+                                caption: "That is ten or more. Trade ten ones for a new ten. \(units(o - 10, "ones")) \(o == 11 ? "is" : "are") left.", highlight: .ones, answer: o - 10, candidates: [SlipCandidate(value: o, slip: .leftOutNewTen)] + pair(o - 10, .countedOneOff)))
         }
         let at = a / 10 % 10, bt = b / 10 % 10, t = at + bt + carryT
         let plusTen = carryT == 1 ? ", plus the new ten," : ""
@@ -109,8 +109,8 @@ public enum StepList {
         var carryH = 0
         if three, t >= 10 {
             carryH = 1
-            out.append(question(item, .newHundred, prompt: "That is ten or more. Trade ten tens for a new hundred. How many tens are left?", recap: "\(t - 10) tens left",
-                                caption: "That is ten or more. Trade ten tens for a new hundred. \(t - 10) tens are left.", highlight: .tens, answer: t - 10, candidates: [SlipCandidate(value: t, slip: .leftOutNewHundred)] + pair(t - 10, .tensOffByOne)))
+            out.append(question(item, .newHundred, prompt: "That is ten or more. Trade ten tens for a new hundred. How many tens are left?", recap: "\(units(t - 10, "tens")) left",
+                                caption: "That is ten or more. Trade ten tens for a new hundred. \(units(t - 10, "tens")) \(t == 11 ? "is" : "are") left.", highlight: .tens, answer: t - 10, candidates: [SlipCandidate(value: t, slip: .leftOutNewHundred)] + pair(t - 10, .tensOffByOne)))
         }
         if three {
             let ah = a / 100, bh = b / 100, h = ah + bh + carryH
