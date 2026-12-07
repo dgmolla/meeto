@@ -34,15 +34,34 @@ final class StepTests: XCTestCase {
         XCTAssertNil(StepList.startIndex(for: .tappedBeforeLooking, in: steps))
     }
 
-    /// The worked example and the step check read the same order: the n-th step of one is the n-th of the other, and its running result is the answer.
-    func testEveryStepAnswerIsTheWorkedExamplesRunningResultAtTheSameStep() throws {
+    /// The worked example of these kinds is the step list: one walkthrough step per question, ending on the problem's own answer.
+    func testTheWorkedExampleIsBuiltFromTheStepList() throws {
         for generator in Self.generators {
-            for item in try items(generator) {
+            for item in try items(generator, seeds: 0..<100) {
                 let steps = StepList.steps(for: item), walk = WorkedExample.steps(for: item)
-                XCTAssertEqual(steps.count, walk.count, "\(item.equation)")
-                for (s, w) in zip(steps, walk) { XCTAssertEqual(String(s.answer), w.running, "\(item.equation) \(s.kind)") }
-                XCTAssertEqual(steps.last?.answer, item.target)
+                XCTAssertEqual(walk.map(\.caption), steps.map(\.caption))
+                XCTAssertEqual(walk.last?.running, String(item.target), item.equation)
             }
+        }
+    }
+
+    /// 652 - 381 trades only a hundred for ten tens, and 305 - 168 trades both: each slip points to its own place.
+    func testThreeDigitTakingAwayPointsEachSlipAtItsOwnPlace() throws {
+        func sub(_ a: Int, _ b: Int) throws -> [StepQuestion] {
+            let item = Item(id: "s-\(a)", skillId: "add3", kind: "sub3", type: .multipleChoice, prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
+                            workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]), choices: [a - b, 1, 2, 3], correctChoice: 0, target: a - b,
+                            choiceSlips: [nil, .countedOneOff, .tensOffByOne, .hundredsOffByOne])
+            return StepList.steps(for: item)
+        }
+        let tens = try sub(652, 381)
+        XCTAssertEqual(tens.map(\.kind), [.ones, .tradeHundred, .tens, .hundreds, .total])
+        XCTAssertEqual(StepList.startIndex(for: .smallerFromLarger, in: tens), 1, "the first trade, not the ones")
+        XCTAssertEqual(StepList.startIndex(for: .keptTheTen, in: tens), 3, "the hundreds were not brought down")
+        let both = try sub(305, 168)
+        XCTAssertEqual(both.map(\.kind), [.tradeHundred, .tradeTen, .ones, .tens, .hundreds, .total])
+        XCTAssertEqual(StepList.startIndex(for: .smallerFromLarger, in: both), 0)
+        for step in tens + both where step.kind == .tradeHundred || step.kind == .hundreds {
+            for case let slip? in step.choiceSlips { XCTAssertTrue([.tensOffByOne, .hundredsOffByOne, .nearMiss].contains(slip), "\(step.kind) offers \(slip)") }
         }
     }
 
@@ -153,12 +172,14 @@ final class StepTests: XCTestCase {
     func testAShakySkillShowsSteps() throws {
         let clock = Clock(), g = try SkillGraph.loadBundled()
         var records: [String: SkillRecord] = [:]
-        for sk in g.skills { records[sk.id] = SkillRecord(state: .passedAlone, lastCheck: clock.t) }
+        // Passed with a review not yet due, so there is no warm-up.
+        for sk in g.skills { records[sk.id] = SkillRecord(state: .passedAlone, lastCheck: clock.t, reviewDue: clock.t.addingTimeInterval(30 * 86_400)) }
         records["sub2r"] = SkillRecord(state: .current, lastCheck: clock.t, shaky: true)
         let s = try SessionEngine(skill: g.skill("sub2r")!, graph: g, profile: ChildProfile(nickname: "T", records: records), seed: 3, now: { clock.t })
         try s.begin()
-        if s.phase == .warmUp { return }   // review items come first in this plan; the teach and practice rules are tested above
-        if s.phase == .teach { try s.finishTeach() }
+        XCTAssertEqual(s.phase, .teach, "a shaky skill is taught first")
+        try s.finishTeach()
+        XCTAssertEqual(s.phase, .practice)
         XCTAssertNotNil(s.currentStep)
     }
 
@@ -184,18 +205,18 @@ final class StepTests: XCTestCase {
     // MARK: A one-tap miss
 
     /// The first practice problem of a skill that is not new whose choices include `slip`, as a session at that seed.
-    func sessionWithASlipChoice(_ slip: Slip, skill: String) throws -> (SessionEngine, Item, Int) {
+    func sessionWithASlipChoice(_ slip: Slip, skill: String) throws -> (SessionEngine, Item, Int, Clock) {
         for seed in UInt64(0)..<200 {
             let clock = Clock()
             let s = try session(skill: skill, new: false, seed: seed, clock: clock)
             clock.advance(10)   // long enough that the tap is not a tap before looking
-            if let item = s.currentItem, let i = item.choiceSlips.firstIndex(of: slip) { return (s, item, i) }
+            if let item = s.currentItem, let i = item.choiceSlips.firstIndex(of: slip) { return (s, item, i, clock) }
         }
         throw XCTSkip("no seed offers \(slip)")
     }
 
     func testATapOnTheLeftOutNewTenChoiceOpensTheNewTenStepWithEarlierStepsDone() throws {
-        let (s, item, tile) = try sessionWithASlipChoice(.leftOutNewTen, skill: "add2r")
+        let (s, item, tile, clock) = try sessionWithASlipChoice(.leftOutNewTen, skill: "add2r")
         XCTAssertNil(s.currentStep)
         let a = item.workspace.blocks[0], b = item.workspace.blocks[1]
         guard case .wrong(let turn?) = try s.submit(.choice(tile)) else { return XCTFail() }
@@ -208,16 +229,38 @@ final class StepTests: XCTestCase {
         XCTAssertEqual(s.completed, 1)
     }
 
-    func testANearMissOpensNoStepsAndKeepsTheHintLadder() throws {
-        for seed in UInt64(0)..<200 {
-            let clock = Clock()
-            let s = try session(skill: "add2", new: false, seed: seed, clock: clock)
-            clock.advance(10)
-            guard let item = s.currentItem, let tile = item.choiceSlips.firstIndex(of: .nearMiss) else { continue }
-            guard case .wrong(let turn?) = try s.submit(.choice(tile)) else { return XCTFail() }
-            XCTAssertEqual(turn.kind, .question)
-            XCTAssertNil(s.currentStep)
-            return
+    func testATapBeforeLookingOpensNoStepsAndKeepsTheHintLadder() throws {
+        let s = try session(skill: "add2", new: false, seed: 4)   // the clock has not moved: a tap before looking names no place
+        let item = try XCTUnwrap(s.currentItem)
+        guard case .wrong(let turn?) = try s.submit(.choice((item.correctChoice + 1) % 4)) else { return XCTFail() }
+        XCTAssertEqual(turn.kind, .question)
+        XCTAssertEqual(turn.text, SlipLines.bundled.text(kind: item.kind, slip: .tappedBeforeLooking, rung: 1))
+        XCTAssertNil(s.currentStep)
+    }
+
+    func testAnOpenedStepAnswersTheSameSlipAgainWithTheLineThatNamesItAndOffersNoOneTapChips() throws {
+        let (s, item, tile, clock) = try sessionWithASlipChoice(.leftOutNewTen, skill: "add2r")
+        guard case .wrong(let first?) = try s.submit(.choice(tile)) else { return XCTFail() }
+        XCTAssertEqual(first.chips, [], "tiles answer a step, not reply chips")
+        let step = try XCTUnwrap(s.currentStep)
+        let again = try XCTUnwrap(step.question.choiceSlips.firstIndex(of: .leftOutNewTen))
+        clock.advance(10)
+        guard case .wrong(let second) = try s.submitStep(again) else { return XCTFail() }
+        XCTAssertEqual(second.text, SlipLines.bundled.text(kind: item.kind, slip: .leftOutNewTen, rung: 2))
+        XCTAssertNotEqual(second.text, first.text)
+    }
+
+    /// The step example is the same operation and has this kind of step, whichever way the mixed skill's generator falls.
+    func testTheStepExampleIsTheSameKindAndHasTheStep() throws {
+        for seed in UInt64(0)..<40 {
+            let s = try session(skill: "add3", new: true, seed: seed)
+            guard let item = s.currentItem else { continue }
+            let turn = try XCTUnwrap(s.requestHint())
+            let example = try XCTUnwrap(turn.example)
+            XCTAssertEqual(example.kind, item.kind)
+            XCTAssertEqual(turn.walkthrough.count, 1)
+            let kind = try XCTUnwrap(s.currentStep).question.kind
+            XCTAssertTrue(StepList.steps(for: example).contains { $0.kind == kind }, "\(item.kind) \(kind)")
         }
     }
 
@@ -283,5 +326,19 @@ final class StepTests: XCTestCase {
         XCTAssertEqual(turn.walkthrough.count, 1)
         XCTAssertNotEqual(turn.example?.id, item.id)
         XCTAssertNotNil(s.currentStep)
+    }
+
+    /// A clock that moves a little on every read, as the real one does.
+    func testAStepWalkLeavesNoAnswerTimeInTheProfile() throws {
+        var ticks = 0.0
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let g = try SkillGraph.loadBundled()
+        var records: [String: SkillRecord] = [:]
+        for sk in g.skills where sk.id != "add2r" { records[sk.id] = SkillRecord(state: .passedAlone, lastCheck: base, reviewDue: base.addingTimeInterval(30 * 86_400)) }
+        let s = try SessionEngine(skill: g.skill("add2r")!, graph: g, profile: ChildProfile(nickname: "T", records: records), seed: 7,
+                                  now: { ticks += 0.000_01; return base.addingTimeInterval(ticks) })
+        try s.begin(); try s.finishTeach()
+        while s.currentStep != nil { try answerRight(s) }
+        XCTAssertEqual(s.profile.answerSeconds["add2Regroup"] ?? [], [], "a walk is not a one-tap time")
     }
 }

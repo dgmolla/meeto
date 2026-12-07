@@ -46,8 +46,7 @@ public enum WorkedExample {
         case "fillTo": return filling(ex)
         case "subtractWithin10", "subtractWithin20": return subtracting(ex)
         case "tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit": return placeValue(ex)
-        case "add2", "add2Regroup", "add3": return addingByPlace(ex)
-        case "sub2", "sub2Regroup", "sub3": return subtractingByPlace(ex)
+        case "add2", "add2Regroup", "add3", "sub2", "sub2Regroup", "sub3": return byPlace(ex)
         default: return fallback(ex)
         }
     }
@@ -136,61 +135,9 @@ public enum WorkedExample {
         return out
     }
 
-    /// Adding place by place, carrying when a place reaches ten.
-    private static func addingByPlace(_ ex: Item) -> [WalkStep] {
-        let n = ex.workspace.blocks, a = n[0], b = n[1]
-        let three = a >= 100 || b >= 100
-        var out: [WalkStep] = []
-        let o = a % 10 + b % 10
-        let carryT = o >= 10 ? 1 : 0
-        out.append(WalkStep(caption: "Add the ones: \(a % 10) and \(b % 10) make \(o).", highlight: .place(.ones), running: "\(o)"))
-        if carryT == 1 {
-            out.append(WalkStep(caption: "That is ten or more. Trade ten ones for a new ten. \(o - 10) ones are left.", highlight: .place(.ones), running: "\(o - 10)"))
-        }
-        let t = a / 10 % 10 + b / 10 % 10 + carryT
-        let carryH = three && t >= 10 ? 1 : 0
-        let tensText = carryT == 1 ? "Add the tens: \(a / 10 % 10) and \(b / 10 % 10), plus the new ten, make \(t)." : "Add the tens: \(a / 10 % 10) and \(b / 10 % 10) make \(t)."
-        out.append(WalkStep(caption: tensText, highlight: .place(.tens), running: "\(t)"))
-        if carryH == 1 {
-            out.append(WalkStep(caption: "That is ten or more. Trade ten tens for a new hundred. \(t - 10) tens are left.", highlight: .place(.tens), running: "\(t - 10)"))
-        }
-        if three {
-            let h = a / 100 + b / 100 + carryH
-            out.append(WalkStep(caption: carryH == 1 ? "Add the hundreds: \(a / 100) and \(b / 100), plus the new hundred, make \(h)." : "Add the hundreds: \(a / 100) and \(b / 100) make \(h).", highlight: .place(.hundreds), running: "\(h)"))
-        }
-        out.append(WalkStep(caption: "Put the places together: \(ex.target).", highlight: .none, running: "\(ex.target)"))
-        return out
-    }
-
-    /// Taking away place by place, trading when a place does not have enough.
-    private static func subtractingByPlace(_ ex: Item) -> [WalkStep] {
-        let a = ex.workspace.blocks.first ?? 0, b = ex.operands.count > 1 ? ex.operands[1] : 0
-        let three = a >= 100
-        var out: [WalkStep] = []
-        var ao = a % 10, at = a / 10 % 10, ah = a / 100
-        if !three { at = a / 10 }
-        let bo = b % 10, bt = three ? b / 10 % 10 : b / 10, bh = b / 100
-        // ones: when there are not enough, trade a ten for ten ones. With no tens to trade, trade a hundred for ten tens first.
-        if ao < bo {
-            if three, at == 0 {
-                out.append(WalkStep(caption: "There are no tens to trade. Trade a hundred for ten tens first.", highlight: .place(.hundreds), running: "10"))
-                at = 10; ah -= 1
-            }
-            out.append(WalkStep(caption: "\(ao) ones are not enough to take away \(bo). Trade a ten for ten ones.", highlight: .place(.ones), running: "\(ao + 10)"))
-            ao += 10; at -= 1
-        }
-        out.append(WalkStep(caption: "Take away the ones: \(ao) take away \(bo) leaves \(ao - bo).", highlight: .place(.ones), running: "\(ao - bo)"))
-        // tens
-        if three, at < bt {
-            out.append(WalkStep(caption: "\(at) tens are not enough to take away \(bt). Trade a hundred for ten tens.", highlight: .place(.tens), running: "\(at + 10)"))
-            at += 10; ah -= 1
-        }
-        out.append(WalkStep(caption: "Take away the tens: \(at) take away \(bt) leaves \(at - bt).", highlight: .place(.tens), running: "\(at - bt)"))
-        if three {
-            out.append(WalkStep(caption: "Take away the hundreds: \(ah) take away \(bh) leaves \(ah - bh).", highlight: .place(.hundreds), running: "\(ah - bh)"))
-        }
-        out.append(WalkStep(caption: "Put the places together: \(ex.target) is left.", highlight: .none, running: "\(ex.target)"))
-        return out
+    /// Adding or taking away place by place, with the trades: the step check's own list, so the two never disagree.
+    private static func byPlace(_ ex: Item) -> [WalkStep] {
+        StepList.steps(for: ex).map { WalkStep(caption: $0.caption, highlight: $0.highlight, running: String($0.answer)) }
     }
 
     private static func fallback(_ ex: Item) -> [WalkStep] {

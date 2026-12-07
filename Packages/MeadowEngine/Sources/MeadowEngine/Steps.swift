@@ -21,12 +21,14 @@ public struct StepQuestion: Equatable, Codable {
     public let highlight: WalkHighlight
     /// The step's result as a few words, shown with the finished steps.
     public let recap: String
+    /// The step as the worked example says it, with its result.
+    public let caption: String
 
     public var answer: Int { choices[correctChoice] }
 }
 
-/// The steps of a bigger problem, built from the same place-by-place order the worked example walks through:
-/// the n-th question here is the n-th step of `WorkedExample.steps(for:)` for the same item.
+/// The steps of a bigger problem, place by place. The worked example of these kinds is built from this list too,
+/// so the walkthrough and the step check never disagree: the n-th question is the n-th walkthrough step, and its answer is the running result.
 public enum StepList {
     public static let kinds: Set<String> = ["add2", "add2Regroup", "sub2", "sub2Regroup", "add3", "sub3"]
 
@@ -43,10 +45,16 @@ public enum StepList {
         switch slip {
         case .leftOutNewTen: return first(.newTen, .tens)
         case .leftOutNewHundred: return first(.newHundred, .hundreds)
-        case .countedExtraTen, .tensOffByOne, .keptTheTen: return first(.tens)
+        case .countedExtraTen, .tensOffByOne: return first(.tens)
         case .hundredsOffByOne: return first(.hundreds)
         case .countedOneOff, .addedInstead, .subtractedInstead: return first(.ones)
-        case .smallerFromLarger: return first(.tradeTen, .ones)
+        case .smallerFromLarger:
+            // The first trade is where the smaller digit stopped the child.
+            return steps.firstIndex { $0.kind == .tradeTen || $0.kind == .tradeHundred } ?? first(.ones)
+        case .keptTheTen:
+            // The place the first trade took from is the one that was not brought down.
+            guard let trade = steps.first(where: { $0.kind == .tradeTen || $0.kind == .tradeHundred })?.kind else { return first(.tens) }
+            return trade == .tradeTen ? first(.tens) : first(.hundreds, .tens)
         case .swappedDigits: return first(.total)
         default: return nil
         }
@@ -54,7 +62,7 @@ public enum StepList {
 
     // MARK: Building
 
-    private static func question(_ item: Item, _ kind: StepKind, prompt: String, recap: String, highlight: WalkPlace,
+    private static func question(_ item: Item, _ kind: StepKind, prompt: String, recap: String, caption: String, highlight: WalkPlace,
                                  answer: Int, candidates: [SlipCandidate]) -> StepQuestion {
         // The same item always gets the same tiles in the same order.
         var seed: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -63,12 +71,12 @@ public enum StepList {
         let wrongs = SlipChoices.wrongChoices(answer: answer, candidates: candidates, valid: 0...20, rng: &rng)
         let o = SlipChoices.build(answer: answer, wrongs: wrongs, rng: &rng)
         return StepQuestion(kind: kind, prompt: prompt, choices: o.choices, correctChoice: o.correct, choiceSlips: o.slips,
-                            highlight: .place(highlight), recap: recap)
+                            highlight: .place(highlight), recap: recap, caption: caption)
     }
 
-    private static func total(_ item: Item, _ prefix: String) -> StepQuestion {
+    private static func total(_ item: Item, _ prefix: String, caption: String) -> StepQuestion {
         StepQuestion(kind: .total, prompt: "Put the places together. \(item.prompt)", choices: item.choices, correctChoice: item.correctChoice,
-                     choiceSlips: item.choiceSlips, highlight: .none, recap: "\(prefix): \(item.target)")
+                     choiceSlips: item.choiceSlips, highlight: .none, recap: "\(prefix): \(item.target)", caption: caption)
     }
 
     private static func pair(_ n: Int, _ slip: Slip) -> [SlipCandidate] {
@@ -81,11 +89,11 @@ public enum StepList {
         var out: [StepQuestion] = []
         let ao = a % 10, bo = b % 10, o = ao + bo
         out.append(question(item, .ones, prompt: "Ones first. \(ao) ones and \(bo) ones make how many?", recap: "Ones: \(o)",
-                            highlight: .ones, answer: o, candidates: pair(o, .countedOneOff)))
+                            caption: "Add the ones: \(ao) and \(bo) make \(o).", highlight: .ones, answer: o, candidates: pair(o, .countedOneOff)))
         let carryT = o >= 10 ? 1 : 0
         if carryT == 1 {
             out.append(question(item, .newTen, prompt: "That is ten or more. Trade ten ones for a new ten. How many ones are left?", recap: "\(o - 10) ones left",
-                                highlight: .ones, answer: o - 10, candidates: [SlipCandidate(value: o, slip: .leftOutNewTen)] + pair(o - 10, .countedOneOff)))
+                                caption: "That is ten or more. Trade ten ones for a new ten. \(o - 10) ones are left.", highlight: .ones, answer: o - 10, candidates: [SlipCandidate(value: o, slip: .leftOutNewTen)] + pair(o - 10, .countedOneOff)))
         }
         let at = a / 10 % 10, bt = b / 10 % 10, t = at + bt + carryT
         let plusTen = carryT == 1 ? ", plus the new ten," : ""
@@ -93,21 +101,21 @@ public enum StepList {
             ? [SlipCandidate(value: t - 1, slip: .leftOutNewTen), SlipCandidate(value: t + 1, slip: .countedExtraTen)]
             : pair(t, .tensOffByOne)
         out.append(question(item, .tens, prompt: "Tens next. \(at) tens and \(bt) tens\(plusTen) make how many?", recap: "Tens: \(t)",
-                            highlight: .tens, answer: t, candidates: tensCandidates))
+                            caption: "Add the tens: \(at) and \(bt)\(carryT == 1 ? ", plus the new ten," : "") make \(t).", highlight: .tens, answer: t, candidates: tensCandidates))
         var carryH = 0
         if three, t >= 10 {
             carryH = 1
             out.append(question(item, .newHundred, prompt: "That is ten or more. Trade ten tens for a new hundred. How many tens are left?", recap: "\(t - 10) tens left",
-                                highlight: .tens, answer: t - 10, candidates: [SlipCandidate(value: t, slip: .leftOutNewHundred)] + pair(t - 10, .tensOffByOne)))
+                                caption: "That is ten or more. Trade ten tens for a new hundred. \(t - 10) tens are left.", highlight: .tens, answer: t - 10, candidates: [SlipCandidate(value: t, slip: .leftOutNewHundred)] + pair(t - 10, .tensOffByOne)))
         }
         if three {
             let ah = a / 100, bh = b / 100, h = ah + bh + carryH
             let plusHundred = carryH == 1 ? ", plus the new hundred," : ""
             let candidates = (carryH == 1 ? [SlipCandidate(value: h - 1, slip: .leftOutNewHundred)] : []) + pair(h, .hundredsOffByOne)
             out.append(question(item, .hundreds, prompt: "Hundreds now. \(ah) hundreds and \(bh) hundreds\(plusHundred) make how many?", recap: "Hundreds: \(h)",
-                                highlight: .hundreds, answer: h, candidates: candidates))
+                                caption: "Add the hundreds: \(ah) and \(bh)\(carryH == 1 ? ", plus the new hundred," : "") make \(h).", highlight: .hundreds, answer: h, candidates: candidates))
         }
-        out.append(total(item, "Total"))
+        out.append(total(item, "Total", caption: "Put the places together: \(item.target)."))
         return out
     }
 
@@ -121,34 +129,35 @@ public enum StepList {
         if ao < bo {
             if three, at == 0 {
                 out.append(question(item, .tradeHundred, prompt: "There are no tens to trade. Trade a hundred for ten tens. How many tens now?", recap: "10 tens",
-                                    highlight: .hundreds, answer: 10, candidates: pair(10, .countedOneOff)))
+                                    caption: "There are no tens to trade. Trade a hundred for ten tens first.", highlight: .hundreds, answer: 10, candidates: pair(10, .tensOffByOne)))
                 at = 10; ah -= 1; tradedHundred = true
             }
             out.append(question(item, .tradeTen, prompt: "\(ao) ones are not enough to take away \(bo). Trade a ten for ten ones. How many ones now?", recap: "\(ao + 10) ones",
-                                highlight: .ones, answer: ao + 10, candidates: [SlipCandidate(value: ao, slip: .smallerFromLarger)] + pair(ao + 10, .countedOneOff)))
+                                caption: "\(ao) ones are not enough to take away \(bo). Trade a ten for ten ones.", highlight: .ones, answer: ao + 10, candidates: [SlipCandidate(value: ao, slip: .smallerFromLarger)] + pair(ao + 10, .countedOneOff)))
             ao += 10; at -= 1; tradedTen = true
         }
         let ones = ao - bo
         let onesCandidates = (tradedTen ? [SlipCandidate(value: bo - (ao - 10), slip: .smallerFromLarger)] : [])
             + pair(ones, .countedOneOff) + (three ? [] : [SlipCandidate(value: ao + bo, slip: .addedInstead)])
         out.append(question(item, .ones, prompt: "Ones: \(ao) take away \(bo) leaves how many?", recap: "Ones: \(ones)",
-                            highlight: .ones, answer: ones, candidates: onesCandidates))
+                            caption: "Take away the ones: \(ao) take away \(bo) leaves \(ones).", highlight: .ones, answer: ones, candidates: onesCandidates))
         if three, at < bt {
             out.append(question(item, .tradeHundred, prompt: "\(at) tens are not enough to take away \(bt). Trade a hundred for ten tens. How many tens now?", recap: "\(at + 10) tens",
-                                highlight: .tens, answer: at + 10, candidates: [SlipCandidate(value: at, slip: .smallerFromLarger)] + pair(at + 10, .countedOneOff)))
+                                caption: "\(at) tens are not enough to take away \(bt). Trade a hundred for ten tens.", highlight: .tens, answer: at + 10,
+                                candidates: [SlipCandidate(value: at, slip: .tensOffByOne)] + pair(at + 10, .tensOffByOne)))
             at += 10; ah -= 1; tradedHundred = true
         }
         let tens = at - bt
         let tensCandidates = (tradedTen ? [SlipCandidate(value: tens + 1, slip: .keptTheTen)] : []) + pair(tens, .tensOffByOne)
         out.append(question(item, .tens, prompt: "Tens: \(at) take away \(bt) leaves how many?", recap: "Tens: \(tens)",
-                            highlight: .tens, answer: tens, candidates: tensCandidates))
+                            caption: "Take away the tens: \(at) take away \(bt) leaves \(tens).", highlight: .tens, answer: tens, candidates: tensCandidates))
         if three {
             let hundreds = ah - bh
-            let candidates = (tradedHundred ? [SlipCandidate(value: hundreds + 1, slip: .keptTheTen)] : []) + pair(hundreds, .hundredsOffByOne)
+            let candidates = pair(hundreds, .hundredsOffByOne)
             out.append(question(item, .hundreds, prompt: "Hundreds: \(ah) take away \(bh) leaves how many?", recap: "Hundreds: \(hundreds)",
-                                highlight: .hundreds, answer: hundreds, candidates: candidates))
+                                caption: "Take away the hundreds: \(ah) take away \(bh) leaves \(hundreds).", highlight: .hundreds, answer: hundreds, candidates: candidates))
         }
-        out.append(total(item, "Left"))
+        out.append(total(item, "Left", caption: "Put the places together: \(item.target) is left."))
         return out
     }
 }

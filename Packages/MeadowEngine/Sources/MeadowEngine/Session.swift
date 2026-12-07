@@ -257,14 +257,17 @@ public final class SessionEngine {
         }
         let slip: Slip? = item.type == .multipleChoice ? (tappedBeforeLooking(item) ? .tappedBeforeLooking : item.slip(for: answer)) : nil
         tapSlips.append(slip)
+        var opened = false
         // A miss that points to a place opens the steps there, in practice and only on the bigger problems.
         if phase == .practice, stepList.isEmpty, StepList.supports(item.kind), let slip {
             let steps = StepList.steps(for: item)
-            if let start = StepList.startIndex(for: slip, in: steps) { stepList = steps; stepIndex = start }
+            if let start = StepList.startIndex(for: slip, in: steps) { stepList = steps; stepIndex = start; stepTapSlips = [slip]; opened = true }
         }
         // The next look is counted from this tap until the app reports Bee speaking and stopping (it does not when her voice is off).
         if lookStart != nil { lookStart = now() }
-        return .wrong(try tutorTurn(slip: slip))
+        let turn = try tutorTurn(slip: slip)
+        // On an opened step the child answers with tiles: the one-tap reply chips would skip the line that names the slip.
+        return .wrong(opened && turn.kind == .question ? TutorTurn(kind: .question, text: turn.text) : turn)
     }
 
     /// The `?` button. Returns the next rung, or nil where no hint exists (the do-it-alone check).
@@ -298,14 +301,15 @@ public final class SessionEngine {
         guard question.choices.indices.contains(index) else { throw EngineError.invalidPhase }
         if index == question.correctChoice {
             stepTapSlips = []
-            // Each step is looked at afresh, and the walk's own time is never a one-tap time: the last step answers the problem the instant its look starts.
-            lookStart = now()
             if stepIndex + 1 >= stepList.count {
                 stepList = []
+                // The walk's time is not a one-tap time: with no look start, the answer is not timed into the child's usual time.
+                lookStart = nil
                 try submit(.choice(item.correctChoice))
                 return .right(finished: true)
             }
             stepIndex += 1
+            lookStart = now()
             return .right(finished: false)
         }
         itemHadWrong = true
@@ -327,11 +331,15 @@ public final class SessionEngine {
 
     /// The current step worked on a nearby example, never on the child's own problem.
     private func stepExample(item: Item, question: StepQuestion) throws -> TutorTurn {
-        let example = try ItemGenerators.nearby(of: item, generator: generatorForCurrentItem(item), seed: seed &+ UInt64(stepIndex) &+ 77)
+        // The example is the same kind of problem and has this kind of step: a mixed skill would otherwise show the other operation.
+        var example = try ItemGenerators.nearby(of: item, generator: generatorForCurrentItem(item), seed: seed &+ UInt64(stepIndex) &+ 77)
+        var at = StepList.steps(for: example).firstIndex { $0.kind == question.kind }
+        for tries in 1..<40 where at == nil || example.kind != item.kind {
+            example = try ItemGenerators.nearby(of: item, generator: generatorForCurrentItem(item), seed: seed &+ UInt64(stepIndex) &+ 77 &+ UInt64(tries) &* 7919)
+            at = example.kind == item.kind ? StepList.steps(for: example).firstIndex { $0.kind == question.kind } : nil
+        }
         let walk = WorkedExample.steps(for: example)
-        let exampleSteps = StepList.steps(for: example)
-        let at = exampleSteps.firstIndex { $0.kind == question.kind } ?? min(stepIndex, exampleSteps.count - 1)
-        let one = walk.indices.contains(at) ? [walk[at]] : walk
+        let one = at.flatMap { walk.indices.contains($0) ? [walk[$0]] : nil } ?? walk
         return TutorTurn(kind: .workedExample, text: "Watch this step on another one first. Then try yours again.", chips: ["Try again"], walkthrough: one, example: example)
     }
 
