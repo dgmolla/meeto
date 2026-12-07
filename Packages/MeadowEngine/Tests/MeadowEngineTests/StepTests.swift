@@ -27,6 +27,15 @@ final class StepTests: XCTestCase {
         XCTAssertEqual(steps[0].prompt, "Ones first. 7 ones and 8 ones make how many?")
     }
 
+    /// A child reads these prompts aloud, so a count of one is "1 ten", never "1 tens" (the captain read the step words with this fix noted).
+    func testAPromptSaysOneTenAndNotOneTens() {
+        let item = Item(id: "add2-0", skillId: "add2", kind: "add2", type: .multipleChoice, prompt: "How many altogether?", equation: "23 + 14 = ?",
+                        workspace: Workspace(filled: 23, total: 37, blocks: [23, 14]), choices: [36, 37, 38, 27], correctChoice: 1, target: 37,
+                        choiceSlips: [.countedOneOff, nil, .countedOneOff, .tensOffByOne])
+        let tens = StepList.steps(for: item).first { $0.kind == .tens }
+        XCTAssertEqual(tens?.prompt, "Tens next. 2 tens and 1 ten make how many?")
+    }
+
     func testATapOfSeventyFiveOpensTheNewTenStep() {
         let steps = StepList.steps(for: fortySevenPlusThirtyEight())
         XCTAssertEqual(StepList.startIndex(for: .leftOutNewTen, in: steps), 1)
