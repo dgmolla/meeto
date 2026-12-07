@@ -1,7 +1,7 @@
 import XCTest
 @testable import MeadowEngine
 
-/// MDW-77 part 1: every wrong choice is built from a named slip.
+/// every wrong choice is built from a named slip.
 final class SlipTests: XCTestCase {
     static let seeds: [UInt64] = Array(1...2000)
 

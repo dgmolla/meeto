@@ -1,7 +1,7 @@
 import XCTest
 @testable import MeadowEngine
 
-/// MDW-77 part 1: the lines Bee says for a slip are reviewed, short, kind, and never give the answer.
+/// the lines Bee says for a slip are reviewed, short, kind, and never give the answer.
 final class SlipLineTests: XCTestCase {
     static let banned = ["test", "exam", "score", "grade", "wrong", "mistake", "incorrect", "fail", "failed", "bad", "oops", "lose", "lost", "red"]
     static let numberWords = ["zero", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]

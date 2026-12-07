@@ -1,7 +1,7 @@
 import XCTest
 @testable import MeadowEngine
 
-/// MDW-77 part 1: Bee answers the slip a tap points to, and a tap before looking gets its own line.
+/// Bee answers the slip a tap points to, and a tap before looking gets its own line.
 final class SlipTutorTests: XCTestCase {
     final class Clock { var t = Date(timeIntervalSince1970: 1_800_000_000); func advance(_ s: Double) { t = t.addingTimeInterval(s) } }
 

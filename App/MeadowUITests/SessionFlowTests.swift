@@ -183,9 +183,9 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertNotEqual(progress(), progressBefore, "progress moves")
     }
 
-    /// MDW-77 part 1: the same wrong choice tapped again, after looking, goes from a line that points where to look to a
-    /// line that names the slip, and a third tap opens the worked example. The waits keep each tap past the look-first window.
-    func testTheSameWrongChoiceGetsALookLineThenANamingLineThenTheWorkedExample() {
+    /// The same wrong choice tapped again, after looking, gets a new line each time, and a third tap opens the worked example.
+    /// What the lines say is owned by the slip line tests. The waits keep each tap past the look-first window.
+    func testTheSameWrongChoiceTappedAgainGetsANewLineThenTheWorkedExample() {
         startSession()
         reachPractice()
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
@@ -199,7 +199,7 @@ final class SessionFlowTests: XCTestCase {
             lines.append(app.staticTexts["tutorText"].label)
             TapTarget.save(app, "slip-line-\(tap)")
         }
-        XCTAssertNotEqual(lines[0], lines[1], "the same slip again is named, not pointed at again")
+        XCTAssertNotEqual(lines[0], lines[1], "tapping the same choice again brings a new line")
         for line in lines { XCTAssertFalse(statesNumber(line, answer), "a line never states the answer: \(line)") }
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons[label].firstMatch.tap()
