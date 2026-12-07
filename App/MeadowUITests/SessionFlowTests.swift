@@ -510,7 +510,7 @@ final class SessionFlowTests: XCTestCase {
     /// Plays a whole session on a skill, answering from what is on screen, and reaches Done.
     func playWholeSession(skill: String) {
         app.terminate()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill]
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-nosteps"]
         app.launch()
         startSession()
         var guardCount = 0
@@ -553,7 +553,7 @@ final class SessionFlowTests: XCTestCase {
         func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
         for skill in ["compare", "add20", "sub20", "place1", "add2r", "sub2r", "place2", "add3"] {
             app.terminate()
-            app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill]
+            app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-nosteps"]
             app.launch()
             startSession()
             var guardCount = 0

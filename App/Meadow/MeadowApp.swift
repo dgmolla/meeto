@@ -170,9 +170,11 @@ struct RootView: View {
                 profile.records = records
             }
             guard let skill = graph.todaySkill(for: profile) else { loadError = "All done for today. See you tomorrow!"; return }
+            var config = profile.sessionConfig(now: AppClock.now)
+            if options.noSteps { config.stepProblems = 0 }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
                                          seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
-                                         config: profile.sessionConfig(now: AppClock.now))
+                                         config: config)
             model.onCompleted = { persist($0) }
             session = model
         } catch { loadError = Self.tryAgain }

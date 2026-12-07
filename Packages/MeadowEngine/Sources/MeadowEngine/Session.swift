@@ -19,6 +19,8 @@ public struct SessionConfig {
     /// The usual time for a kind until the child has `usualAnswersNeeded` first-try right answers of it.
     public var placeholderUsualSeconds = 8.0
     public var usualAnswersNeeded = 5
+    /// While a skill is new or shaky, this many of its first practice problems are answered a step at a time.
+    public var stepProblems = 2
     public init() {}
 }
 
@@ -39,6 +41,22 @@ public struct SessionSummary: Equatable {
     public let earned: RewardBook.Earned
 }
 
+/// The step the child is on in a problem worked a step at a time.
+public struct StepProgress: Equatable {
+    public let question: StepQuestion
+    /// 1-based, for "step 2 of 4".
+    public let number: Int
+    public let count: Int
+    /// The recaps of the steps already done.
+    public let done: [String]
+}
+
+public enum StepOutcome: Equatable {
+    /// The step was right. `finished` is true when it was the last one and the problem is done.
+    case right(finished: Bool)
+    case wrong(TutorTurn)
+}
+
 /// The six-part session as an engine, with no pedagogy in views.
 /// open, warm-up, teach (only when new), practice with the hint ladder, do-it-alone, close.
 public final class SessionEngine {
@@ -54,6 +72,7 @@ public final class SessionEngine {
     private let now: () -> Date
     private var startedAt: Date?
     private let config: SessionConfig
+    private let slipLines: SlipLines
 
     private var warmUpItems: [Item] = []
     private var practiceItems: [Item] = []
@@ -69,6 +88,13 @@ public final class SessionEngine {
     /// The slip behind each wrong tap on this item, in order; a fast tap is recorded as tapped before looking.
     private var tapSlips: [Slip?] = []
     private var usedHint = false
+    /// The steps of this item while it is worked a step at a time; empty otherwise.
+    private var stepList: [StepQuestion] = []
+    private var stepIndex = 0
+    /// The slips behind the wrong taps on the current step.
+    private var stepTapSlips: [Slip?] = []
+    /// True once this item showed steps: its time is the whole walk, not a one-tap time, so it is not a usual time.
+    private var stepsShown = false
     /// Warm-up and practice bookkeeping for the plan's adjustments.
     private var warmUpShaky = false
     private var practiceAllClean = true
@@ -78,7 +104,8 @@ public final class SessionEngine {
     public private(set) var completed = 0
 
     public init(skill: Skill, graph: SkillGraph, profile: ChildProfile, config: SessionConfig = SessionConfig(),
-                policy: TutorPolicy = ScriptedFallbackPolicy(), seed: UInt64, now: @escaping () -> Date = Date.init) throws {
+                policy: TutorPolicy = ScriptedFallbackPolicy(), slipLines: SlipLines = .bundled, seed: UInt64, now: @escaping () -> Date = Date.init) throws {
+        self.slipLines = slipLines
         self.skill = skill; self.graph = graph; self.profile = profile
         self.policy = policy; self.seed = seed; self.now = now
         // Warm-up: review items from skills already passed, not today's skill.
@@ -141,6 +168,7 @@ public final class SessionEngine {
 
     private func advanceFrom(_ from: SessionPhase) {
         cursor = 0; resetItemState()
+        defer { refreshSteps() }
         switch from {
         case .open:
             if !warmUpItems.isEmpty { phase = .warmUp }
@@ -157,7 +185,10 @@ public final class SessionEngine {
         }
     }
 
-    private func resetItemState() { attempts = []; turns = []; tapSlips = []; itemHadWrong = false; usedHint = false; lookStart = now() }
+    private func resetItemState() {
+        attempts = []; turns = []; tapSlips = []; itemHadWrong = false; usedHint = false; lookStart = now()
+        stepList = []; stepIndex = 0; stepTapSlips = []; stepsShown = false
+    }
 
     /// Bee starts speaking: until she stops, a wrong tap counts as before looking.
     public func beeIsSpeaking() { lookStart = nil }
@@ -176,7 +207,7 @@ public final class SessionEngine {
     }
 
     private func recordAnswerTime(for item: Item) {
-        guard !itemHadWrong, let start = lookStart else { return }
+        guard !itemHadWrong, !stepsShown, let start = lookStart else { return }
         let seconds = now().timeIntervalSince(start)
         guard seconds > 0 else { return }
         var times = profile.answerSeconds[item.kind] ?? []
@@ -228,6 +259,11 @@ public final class SessionEngine {
         }
         let slip: Slip? = item.type == .multipleChoice ? (tappedBeforeLooking(item) ? .tappedBeforeLooking : item.slip(for: answer)) : nil
         tapSlips.append(slip)
+        // A miss that points to a place opens the steps there, in practice and only on the bigger problems.
+        if phase == .practice, stepList.isEmpty, StepList.supports(item.kind), let slip {
+            let steps = StepList.steps(for: item)
+            if let start = StepList.startIndex(for: slip, in: steps) { stepList = steps; stepIndex = start; stepsShown = true }
+        }
         // The next look is counted from this tap until the app reports Bee speaking and stopping (it does not when her voice is off).
         if lookStart != nil { lookStart = now() }
         return .wrong(try tutorTurn(slip: slip))
@@ -237,7 +273,67 @@ public final class SessionEngine {
     public func requestHint() throws -> TutorTurn? {
         guard hintAvailable else { return nil }
         usedHint = true
+        if let item = currentItem, stepList.indices.contains(stepIndex) { return try stepExample(item: item, question: stepList[stepIndex]) }
         return try tutorTurn()
+    }
+
+    // MARK: Steps
+
+    /// Steps show on the first problems of practice while the skill is new or shaky; after that it is one tap.
+    private func refreshSteps() {
+        guard phase == .practice, teachExample != nil, cursor < config.stepProblems, stepList.isEmpty, attempts.isEmpty,
+              let item = currentItem, StepList.supports(item.kind) else { return }
+        stepList = StepList.steps(for: item); stepIndex = 0; stepsShown = true
+    }
+
+    /// The step the child is on, or nil when the problem is a one-tap problem.
+    public var currentStep: StepProgress? {
+        guard stepList.indices.contains(stepIndex) else { return nil }
+        return StepProgress(question: stepList[stepIndex], number: stepIndex + 1, count: stepList.count, done: stepList[..<stepIndex].map(\.recap))
+    }
+
+    /// Answers the current step with the tile at `index`. The last right step answers the problem itself.
+    @discardableResult
+    public func submitStep(_ index: Int) throws -> StepOutcome {
+        guard phase == .practice, let item = currentItem, stepList.indices.contains(stepIndex) else { throw EngineError.invalidPhase }
+        let question = stepList[stepIndex]
+        guard question.choices.indices.contains(index) else { throw EngineError.invalidPhase }
+        if index == question.correctChoice {
+            stepTapSlips = []
+            lookStart = now()
+            if stepIndex + 1 >= stepList.count {
+                stepList = []
+                try submit(.choice(item.correctChoice))
+                return .right(finished: true)
+            }
+            stepIndex += 1
+            return .right(finished: false)
+        }
+        itemHadWrong = true
+        let slip: Slip? = tappedBeforeLooking(item) ? .tappedBeforeLooking : question.choiceSlips[index]
+        stepTapSlips.append(slip)
+        if lookStart != nil { lookStart = now() }
+        let repeats = slip.map { s in stepTapSlips.filter { $0 == s }.count } ?? 0
+        return .wrong(try stepTurn(item: item, question: question, slip: slip, repeats: repeats))
+    }
+
+    /// On a step: the slip's first line points to where to look, the same slip again names it, the third shows the step on a nearby example.
+    private func stepTurn(item: Item, question: StepQuestion, slip: Slip?, repeats: Int) throws -> TutorTurn {
+        if repeats >= 3 { return try stepExample(item: item, question: question) }
+        let text = slip.flatMap { slipLines.text(kind: item.kind, slip: $0, rung: max(repeats, 1)) } ?? "Look at the lit part of the picture, then try again."
+        let turn = TutorTurn(kind: .question, text: text)
+        let safe = TutorGuard.isSafe(turn, answer: String(question.answer)) && TutorGuard.isSafe(turn, answer: item.answerText)
+        return safe ? turn : TutorTurn(kind: .question, text: "Look at the lit part of the picture, then try again.")
+    }
+
+    /// The current step worked on a nearby example, never on the child's own problem.
+    private func stepExample(item: Item, question: StepQuestion) throws -> TutorTurn {
+        let example = try ItemGenerators.nearby(of: item, generator: generatorForCurrentItem(item), seed: seed &+ UInt64(stepIndex) &+ 77)
+        let walk = WorkedExample.steps(for: example)
+        let exampleSteps = StepList.steps(for: example)
+        let at = exampleSteps.firstIndex { $0.kind == question.kind } ?? min(stepIndex, exampleSteps.count - 1)
+        let one = walk.indices.contains(at) ? [walk[at]] : walk
+        return TutorTurn(kind: .workedExample, text: "Watch this step on another one first. Then try yours again.", chips: ["Try again"], walkthrough: one, example: example)
     }
 
     private func tutorTurn(slip: Slip? = nil) throws -> TutorTurn {
@@ -257,6 +353,7 @@ public final class SessionEngine {
 
     private func nextItem() {
         cursor += 1; resetItemState()
+        defer { refreshSteps() }
         let count: Int
         switch phase {
         case .warmUp: count = warmUpItems.count

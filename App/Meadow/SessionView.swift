@@ -231,11 +231,13 @@ struct ItemScreen: View {
     }
 
     private var problem: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: model.step == nil ? 14 : 10) {
             topBar
             if model.phase == .doItAlone { Badge("Show me you can do it") }
             if model.phase == .warmUp { Badge("From yesterday") }
-            if let item = model.item {
+            if let item = model.item, let step = model.step {
+                stepBody(item, step)
+            } else if let item = model.item {
                 ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
@@ -245,6 +247,42 @@ struct ItemScreen: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 20)
+    }
+
+    /// One question of a problem worked a step at a time: the picture lights the place, the steps already done sit in a line,
+    /// and the four tiles answer. The same scroll rules as the one-tap page: it rests when it fits and scrolls when it does not.
+    @ViewBuilder private func stepBody(_ item: Item, _ step: StepProgress) -> some View {
+        Badge("Step \(step.number) of \(step.count)").accessibilityIdentifier("stepCount")
+        Text(item.equation).roundedFont(28, .heavy).foregroundColor(Theme.ink.opacity(0.78))
+            .minimumScaleFactor(0.6).lineLimit(1)
+            .accessibilityIdentifier("equation")
+        ProblemPanel(item: item, tapped: [], interactive: false, walk: step.question.highlight)
+        if !step.done.isEmpty {
+            Text(step.done.joined(separator: "  \u{00B7}  ")).roundedFont(15, .bold).foregroundColor(Theme.greenEdge)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Done so far: " + step.done.joined(separator: ", "))
+                .accessibilityIdentifier("stepRecap")
+        }
+        HStack(spacing: 12) {
+            SpeakDot(text: step.question.prompt)
+            Text(step.question.prompt).roundedFont(20, .heavy).foregroundColor(Theme.ink)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("stepPrompt")
+        }
+        .id("step-\(item.id)-\(step.number)")
+        Spacer(minLength: 0)
+        Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+            ForEach(Array(stride(from: 0, to: step.question.choices.count, by: 2)), id: \.self) { first in
+                GridRow {
+                    ForEach(first..<min(first + 2, step.question.choices.count), id: \.self) { index in
+                        ChoiceTile(value: step.question.choices[index], minHeight: 64,
+                                   state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.chooseStep(index) }
+                            .accessibilityIdentifier("stepChoice-\(index)")
+                    }
+                }
+            }
+        }
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
@@ -345,12 +383,13 @@ struct SpeakDot: View {
 struct ChoiceTile: View {
     enum TileState { case normal, tryAgain }
     var value: Int
+    var minHeight: CGFloat = 92
     var state: TileState
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             Text("\(value)").roundedFont(42, .heavy)
-                .frame(maxWidth: .infinity, minHeight: 92)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
         }
         .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
                                     edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,

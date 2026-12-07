@@ -1,0 +1,105 @@
+import XCTest
+
+/// Step checks: a bigger problem worked one question at a time with tiles, while the skill is new.
+final class StepUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    func launch(skill: String = "add2r", extra: [String] = []) {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        app.buttons["teachDone"].tap()
+        XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 5), "the first practice problem is worked in steps")
+    }
+
+    /// Taps tiles in order until the step moves on, the way a child who is not sure would. Returns how many tiles slipped.
+    @discardableResult
+    func answerStep() -> Int {
+        let prompt = app.staticTexts["stepPrompt"]
+        let old = prompt.label
+        let item = app.staticTexts["equation"].label
+        var slipped = 0
+        for index in 0..<4 {
+            app.buttons["stepChoice-\(index)"].tap()
+            let end = Date().addingTimeInterval(2)
+            while Date() < end {
+                if !prompt.exists || prompt.label != old || app.staticTexts["equation"].label != item { return slipped }
+                usleep(100_000)
+            }
+            XCTAssertTrue(app.otherElements["tutorSheet"].exists, "a tile that did not move on gets Bee's line")
+            slipped += 1
+        }
+        XCTFail("no tile moved the step on")
+        return slipped
+    }
+
+    func testAProblemWorkedInStepsFillsOneBudAndTheThirdIsOneTap() {
+        launch()
+        let buds = app.otherElements["progressBar"]
+        let total = ((buds.value as? String) ?? "").components(separatedBy: " of ").last ?? ""
+        XCTAssertEqual(buds.value as? String, "0 of \(total)")
+        XCTAssertFalse(total.isEmpty)
+        XCTAssertEqual(app.staticTexts["stepCount"].label, "Step 1 of 4")
+        XCTAssertFalse(app.staticTexts["prompt"].exists, "the question is the step's, not the problem's")
+        var seen = 1
+        while app.staticTexts["stepPrompt"].exists, buds.value as? String == "0 of \(total)" {
+            let before = app.staticTexts["stepCount"].label
+            answerStep()
+            if app.staticTexts["stepCount"].exists, app.staticTexts["stepCount"].label != before { seen += 1 }
+            if seen > 8 { break }
+        }
+        XCTAssertGreaterThanOrEqual(seen, 3, "ones, tens and the total at least")
+        XCTAssertEqual(buds.value as? String, "1 of \(total)", "a problem worked in steps fills one bud")
+        XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 3), "the second problem is worked in steps too")
+        while buds.value as? String == "1 of \(total)" { answerStep() }
+        XCTAssertEqual(buds.value as? String, "2 of \(total)")
+        XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 3), "the third problem is one tap")
+        XCTAssertFalse(app.staticTexts["stepPrompt"].exists)
+        XCTAssertTrue(app.buttons["choice-0"].exists)
+    }
+
+    func testAFinishedStepStaysInTheRecapAndASlippedTileShowsBeesLine() {
+        launch()
+        XCTAssertFalse(app.staticTexts["stepRecap"].exists, "nothing is done yet")
+        // The last tile of each step is the first to be tried, so a slip happens somewhere along the way.
+        var sawLine = false
+        while app.staticTexts["stepPrompt"].exists {
+            for index in (0..<4).reversed() {
+                app.buttons["stepChoice-\(index)"].tap()
+                if app.otherElements["tutorSheet"].waitForExistence(timeout: 1) {
+                    sawLine = true
+                    XCTAssertFalse(app.staticTexts["tutorText"].label.isEmpty)
+                    XCTAssertTrue(app.staticTexts["stepPrompt"].exists, "the step stays until it is answered")
+                    break
+                }
+            }
+            if sawLine { break }
+        }
+        XCTAssertTrue(sawLine)
+        answerStep()
+        XCTAssertTrue(app.staticTexts["stepRecap"].waitForExistence(timeout: 3), "the finished step sits above the next question")
+    }
+
+    /// Three-digit problems have the most steps and the longest questions: they fit or scroll, and every tile is a full target.
+    func testStepsFitAndEveryTileIsAFullTarget() {
+        launch(skill: "add3", extra: ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        TapTarget.save(app, "step-first")
+        for index in 0..<4 { TapTarget.assertFullFrame(app.buttons["stepChoice-\(index)"], in: app) }
+        TapTarget.assertFullFrame(app.buttons["speakButton"], in: app)
+        TapTarget.assertFullFrame(app.buttons["hintButton"], in: app)
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        XCTAssertGreaterThanOrEqual(app.buttons["hintButton"].frame.minY, statusBar.frame.maxY, "Help stays below the clock")
+        var steps = 0
+        while app.staticTexts["stepPrompt"].exists && steps < 12 {
+            steps += 1
+            let tile = app.buttons["stepChoice-0"]
+            let prompt = app.staticTexts["stepPrompt"].label
+            TapTarget.assertFullTarget(tile, in: app) { app.otherElements["tutorSheet"].exists || !app.staticTexts["stepPrompt"].exists || app.staticTexts["stepPrompt"].label != prompt || app.otherElements["tutorSheet"].waitForExistence(timeout: 2) }
+            if steps == 3 { usleep(800_000); TapTarget.save(app, "step-third") }   // after the step has settled
+            if app.otherElements["tutorSheet"].exists { TapTarget.save(app, "step-slip"); answerStep() }
+        }
+    }
+}

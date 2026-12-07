@@ -9,6 +9,9 @@ final class SessionModel: ObservableObject {
     @Published private(set) var completed = 0
     @Published private(set) var tutorTurn: TutorTurn?
     @Published private(set) var lastWrongChoice: Int?
+    /// The step the child is on while a bigger problem is worked a step at a time.
+    @Published private(set) var step: StepProgress?
+    private var spokenStep: String?
     @Published private(set) var summary: SessionSummary?
     @Published var tappedSlots: Set<Int> = []
 
@@ -38,7 +41,21 @@ final class SessionModel: ObservableObject {
     func begin() { try? engine.begin(); sync() }
     func finishTeach() { try? engine.finishTeach(); sync() }
 
-    func choose(_ index: Int) { submit(.choice(index)); lastWrongChoice = wrongTurnShown ? index : nil }
+    func choose(_ index: Int) { submit(.choice(index)); lastWrongChoice = wrongTurnShown && step == nil ? index : nil }
+
+    /// A tile on a step. A right one moves on; one that slips turns honey and Bee answers it.
+    func chooseStep(_ index: Int) {
+        guard let outcome = try? engine.submitStep(index) else { return }
+        switch outcome {
+        case .right:
+            tutorTurn = nil; lastWrongChoice = nil
+        case .wrong(let turn):
+            tutorTurn = turn; lastWrongChoice = index
+            if turn.kind != .workedExample { beeSays(turn.text) }
+        }
+        sync()
+        if phase == .close { onCompleted?(engine.profile) }
+    }
     func checkTapped() { submit(.tapped(tappedSlots.count)) }
 
     private var wrongTurnShown: Bool { tutorTurn != nil }
@@ -76,5 +93,10 @@ final class SessionModel: ObservableObject {
     private func sync() {
         phase = engine.phase; item = engine.currentItem
         completed = engine.completed; summary = engine.summary
+        step = engine.currentStep
+        // Bee reads each new step's question once; a slipped tile speaks its own line instead.
+        let key = step.map { "\(item?.id ?? "")-\($0.number)" }
+        if let step, key != spokenStep, tutorTurn == nil { beeSays(step.question.prompt) }
+        spokenStep = key
     }
 }

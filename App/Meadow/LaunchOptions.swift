@@ -39,6 +39,8 @@ struct LaunchOptions {
     var streak = false
     /// `-uitest-art`: show only the six flower stages and the twelve stickers (UI tests and screenshots only).
     var art = false
+    /// `-uitest-nosteps`: practice never works a problem a step at a time, so a flow test that is not about steps answers one tap (UI tests only).
+    var noSteps = false
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -64,6 +66,7 @@ struct LaunchOptions {
         o.report = args.contains("-uitest-report")
         o.streak = args.contains("-uitest-streak")
         o.noLessons = args.contains("-uitest-nolessons")
+        o.noSteps = args.contains("-uitest-nosteps")
         o.art = args.contains("-uitest-art")
         o.grown = args.contains("-uitest-grown")
         o.autoPlacement = args.contains("-uitest-placement")
