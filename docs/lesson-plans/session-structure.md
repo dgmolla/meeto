@@ -68,6 +68,14 @@ The hint ladder runs instead:
 3. Then a worked example.
 4. Then the kid retries the same item.
 
+**Step checks.**
+On the bigger adding and taking-away skills (two and three digits), the first two practice problems of a new or shaky skill are answered one step at a time: ones, a new ten or a trade, tens, hundreds, then the places together.
+Each step is one question with four tiles, and its picture lights the place it is about.
+A wrong tile turns honey and Bee says the line for its slip.
+A wrong tap on a one-tap problem that points to a place opens the steps at that place, with the earlier steps shown done.
+The third wrong tap of the same slip, counting the one-tap miss that opened the steps, shows that step worked on another example, then the child tries it again.
+The warm-up, the do-it-alone check and the smaller skills never show steps.
+
 Self-correction is the learning.
 Kumon has the child correct their own errors until the page reaches 100, and meadow does the same thing one item at a time.
 
