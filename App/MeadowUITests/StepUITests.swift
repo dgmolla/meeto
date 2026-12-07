@@ -88,6 +88,8 @@ final class StepUITests: XCTestCase {
         launch(skill: "add3", extra: ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         TapTarget.save(app, "step-first")
         for index in 0..<4 { TapTarget.assertFullFrame(app.buttons["stepChoice-\(index)"], in: app) }
+        for index in 0..<4 { XCTAssertFalse(app.buttons["stepChoice-\(index)"].label.isEmpty, "tile \(index) has a VoiceOver label") }
+        XCTAssertFalse(app.staticTexts["stepPrompt"].label.isEmpty, "the prompt is read aloud")
         TapTarget.assertFullFrame(app.buttons["speakButton"], in: app)
         TapTarget.assertFullFrame(app.buttons["hintButton"], in: app)
         let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
