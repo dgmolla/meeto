@@ -52,9 +52,10 @@ public enum StepList {
             // The first trade is where the smaller digit stopped the child.
             return steps.firstIndex { $0.kind == .tradeTen || $0.kind == .tradeHundred } ?? first(.ones)
         case .keptTheTen:
-            // The place the first trade took from is the one that was not brought down.
-            guard let trade = steps.first(where: { $0.kind == .tradeTen || $0.kind == .tradeHundred })?.kind else { return first(.tens) }
-            return trade == .tradeTen ? first(.tens) : first(.hundreds, .tens)
+            // The ten that was kept is the one a ten-for-ones trade took, so the tens step is where it shows, even when a hundred was traded first
+            // (305 - 168). Only a take-away whose sole trade is a hundred for ten tens keeps the hundred instead.
+            if steps.contains(where: { $0.kind == .tradeTen }) { return first(.tens) }
+            return steps.contains(where: { $0.kind == .tradeHundred }) ? first(.hundreds, .tens) : first(.tens)
         case .swappedDigits: return first(.total)
         default: return nil
         }

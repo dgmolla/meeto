@@ -106,18 +106,25 @@ final class StepUITests: XCTestCase {
     /// A skill that is not new is one tap; a tap whose slip names a place opens the steps there, Bee's line sits on the sheet with no one-tap chips,
     /// and finishing the steps fills one bud.
     func testAOneTapMissThatNamesAPlaceOpensTheSteps() {
-        continueAfterFailure = false
-        app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", "add2r", "-uitest-autostart"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 8), "a skill that is not new starts as one tap")
-        XCTAssertFalse(app.staticTexts["stepPrompt"].exists)
+        launch()
         let buds = app.otherElements["progressBar"]
+        // Two problems are worked in steps; the third is one tap.
+        for _ in 0..<2 {
+            let before = buds.value as? String
+            while buds.value as? String == before { answerStep() }
+            XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 3) || app.staticTexts["stepPrompt"].waitForExistence(timeout: 3))
+        }
+        XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 3), "the third problem is one tap")
+        XCTAssertFalse(app.staticTexts["stepPrompt"].exists)
         let start = buds.value as? String
         guard let answer = ProblemReader.answer(app) else { return XCTFail("no equation") }
+        if app.buttons["checkTapped"].exists { app.buttons["checkTapped"].tap() }
+        XCTAssertTrue(app.buttons["choice-0"].waitForExistence(timeout: 5))
         for index in 0..<4 where app.buttons["choice-\(index)"].label != "\(answer)" {
             app.buttons["choice-\(index)"].tap()
-            if app.staticTexts["stepPrompt"].waitForExistence(timeout: 1.5) { break }
+            if app.staticTexts["stepPrompt"].waitForExistence(timeout: 3) { break }
+            // A slip that names no place talks it through the one-tap way: close that and try the next tile.
+            if app.buttons["tutorReply-0"].waitForExistence(timeout: 1) { app.buttons["tutorReply-0"].tap() }
         }
         XCTAssertTrue(app.staticTexts["stepPrompt"].exists, "a tap that names a place opened the steps")
         XCTAssertTrue(app.otherElements["tutorSheet"].exists, "Bee's line for the slip")

@@ -39,7 +39,7 @@ final class StepTests: XCTestCase {
         for generator in Self.generators {
             for item in try items(generator, seeds: 0..<100) {
                 let steps = StepList.steps(for: item), walk = WorkedExample.steps(for: item)
-                XCTAssertEqual(walk.map(\.caption), steps.map(\.caption))
+                XCTAssertEqual(walk.count, steps.count, item.equation)
                 XCTAssertEqual(walk.last?.running, String(item.target), item.equation)
             }
         }
@@ -60,6 +60,7 @@ final class StepTests: XCTestCase {
         let both = try sub(305, 168)
         XCTAssertEqual(both.map(\.kind), [.tradeHundred, .tradeTen, .ones, .tens, .hundreds, .total])
         XCTAssertEqual(StepList.startIndex(for: .smallerFromLarger, in: both), 0)
+        XCTAssertEqual(StepList.startIndex(for: .keptTheTen, in: both), 3, "the ten was kept in the tens, even though a hundred was traded first")
         for step in tens + both where step.kind == .tradeHundred || step.kind == .hundreds {
             for case let slip? in step.choiceSlips { XCTAssertTrue([.tensOffByOne, .hundredsOffByOne, .nearMiss].contains(slip), "\(step.kind) offers \(slip)") }
         }

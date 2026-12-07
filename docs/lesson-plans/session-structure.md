@@ -73,7 +73,7 @@ On the bigger adding and taking-away skills (two and three digits), the first tw
 Each step is one question with four tiles, and its picture lights the place it is about.
 A wrong tile turns honey and Bee says the line for its slip.
 A wrong tap on a one-tap problem that points to a place opens the steps at that place, with the earlier steps shown done.
-The third wrong tap of the same slip on a step shows that step worked on another example, then the child tries it again.
+The third wrong tap of the same slip, counting the one-tap miss that opened the steps, shows that step worked on another example, then the child tries it again.
 The warm-up, the do-it-alone check and the smaller skills never show steps.
 
 Self-correction is the learning.
