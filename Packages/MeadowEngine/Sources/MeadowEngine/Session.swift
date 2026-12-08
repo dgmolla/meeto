@@ -21,6 +21,10 @@ public struct SessionConfig {
     public var usualAnswersNeeded = 5
     /// While a skill is new or shaky, this many of its first practice problems are answered a step at a time.
     public var stepProblems = 2
+    /// The teach step shows at most this many examples: one to watch, then examples with more of their last steps left to the child.
+    public var maxTeachExamples = 4
+    /// The most last steps a child finishes in a teach example, on a problem with four or more steps.
+    public var maxFadeLevel = 2
     public init() {}
 }
 
@@ -57,6 +61,26 @@ public enum StepOutcome: Equatable {
     case wrong(TutorTurn)
 }
 
+/// One example of the teach step: the steps to watch come first, then the last `questions.count` steps are the child's to answer.
+public struct TeachExample: Equatable {
+    public let item: Item
+    public let steps: [WalkStep]
+    /// A question for each of the child's steps, in order. Empty when the example is only watched.
+    public let questions: [StepQuestion]
+    /// 1-based, for the engine's own count of examples shown.
+    public let number: Int
+    /// What each step comes to in a few words (the step check's recaps), so the child's own step can show the places already worked out. Empty for the smaller skills.
+    public let recaps: [String]
+    public var firstFaded: Int { steps.count - questions.count }
+}
+
+public enum TeachOutcome: Equatable {
+    /// The step was right.
+    case right
+    /// A step that slipped is shown worked, with Bee's line; the child goes on from it.
+    case missed(TutorTurn)
+}
+
 /// The six-part session as an engine, with no pedagogy in views.
 /// open, warm-up, teach (only when new), practice with the hint ladder, do-it-alone, close.
 public final class SessionEngine {
@@ -65,6 +89,10 @@ public final class SessionEngine {
     public private(set) var summary: SessionSummary?
     public let skill: Skill
     public private(set) var teachExample: Item?
+    /// The teach example on screen, nil outside the teach step.
+    public private(set) var teach: TeachExample?
+    /// How many of the current example's steps the child has answered.
+    public private(set) var teachAnswered = 0
 
     private let graph: SkillGraph
     private let policy: TutorPolicy
@@ -96,6 +124,12 @@ public final class SessionEngine {
     /// Warm-up and practice bookkeeping for the plan's adjustments.
     private var warmUpShaky = false
     private var practiceAllClean = true
+    // The teach step: the fade level of the example on screen, the most the skill can fade, and where this teach step began.
+    private var teachLevel = 0, teachTarget = 0, teachStart = 0, teachShown = 0
+    private var teachRepeated = false, teachMissed = false
+    private var teachCleanLevel: Int?
+    private var teachAnyMiss = false
+    private var shownTeach: Set<String> = []
 
     private var firstTry = 0
     private var checkCorrect = 0
@@ -159,14 +193,16 @@ public final class SessionEngine {
         advanceFrom(.open)
     }
 
+    /// Leaves the teach step for practice, whatever example the child is on.
     public func finishTeach() throws {
         guard phase == .teach else { throw EngineError.invalidPhase }
+        endTeach()
         advanceFrom(.teach)
     }
 
     private func advanceFrom(_ from: SessionPhase) {
         cursor = 0; resetItemState()
-        defer { refreshSteps() }
+        defer { if phase == .teach { startTeach() }; refreshSteps() }
         switch from {
         case .open:
             if !warmUpItems.isEmpty { phase = .warmUp }
@@ -278,6 +314,106 @@ public final class SessionEngine {
         return try tutorTurn()
     }
 
+    // MARK: Teach
+
+    /// How many of its last steps an example can leave to the child: two on a problem with four or more steps, one on a shorter one
+    /// or on the smaller skills (which answer their last step with the problem's own tiles), none where an item has no tiles.
+    private func fadeCap(_ item: Item) -> Int {
+        if StepList.supports(item.kind) { return StepList.steps(for: item).count >= 4 ? config.maxFadeLevel : min(1, config.maxFadeLevel) }
+        return item.type == .multipleChoice && item.choices.count > 1 ? min(1, config.maxFadeLevel) : 0
+    }
+
+    private func startTeach() {
+        guard let first = teachExample else { return }
+        teachTarget = fadeCap(first)
+        teachStart = min(max(profile.records[skill.id]?.fadeLevel ?? 0, 0), teachTarget)
+        teachLevel = teachStart; teachShown = 0; teachRepeated = false; teachCleanLevel = nil; teachAnyMiss = false; shownTeach = []
+        loadTeach(level: teachLevel)
+    }
+
+    private func loadTeach(level: Int) {
+        guard let first = teachExample, let anchor = practiceItems.first else { return }
+        var item = first
+        if teachShown > 0 {
+            // A fresh example each time: never one already shown, and like the first it never shows the first practice problem's answer.
+            let seen = shownTeach
+            for attempt in 0..<30 {
+                let candidate = (try? ItemGenerators.nearby(of: anchor, generator: skill.generator, seed: seed &+ UInt64(teachShown) &* 7919 &+ UInt64(attempt) &* 104_729)) ?? first
+                item = candidate
+                if !seen.contains(candidate.equation) { break }
+            }
+        }
+        shownTeach.insert(item.equation)
+        let steps = WorkedExample.steps(for: item)
+        let fade = min(level, fadeCap(item), steps.count)
+        teach = TeachExample(item: item, steps: steps, questions: fadedQuestions(item, steps: steps, fade: fade), number: teachShown + 1,
+                             recaps: StepList.supports(item.kind) ? StepList.steps(for: item).map(\.recap) : [])
+        teachShown += 1; teachAnswered = 0; teachMissed = false
+        lookStart = now()
+    }
+
+    private func fadedQuestions(_ item: Item, steps: [WalkStep], fade: Int) -> [StepQuestion] {
+        guard fade > 0 else { return [] }
+        if StepList.supports(item.kind) { return Array(StepList.steps(for: item).suffix(fade)) }
+        // A smaller skill's last step is the problem's own answer, on its own tiles.
+        let last = steps.last
+        let slips = item.choiceSlips.count == item.choices.count ? item.choiceSlips : [Slip?](repeating: nil, count: item.choices.count)
+        return [StepQuestion(kind: .total, prompt: item.prompt, choices: item.choices, correctChoice: item.correctChoice, choiceSlips: slips,
+                             highlight: last?.highlight ?? .none, recap: last?.running ?? "", caption: last?.caption ?? "")]
+    }
+
+    /// The fade level of the next example once this one is finished, or nil when the teach step is over: a clean example moves one level on,
+    /// a missed one repeats its level once with a new example, and there are never more than `maxTeachExamples`.
+    private func nextTeachStep() -> (level: Int, repeated: Bool)? {
+        var level = teachLevel, repeated = teachRepeated
+        if teachMissed {
+            if repeated { return nil }
+            repeated = true
+        } else {
+            if level >= teachTarget { return nil }
+            level += 1; repeated = false
+        }
+        return teachShown < config.maxTeachExamples ? (level, repeated) : nil
+    }
+
+    /// True while the current example is not the last one. It follows how the child is doing, so ask once the child's steps are answered.
+    public var teachContinues: Bool { teach != nil && nextTeachStep() != nil }
+
+    /// Answers the child's next step of the example on screen. A step that slips is shown worked, so the child always ends on the right answer.
+    @discardableResult
+    public func submitTeachStep(_ index: Int) throws -> TeachOutcome {
+        guard phase == .teach, let example = teach, example.questions.indices.contains(teachAnswered) else { throw EngineError.invalidPhase }
+        let question = example.questions[teachAnswered]
+        guard question.choices.indices.contains(index) else { throw EngineError.invalidPhase }
+        if index == question.correctChoice {
+            teachAnswered += 1; lookStart = now()
+            return .right
+        }
+        teachMissed = true; teachAnyMiss = true
+        let slip: Slip? = tappedBeforeLooking(example.item) ? .tappedBeforeLooking : question.choiceSlips[index]
+        teachAnswered += 1; lookStart = now()
+        return .missed(slipTurn(item: example.item, question: question, slip: slip, repeats: 1, fallback: "Let's look at this one together."))
+    }
+
+    /// Done with the example on screen: the next example, or practice when the teach step is over.
+    public func finishTeachExample() throws {
+        guard phase == .teach, let example = teach, teachAnswered >= example.questions.count else { throw EngineError.invalidPhase }
+        if !teachMissed { teachCleanLevel = max(teachCleanLevel ?? 0, example.questions.count) }
+        guard let next = nextTeachStep() else { return try finishTeach() }
+        teachLevel = next.level; teachRepeated = next.repeated
+        loadTeach(level: teachLevel)
+    }
+
+    /// Keeps the level the child reached: the most last steps finished with no slip, or one level less than where a returning child began.
+    private func endTeach() {
+        guard teach != nil else { return }
+        let reached = teachCleanLevel ?? (teachAnyMiss ? max(0, teachStart - 1) : teachStart)
+        var record = profile.records[skill.id] ?? SkillRecord(state: .current)
+        record.fadeLevel = reached
+        profile.records[skill.id] = record
+        teach = nil
+    }
+
     // MARK: Steps
 
     /// Steps show on the first problems of practice while the skill is new or shaky; after that it is one tap.
@@ -323,10 +459,15 @@ public final class SessionEngine {
     /// On a step: the slip's first line points to where to look, the same slip again names it, the third shows the step on a nearby example.
     private func stepTurn(item: Item, question: StepQuestion, slip: Slip?, repeats: Int) throws -> TutorTurn {
         if repeats >= 3 { return try stepExample(item: item, question: question) }
-        let text = slip.flatMap { slipLines.text(kind: item.kind, slip: $0, rung: max(repeats, 1)) } ?? "Look at the lit part of the picture, then try again."
+        return slipTurn(item: item, question: question, slip: slip, repeats: repeats, fallback: "Look at the lit part of the picture, then try again.")
+    }
+
+    /// Bee's reviewed line for the slip behind a tap on a step, or the plain fallback when no line fits or one would say the answer.
+    private func slipTurn(item: Item, question: StepQuestion, slip: Slip?, repeats: Int, fallback: String) -> TutorTurn {
+        let text = slip.flatMap { slipLines.text(kind: item.kind, slip: $0, rung: max(repeats, 1)) } ?? fallback
         let turn = TutorTurn(kind: .question, text: text)
         let safe = TutorGuard.isSafe(turn, answer: String(question.answer)) && TutorGuard.isSafe(turn, answer: item.answerText)
-        return safe ? turn : TutorTurn(kind: .question, text: "Look at the lit part of the picture, then try again.")
+        return safe ? turn : TutorTurn(kind: .question, text: fallback)
     }
 
     /// The current step worked on a nearby example, never on the child's own problem.

@@ -1,0 +1,138 @@
+import XCTest
+
+/// The faded worked example (plan MDW-77 part 3): watch one, finish its last step, finish its last two, then practice.
+final class FadeUITests: XCTestCase {
+    var app: XCUIApplication!
+
+    func launch(skill: String = "add2r", extra: [String] = []) {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-fade", "-uitest-autostart"] + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+    }
+
+    struct Played { var yourTurns = 0; var slips = 0 }
+
+    /// Plays the example on screen: Next through what Bee shows, then one tap of tile `firstTile` on each of the child's steps. Returns once the button that ends the example is on screen.
+    func play(firstTile: Int = 0, tapEnd: Bool = true) -> Played {
+        var played = Played()
+        for _ in 0..<40 {
+            if app.otherElements["teachYourTurn"].exists || app.staticTexts["teachYourTurn"].exists {
+                played.yourTurns += 1
+                let prompt = app.staticTexts["teachPrompt"].label
+                app.buttons["teachChoice-\(firstTile)"].tap()
+                if app.staticTexts["teachLine"].waitForExistence(timeout: 1) {
+                    played.slips += 1
+                    XCTAssertFalse(app.staticTexts["teachLine"].label.isEmpty, "Bee answers a slipped tile with a line")
+                    XCTAssertFalse(app.buttons["teachChoice-0"].exists, "a slipped step is shown worked, not asked again")
+                    XCTAssertNotEqual(app.staticTexts["walkCaption"].label, prompt)
+                }
+                XCTAssertFalse(app.staticTexts["teachPrompt"].exists && app.staticTexts["teachPrompt"].label == prompt, "one tap answers the step")
+            }
+            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }
+        }
+        if tapEnd {
+            if app.buttons["teachNextExample"].exists { app.buttons["teachNextExample"].tap() }
+            else if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap() }
+        }
+        return played
+    }
+
+    func testANewSkillWatchesThenFinishesTheLastStepThenPractises() {
+        launch()
+        let watch = play()
+        XCTAssertEqual(watch.yourTurns, 0, "the first example is only watched")
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
+        var total = 1
+        // The second example leaves the child its last step; whatever the child does, practice arrives within four examples.
+        var sawOne = false
+        while !app.staticTexts["equation"].exists, total < 5 {
+            let played = play()
+            if played.yourTurns == 1 { sawOne = true }
+            XCTAssertLessThanOrEqual(played.yourTurns, 2)
+            total += 1
+            _ = app.staticTexts["equation"].waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(sawOne, "a next example asks for the last step")
+        XCTAssertLessThanOrEqual(total, 4, "never more than four teach examples")
+        XCTAssertTrue(app.staticTexts["equation"].exists, "then the child's own problem")
+    }
+
+    /// One launch taps the first tile and another the second, so one of them slips on the first step the child owns.
+    func testASlippedStepIsShownWorkedWithBeesLineAndTheLevelRepeats() {
+        var slips = 0
+        for tile in [0, 1] {
+            launch(extra: ["-uitest-fadelevel", "1"])
+            XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 5))
+            let first = play(firstTile: tile, tapEnd: false)
+            XCTAssertEqual(first.yourTurns, 1, "level one leaves the last step")
+            slips += first.slips
+            if first.slips > 0 {
+                XCTAssertTrue(app.buttons["teachNextExample"].exists, "the same level repeats once with a new example")
+                let before = app.staticTexts["walkCaption"].label
+                app.buttons["teachNextExample"].tap()
+                XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
+                XCTAssertNotEqual(app.staticTexts["walkCaption"].label, before)
+                let second = play(firstTile: tile)
+                XCTAssertEqual(second.yourTurns, 1, "the repeat is the same level")
+            }
+            app.terminate()
+        }
+        XCTAssertGreaterThan(slips, 0, "one of the two first tiles is not the answer")
+    }
+
+    func testASkillThatReachedLevelTwoStartsItsNextTeachStepThere() {
+        launch(extra: ["-uitest-fadelevel", "2"])
+        let first = play()
+        XCTAssertEqual(first.yourTurns, 2, "the last two steps are the child's from the start")
+    }
+
+    /// The tiles being the problem's own is the engine test's claim; this shows the screen asks one step for a smaller skill.
+    func testASmallerSkillAsksOneStepInItsFadedExample() {
+        launch(skill: "add10")
+        _ = play()
+        var asked = 0
+        for _ in 0..<3 where !app.staticTexts["equation"].exists { asked = max(asked, play().yourTurns) }
+        XCTAssertEqual(asked, 1)
+    }
+
+    /// The child's step at the largest text size on a small phone: the tiles are full targets and the page scrolls to them.
+    func testTheChildsStepFitsOrScrollsAtTheLargestTextSize() {
+        launch(extra: ["-uitest-fadelevel", "2", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        var guardCount = 0
+        while !app.staticTexts["teachPrompt"].exists, app.buttons["walkNext"].exists, guardCount < 10 {
+            app.buttons["walkNext"].tap(); guardCount += 1
+        }
+        XCTAssertTrue(app.staticTexts["teachPrompt"].waitForExistence(timeout: 3), "the child's step asks a question")
+        TapTarget.save(app, "xxxl-your-turn")
+        for tile in 0..<4 {
+            TapTarget.assertFullFrame(app.buttons["teachChoice-\(tile)"], in: app)
+        }
+    }
+
+    /// Review pictures of the watch step, the child's own step and a slipped step shown worked. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    func testCaptureFadedExampleForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        let device = ProcessInfo.processInfo.environment["MEADOW_DEVICE"] ?? "dev"
+        launch()
+        app.buttons["walkNext"].tap()
+        TapTarget.save(app, "after-\(device)-fade-watch")
+        app.terminate()
+        launch(extra: ["-uitest-fadelevel", "2"])
+        var saved = false, slipped = false
+        for _ in 0..<30 where !slipped {
+            if app.staticTexts["teachPrompt"].exists {
+                if !saved { TapTarget.save(app, "after-\(device)-fade-yourturn"); saved = true }
+                for tile in 0..<4 {
+                    app.buttons["teachChoice-\(tile)"].tap()
+                    if app.staticTexts["teachLine"].waitForExistence(timeout: 1) { TapTarget.save(app, "after-\(device)-fade-slip"); slipped = true; break }
+                    if !app.staticTexts["teachPrompt"].exists { break }
+                }
+            } else if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+            else { break }
+        }
+        XCTAssertTrue(saved && slipped, "the pictures were taken")
+    }
+}

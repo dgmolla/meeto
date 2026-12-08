@@ -50,10 +50,13 @@ public struct SkillRecord: Codable, Equatable {
     public var reviewCount: Int
     /// Do-it-alone checks missed in a row on this skill. Enough misses step the plan back one prerequisite.
     public var missedChecks: Int
+    /// How many of a worked example's last steps the child has finished on their own in this skill's teach step: 0 is watching only.
+    /// A skill that is taught again starts at this level.
+    public var fadeLevel: Int
 
-    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil, shaky: Bool = false, reviewCount: Int = 0, missedChecks: Int = 0) {
+    public init(state: SkillState, lastCheck: Date? = nil, reviewDue: Date? = nil, shaky: Bool = false, reviewCount: Int = 0, missedChecks: Int = 0, fadeLevel: Int = 0) {
         self.state = state; self.lastCheck = lastCheck; self.reviewDue = reviewDue; self.shaky = shaky
-        self.reviewCount = reviewCount; self.missedChecks = missedChecks
+        self.reviewCount = reviewCount; self.missedChecks = missedChecks; self.fadeLevel = fadeLevel
     }
 
     // Older stored profiles have no `shaky` key.
@@ -65,6 +68,7 @@ public struct SkillRecord: Codable, Equatable {
         shaky = try c.decodeIfPresent(Bool.self, forKey: .shaky) ?? false
         reviewCount = try c.decodeIfPresent(Int.self, forKey: .reviewCount) ?? 0
         missedChecks = try c.decodeIfPresent(Int.self, forKey: .missedChecks) ?? 0
+        fadeLevel = try c.decodeIfPresent(Int.self, forKey: .fadeLevel) ?? 0
     }
 
     /// A cold-recall result. Passing with no help makes the skill mastered and schedules the next, longer
