@@ -1,0 +1,14 @@
+{
+  "version": "0.1",
+  "build": 5,
+  "commit": "c72c8a21c013337e0174d10c5ac1bbad4fddbd65",
+  "tag": "build/0.1-5",
+  "ipaSha256": "90d1640cb669bac9904e81cb8ccca7d9c00473f89e01f1596c16a8394c86988f",
+  "ascBuildId": "a0304036-5327-4f4a-8604-78fba73e6f37",
+  "processingState": "VALID",
+  "internalGroup": "Internal",
+  "encryptionFlag": "already-set",
+  "uploadedAt": "2026-12-08T02:58:08Z",
+  "xcode": "Xcode 26.6",
+  "asc": "7.0.0 (commit: unknown, date: unknown)"
+}
