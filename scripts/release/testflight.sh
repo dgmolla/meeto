@@ -38,9 +38,9 @@ START_REF=""
 
 die() { printf 'testflight: STOP: %s\n' "$*" >&2; exit 1; }
 
-# The branch name the working copy started on, or the commit when it started detached. Every
-# exit returns to this ref: a task's working copy cannot check out main while the project folder
-# holds it, so the run never assumes main exists locally.
+# The branch name the working copy started on, or the commit when it started detached. The run
+# returns here on success and when it undoes a failure before the upload. A task's working copy
+# cannot check out main while the project folder holds it, so the run never assumes main exists.
 capture_start_ref() {
   START_REF="$(git -C "$ROOT" symbolic-ref -q --short HEAD)" \
     || START_REF="$(git -C "$ROOT" rev-parse HEAD)"
