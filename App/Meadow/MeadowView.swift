@@ -72,11 +72,15 @@ struct MeadowScene: View {
                 }
                 // Every flower has a name, so a name must never garble against the greeting, Grown-ups or the clock:
                 // the scene itself fades out across the band under the top controls and the sky stays drawn behind it.
+                // The same goes behind the day card: the mask ends at the safe area, 8 pt below the card, so without
+                // a fade there a name would show half cut in that strip.
                 .mask(
                     LinearGradient(stops: [.init(color: .clear, location: 0),
                                            .init(color: .clear, location: min(0.5, (topInset + MapLayout.fadeClear) / max(geo.size.height, 1))),
                                            .init(color: .black, location: min(0.6, (topInset + MapLayout.fadeFull) / max(geo.size.height, 1))),
-                                           .init(color: .black, location: 1)],
+                                           .init(color: .black, location: max(0.7, (geo.size.height - bottomInset + 8) / max(geo.size.height, 1))),
+                                           .init(color: .clear, location: max(0.75, (geo.size.height - 8) / max(geo.size.height, 1))),
+                                           .init(color: .clear, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 )
             }
