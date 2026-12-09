@@ -36,9 +36,10 @@ struct MeadowScene: View {
                     ScrollView(.vertical, showsIndicators: false) {
                         ZStack(alignment: .topLeading) {
                             // The trail comes up from the hills at the bottom, passes every flower, and leaves toward "More to grow".
-                            // Its walked part, up to today's flower, is the warmer sand.
+                            // A stretch is the warmer sand when the flower it leaves has been passed (the lead-in always is),
+                            // so the warm part ends where the passed flowers end, wherever today's flower is.
                             SandTrail(points: layout.trail(sceneHeight: size.height, lift: lift),
-                                      walkedThrough: (todayIndex ?? graph.skills.count - 1) + 1)
+                                      walked: [true] + graph.skills.map { graph.state(of: $0.id, in: profile).countsAsPassed })
                             ForEach(Array(graph.skills.enumerated()), id: \.element.id) { index, skill in
                                 let stop = layout.stops[index]
                                 let height = stop.label.maxY - stop.art.minY
@@ -102,25 +103,23 @@ struct MeadowScene: View {
 /// One sand path, a smooth wave through every flower's soil bed. It is one stroke, so it cannot scatter or cross itself.
 struct SandTrail: View {
     var points: [CGPoint]
-    /// The index of the last point the kid has walked to; the path up to it is drawn in the warmer sand.
-    var walkedThrough: Int
-    private func wave(through count: Int) -> Path {
+    /// One flag per point: the stretch that leaves that point is drawn in the warmer sand when it is true.
+    var walked: [Bool]
+    private func wave(where include: (Int) -> Bool) -> Path {
         var p = Path()
-        let points = Array(points.prefix(count))
-        guard let first = points.first else { return p }
-        p.move(to: first)
-        for (a, b) in zip(points, points.dropFirst()) {
+        for (i, (a, b)) in zip(points, points.dropFirst()).enumerated() where include(i) {
             let mid = (a.y + b.y) / 2
+            p.move(to: a)
             p.addCurve(to: b, control1: CGPoint(x: a.x, y: mid), control2: CGPoint(x: b.x, y: mid))
         }
         return p
     }
     var body: some View {
         ZStack {
-            let all = wave(through: points.count), walked = wave(through: walkedThrough + 1)
+            let all = wave { _ in true }, warm = wave { walked.indices.contains($0) && walked[$0] }
             all.stroke(Theme.sandEdge, style: StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round)).offset(y: 2)
             all.stroke(Theme.sand, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
-            walked.stroke(Theme.sandWalked, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
+            warm.stroke(Theme.sandWalked, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
             all.stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).offset(x: -3, y: -1)
         }
         .accessibilityHidden(true)
