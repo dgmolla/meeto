@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where each flower of the home map stands: one trail through every skill in the order of skills.json (the order
-/// `todaySkill` scans), switching between a left and a right column. Pure and tested; the view only draws what this says.
+/// `todaySkill` scans), switching between a left and a right column. Pure and tested; the view draws what this says: the stops, the trail's two ends and where the "More to grow" sign stands.
 ///
 /// The first skill is at the bottom and the last at the top, so the kid grows upward. A stop is a flower with its
 /// name on a plant marker in front of it. Stops in the same column are two apart, so spacing is measured from the
@@ -22,6 +22,8 @@ public struct MapLayout {
     public let size: CGSize
     public let stops: [Stop]
     public let spacing: CGFloat
+    /// The middle of the "More to grow" sign, centred above the last stop and below the fade under the top controls.
+    public let signCenter: CGPoint
     /// The widest a name may be, which the view gives its text.
     public let labelWidth: CGFloat
 
@@ -38,7 +40,12 @@ public struct MapLayout {
     public static let labelPad = CGSize(width: 10, height: 4)
     /// How far the marker's top sits below the middle of the bed: the stake shows between them.
     public static let markerDrop: CGFloat = 14
-    public static let topMargin: CGFloat = 52
+    /// The scene fades out across this band at its top, under the greeting and the buttons: clear down to `fadeClear`, fully drawn from `fadeFull`.
+    /// The sign and the end of the trail stand below it, so scrolled to the top they are seen.
+    public static let fadeClear: CGFloat = 20
+    public static let fadeFull: CGFloat = 70
+    public static let signHeight: CGFloat = 30
+    public static let topMargin: CGFloat = fadeFull + 12 + signHeight + 12
     public static let bottomMargin: CGFloat = 40
 
     /// `textScale` is the text size relative to the default: 1 at the default, 23/17 (about 1.35) at xxxLarge, the largest the home allows.
@@ -78,7 +85,16 @@ public struct MapLayout {
             let label = CGRect(origin: CGPoint(x: base.x - m.width / 2, y: labelTop), size: CGSize(width: m.width, height: labelHeight(m.lines)))
             return Stop(index: i, base: base, art: art, label: label, lines: m.lines)
         }
-        return MapLayout(size: CGSize(width: width, height: height), stops: stops, spacing: spacing, labelWidth: labelWidth)
+        let sign = CGPoint(x: width / 2, y: fadeFull + 12 + signHeight / 2)
+        return MapLayout(size: CGSize(width: width, height: height), stops: stops, spacing: spacing, signCenter: sign, labelWidth: labelWidth)
+    }
+
+    /// The trail's points from the bottom of the scene to the sign: it comes up from the hills, passes every stop
+    /// (moved down by `lift` on a tall screen) and leaves toward the sign.
+    public func trail(sceneHeight: CGFloat, lift: CGFloat) -> [CGPoint] {
+        [CGPoint(x: size.width / 2, y: sceneHeight)]
+            + stops.map { CGPoint(x: $0.base.x, y: $0.base.y + lift) }
+            + [CGPoint(x: signCenter.x, y: signCenter.y + Self.signHeight / 2)]
     }
 
     /// Greedy word wrap with a width estimate of 0.6 em per character, which errs wide for rounded heavy type.

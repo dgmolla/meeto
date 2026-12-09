@@ -30,16 +30,15 @@ struct MeadowScene: View {
                 let lift = max(0, viewport - layout.size.height)
                 let size = CGSize(width: geo.size.width, height: max(viewport, layout.size.height))
                 let today = graph.todaySkill(for: profile, now: AppClock.now)?.id
-                let todayY = today.flatMap { id in graph.skills.firstIndex { $0.id == id } }.map { layout.stops[$0].base.y + lift } ?? size.height / 2
+                let todayIndex = today.flatMap { id in graph.skills.firstIndex { $0.id == id } }
+                let todayY = todayIndex.map { layout.stops[$0].base.y + lift } ?? size.height / 2
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         ZStack(alignment: .topLeading) {
                             // The trail comes up from the hills at the bottom, passes every flower, and leaves toward "More to grow".
                             // Its walked part, up to today's flower, is the warmer sand.
-                            SandTrail(points: [CGPoint(x: size.width / 2, y: size.height)]
-                                          + layout.stops.map { CGPoint(x: $0.base.x, y: $0.base.y + lift) }
-                                          + [CGPoint(x: size.width / 2, y: 34)],
-                                      walkedThrough: (today.flatMap { id in graph.skills.firstIndex { $0.id == id } } ?? graph.skills.count - 1) + 1)
+                            SandTrail(points: layout.trail(sceneHeight: size.height, lift: lift),
+                                      walkedThrough: (todayIndex ?? graph.skills.count - 1) + 1)
                             ForEach(Array(graph.skills.enumerated()), id: \.element.id) { index, skill in
                                 let stop = layout.stops[index]
                                 let height = stop.label.maxY - stop.art.minY
@@ -50,7 +49,7 @@ struct MeadowScene: View {
                             }
                             Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
                                 .padding(.horizontal, 12).padding(.vertical, 4).clayPill(fill: .white)
-                                .position(x: size.width * 0.5, y: 18)
+                                .position(layout.signCenter)
                                 .accessibilityHidden(true)
                         }
                         .frame(width: size.width, height: size.height)
@@ -75,8 +74,8 @@ struct MeadowScene: View {
                 // the scene itself fades out across the band under the top controls and the sky stays drawn behind it.
                 .mask(
                     LinearGradient(stops: [.init(color: .clear, location: 0),
-                                           .init(color: .clear, location: min(0.5, (topInset + 20) / max(geo.size.height, 1))),
-                                           .init(color: .black, location: min(0.6, (topInset + 70) / max(geo.size.height, 1))),
+                                           .init(color: .clear, location: min(0.5, (topInset + MapLayout.fadeClear) / max(geo.size.height, 1))),
+                                           .init(color: .black, location: min(0.6, (topInset + MapLayout.fadeFull) / max(geo.size.height, 1))),
                                            .init(color: .black, location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 )

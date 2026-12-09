@@ -55,6 +55,16 @@ final class MapLayoutTests: XCTestCase {
         }
     }
 
+    func testTheMoreToGrowSignStandsBelowTheTopFadeAndAboveTheLastFlower() throws {
+        for width in widths {
+            let layout = MapLayout.make(names: try names(), width: width, textScale: 23.0 / 17.0)
+            let sign = CGRect(x: layout.signCenter.x - 60, y: layout.signCenter.y - 15, width: 120, height: 30)
+            XCTAssertGreaterThanOrEqual(sign.minY, 70, "the sign is fully drawn when scrolled to the top, width \(width)")
+            XCTAssertLessThan(sign.maxY, try XCTUnwrap(layout.stops.last).art.minY, "the sign clears the last flower, width \(width)")
+            XCTAssertEqual(layout.trail(sceneHeight: layout.size.height, lift: 0).count, 17, "a lead-in, every stop and a lead-out")
+        }
+    }
+
     func testTheLongestNameWrapsButNeverPastThreeLinesAtTheLargestSizeOnASmallPhone() throws {
         let names = try names()
         let layout = MapLayout.make(names: names, width: 375, textScale: 23.0 / 17.0)
