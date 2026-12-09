@@ -15,6 +15,7 @@ public struct MapLayout {
         public let art: CGRect
         /// The plant marker that carries the name, in front of the flower.
         public let label: CGRect
+        /// Lines the name needs at its width, not clamped: a name that needs more than `nameLines` is a layout bug the tests catch.
         public let lines: Int
     }
 
@@ -40,7 +41,7 @@ public struct MapLayout {
     public static let topMargin: CGFloat = 52
     public static let bottomMargin: CGFloat = 40
 
-    /// `textScale` is the text size relative to the default (1 at the default, about 1.3 at the largest the home allows).
+    /// `textScale` is the text size relative to the default: 1 at the default, 23/17 (about 1.35) at xxxLarge, the largest the home allows.
     public static func make(names: [String], width: CGFloat, textScale: CGFloat) -> MapLayout {
         let scale = max(textScale, 1)
         let column = min(width, maxColumn)
@@ -55,9 +56,9 @@ public struct MapLayout {
         struct Measured { let width: CGFloat; let lines: Int }
         let measured: [Measured] = names.map { name in
             let (lines, textWidth) = wrap(name, within: labelWidth - 2 * labelPad.width, fontSize: nameSize * scale)
-            return Measured(width: min(labelWidth, textWidth + 2 * labelPad.width), lines: min(lines, nameLines))
+            return Measured(width: min(labelWidth, textWidth + 2 * labelPad.width), lines: lines)
         }
-        func labelHeight(_ lines: Int) -> CGFloat { CGFloat(lines) * lineHeight + 2 * labelPad.height }
+        func labelHeight(_ lines: Int) -> CGFloat { CGFloat(min(lines, nameLines)) * lineHeight + 2 * labelPad.height }
         let tallest = measured.map { tabHeight + artSize.height + markerDrop + labelHeight($0.lines) }.max() ?? 0
         let spacing = max(minSpacing, ((tallest + 8) / 2).rounded(.up))
 

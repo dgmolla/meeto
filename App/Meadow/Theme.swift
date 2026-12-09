@@ -31,6 +31,7 @@ extension Theme {
     static let leafDark = Color(red: 0.25, green: 0.60, blue: 0.32)
     static let stoneEdge = Color(red: 0.80, green: 0.73, blue: 0.49)
     static let sand = Color(red: 0.94, green: 0.85, blue: 0.64)
+    static let sandWalked = Color(red: 0.98, green: 0.84, blue: 0.52)
     static let sandEdge = Color(red: 0.82, green: 0.71, blue: 0.47)
     static let soil = Color(red: 0.82, green: 0.64, blue: 0.44)
     static let soilDark = Color(red: 0.66, green: 0.48, blue: 0.30)

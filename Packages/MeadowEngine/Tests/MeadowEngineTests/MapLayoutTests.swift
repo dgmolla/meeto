@@ -1,12 +1,13 @@
 import XCTest
 @testable import MeadowEngine
 
-/// MDW-99: the home map is one trail through the 15 skills with a name on every flower. These run with the real names
+/// The home map is one trail through the 15 skills with a name on every flower. These run with the real names
 /// at the default and the largest text size on an iPhone SE (375 pt), an iPhone 17 Pro (402 pt) and an iPad column.
 final class MapLayoutTests: XCTestCase {
     private func names() throws -> [String] { try SkillGraph.loadBundled().skills.map(\.kidName) }
     private let widths: [CGFloat] = [375, 402, 820]
-    private let scales: [CGFloat] = [1, 1.3]
+    /// The home screen caps text at xxxLarge, where body text is 23 pt against the default 17.
+    private let scales: [CGFloat] = [1, 23.0 / 17.0]
 
     func testTheTrailHasOneStopPerSkillInSkillOrderClimbingUpward() throws {
         let names = try names()
@@ -15,7 +16,7 @@ final class MapLayoutTests: XCTestCase {
         XCTAssertEqual(layout.stops.count, 15)
         for (a, b) in zip(layout.stops, layout.stops.dropFirst()) {
             XCTAssertGreaterThan(a.base.y - b.base.y, 0, "each next skill sits higher")
-            XCTAssertGreaterThanOrEqual(a.base.y - b.base.y, MapLayout.minSpacing)
+            XCTAssertGreaterThanOrEqual(a.base.y - b.base.y, 86)
             XCTAssertNotEqual(a.base.x, b.base.x, "the trail switches column at every stop")
         }
     }
@@ -38,7 +39,7 @@ final class MapLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(s.label.minX, 8, "\(names[s.index]) starts on screen, \(tag)")
                     XCTAssertLessThanOrEqual(s.label.maxX, width - 8, "\(names[s.index]) ends on screen, \(tag)")
                     XCTAssertLessThanOrEqual(s.label.width, 126 * 1.3 + 0.01, "a name is at most 126 pt, 130% at the largest size, \(tag)")
-                    XCTAssertLessThanOrEqual(s.lines, 3)
+                    XCTAssertLessThanOrEqual(s.lines, 3, "\(names[s.index]) needs more than three lines, \(tag)")
                     XCTAssertGreaterThan(s.art.minY, 0)
                     XCTAssertLessThan(s.label.maxY, layout.size.height)
                 }
@@ -56,16 +57,16 @@ final class MapLayoutTests: XCTestCase {
 
     func testTheLongestNameWrapsButNeverPastThreeLinesAtTheLargestSizeOnASmallPhone() throws {
         let names = try names()
-        let layout = MapLayout.make(names: names, width: 375, textScale: 1.3)
+        let layout = MapLayout.make(names: names, width: 375, textScale: 23.0 / 17.0)
         let long = try XCTUnwrap(names.firstIndex(of: "Hundreds, tens and ones"))
         XCTAssertGreaterThanOrEqual(layout.stops[long].lines, 2)
-        XCTAssertLessThanOrEqual(layout.stops.map(\.lines).max() ?? 0, MapLayout.nameLines)
+        XCTAssertLessThanOrEqual(layout.stops.map(\.lines).max() ?? 0, 3)
     }
 
     func testLargerTextSpreadsTheStopsAndAnEmptyGraphHasNoStops() throws {
         let names = try names()
         let small = MapLayout.make(names: names, width: 375, textScale: 1)
-        let large = MapLayout.make(names: names, width: 375, textScale: 1.3)
+        let large = MapLayout.make(names: names, width: 375, textScale: 23.0 / 17.0)
         XCTAssertGreaterThan(large.spacing, small.spacing)
         XCTAssertTrue(MapLayout.make(names: [], width: 375, textScale: 1).stops.isEmpty)
     }

@@ -34,16 +34,19 @@ struct MeadowScene: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         ZStack(alignment: .topLeading) {
-                            SandTrail(points: layout.stops.map { CGPoint(x: $0.base.x, y: $0.base.y + lift) })
-                            ForEach(graph.skills) { skill in
-                                if let index = graph.skills.firstIndex(where: { $0.id == skill.id }) {
-                                    let stop = layout.stops[index]
-                                    let height = stop.label.maxY - stop.art.minY
-                                    FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id, grew: grew.contains(skill.id),
-                                               labelWidth: layout.labelWidth)
-                                        .frame(width: layout.labelWidth, height: height, alignment: .top)
-                                        .position(x: stop.base.x, y: stop.art.minY + lift + height / 2)
-                                }
+                            // The trail comes up from the hills at the bottom, passes every flower, and leaves toward "More to grow".
+                            // Its walked part, up to today's flower, is the warmer sand.
+                            SandTrail(points: [CGPoint(x: size.width / 2, y: size.height)]
+                                          + layout.stops.map { CGPoint(x: $0.base.x, y: $0.base.y + lift) }
+                                          + [CGPoint(x: size.width / 2, y: 34)],
+                                      walkedThrough: (today.flatMap { id in graph.skills.firstIndex { $0.id == id } } ?? graph.skills.count - 1) + 1)
+                            ForEach(Array(graph.skills.enumerated()), id: \.element.id) { index, skill in
+                                let stop = layout.stops[index]
+                                let height = stop.label.maxY - stop.art.minY
+                                FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id, grew: grew.contains(skill.id),
+                                           labelWidth: layout.labelWidth)
+                                    .frame(width: layout.labelWidth, height: height, alignment: .top)
+                                    .position(x: stop.base.x, y: stop.art.minY + lift + height / 2)
                             }
                             Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
                                 .padding(.horizontal, 12).padding(.vertical, 4).clayPill(fill: .white)
@@ -64,21 +67,29 @@ struct MeadowScene: View {
                         .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("scene-bottom") }
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height, sceneHeight: size.height, todayY: todayY) }
+                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height) }
                     // The card under the meadow can change height (large text, a wrapped chip): centre today's flower in what is still visible.
-                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height, sceneHeight: size.height, todayY: todayY) }
+                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height) }
                 }
+                // Every flower has a name, so a name must never garble against the greeting, Grown-ups or the clock:
+                // the scene itself fades out across the band under the top controls and the sky stays drawn behind it.
+                .mask(
+                    LinearGradient(stops: [.init(color: .clear, location: 0),
+                                           .init(color: .clear, location: min(0.5, (topInset + 20) / max(geo.size.height, 1))),
+                                           .init(color: .black, location: min(0.6, (topInset + 70) / max(geo.size.height, 1))),
+                                           .init(color: .black, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
             }
         }
     }
 
-    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat, sceneHeight: CGFloat, todayY: CGFloat) {
+    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat) {
         let edge = LaunchOptions.current.meadowScroll
         if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
         else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
         else if today != nil {
             // The visible band runs from under the controls to the top of the card, so its middle is not the screen's middle.
-            // The flower's art stands above its base and its name below, so the anchor sits a little under the base.
             let y = viewport > 0 ? (topInset + viewport - bottomInset) / 2 / viewport : 0.5
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: min(max(y, 0.2), 0.8))) }
         }
@@ -88,8 +99,11 @@ struct MeadowScene: View {
 /// One sand path, a smooth wave through every flower's soil bed. It is one stroke, so it cannot scatter or cross itself.
 struct SandTrail: View {
     var points: [CGPoint]
-    private var wave: Path {
+    /// The index of the last point the kid has walked to; the path up to it is drawn in the warmer sand.
+    var walkedThrough: Int
+    private func wave(through count: Int) -> Path {
         var p = Path()
+        let points = Array(points.prefix(count))
         guard let first = points.first else { return p }
         p.move(to: first)
         for (a, b) in zip(points, points.dropFirst()) {
@@ -100,9 +114,11 @@ struct SandTrail: View {
     }
     var body: some View {
         ZStack {
-            wave.stroke(Theme.sandEdge, style: StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round)).offset(y: 2)
-            wave.stroke(Theme.sand, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
-            wave.stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).offset(x: -3, y: -1)
+            let all = wave(through: points.count), walked = wave(through: walkedThrough + 1)
+            all.stroke(Theme.sandEdge, style: StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round)).offset(y: 2)
+            all.stroke(Theme.sand, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
+            walked.stroke(Theme.sandWalked, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
+            all.stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).offset(x: -3, y: -1)
         }
         .accessibilityHidden(true)
     }
@@ -191,7 +207,7 @@ struct GrassTuft: View {
 }
 
 /// A flower on its soil bed, with its name on a plant marker in front. Every flower names itself in full ink in every
-/// state, so a seed is as readable as a bloom; today's name is green under the existing tab.
+/// state, so a seed is as readable as a bloom; today's marker is green with white text, under the existing tab.
 struct FlowerNode: View {
     let skill: Skill
     let state: SkillState
@@ -200,7 +216,7 @@ struct FlowerNode: View {
     /// True when this skill grew a stage in the session or placement that just finished.
     var grew = false
     /// Widest the marker may be, from the map layout, which has measured every name against the screen.
-    var labelWidth: CGFloat = 126
+    let labelWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pop: CGFloat = 1
 
@@ -247,12 +263,12 @@ struct FlowerNode: View {
 
     /// A paper tag on a short stake pushed into the bed. The same ink in every state: a later flower is not dimmed.
     private var marker: some View {
-        Text(skill.kidName).roundedFont(MapLayout.nameSize, .heavy).foregroundColor(isToday ? Theme.green : Theme.ink)
+        Text(skill.kidName).roundedFont(MapLayout.nameSize, .heavy).foregroundColor(isToday ? .white : Theme.ink)
             .multilineTextAlignment(.center).lineLimit(MapLayout.nameLines).minimumScaleFactor(0.85)
             .padding(.horizontal, MapLayout.labelPad.width).padding(.vertical, MapLayout.labelPad.height)
             .frame(maxWidth: labelWidth)
             .fixedSize(horizontal: false, vertical: true)
-            .claySurface(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous), fill: Theme.paper, shade: Theme.soil, lift: 0.4, rim: 2)
+            .claySurface(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous), fill: isToday ? Theme.green : Theme.paper, shade: isToday ? Theme.greenEdge : Theme.soil, lift: 0.4, rim: 2)
             .background(alignment: .top) {
                 Capsule().fill(Theme.soilDark).frame(width: 6, height: 20).offset(y: -12)
             }
@@ -290,7 +306,7 @@ struct FlowerArt: View {
     let state: SkillState
     let petal: Color
     var phase: Double = 0
-    /// True on the meadow, where a soil bed already lies under every flower: the sprout and the seed then draw no ground of their own.
+    /// True on the meadow, where a soil bed already lies under every flower: the sprout then draws no soil and the seed a small mound only.
     var onBed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var swayed = false
