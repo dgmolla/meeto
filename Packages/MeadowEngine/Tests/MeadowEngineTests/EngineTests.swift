@@ -321,7 +321,7 @@ final class EngineTests: XCTestCase {
     // MARK: Content validation
 
     private func skill(_ id: String, _ pre: [String] = []) -> Skill {
-        Skill(id: id, kidName: id, parentName: id, prerequisites: pre, itemTypes: [.multipleChoice], generator: "makeTen", doItAlone: DoItAloneSpec(items: 3, required: 3), draft: nil)
+        Skill(id: id, kidName: id, parentName: id, prerequisites: pre, itemTypes: [.multipleChoice], generator: "makeTen", doItAlone: DoItAloneSpec(items: 3, required: 3), draft: nil, parentTip: nil)
     }
 
     func testBundledGraphIsValid() throws { try graph().validate() }

@@ -81,7 +81,7 @@ struct GrownUpShell: View {
         let done = BarItem(label: "Done", id: "manageDone", emphasis: true, action: onClose)
         switch t {
         case .today:
-            TodayTab(book: book, done: done, open: { push(.today)(.kid($0)) })
+            TodayTab(book: book, notifier: notifier, done: done, open: { push(.today)(.kid($0)) }, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
         case .progress:
             ProgressTab(book: book, shown: $shownKid, done: done, open: push(.progress))
         case .plan:
@@ -120,25 +120,101 @@ struct GrownUpShell: View {
     }
 }
 
-/// The kids with one plain line each about today; a row opens that kid's page.
+/// Each kid's day: how it stands, what is open, what to say and how to help. The first row opens that kid's page.
 struct TodayTab: View {
     var book: ProfileBook
+    var notifier: LocalNotifier
     var done: BarItem
     var open: (String) -> Void
+    var onChange: (ChildProfile) -> Void
+    var editPlan: (String) -> Void
+    private var graph: SkillGraph? { try? SkillGraph.loadBundled() }
 
     var body: some View {
         GrownUpPage(title: "Today", titleID: "todayTitle", leading: nil, trailing: done) {
-            SettingsGroup(header: "Kids on this device") {
-                if book.profiles.isEmpty {
+            if book.profiles.isEmpty {
+                SettingsGroup(header: "Kids on this device") {
                     SettingsText(text: "Add a kid in Family to see their day here.", id: "todayEmpty", weight: .medium).foregroundColor(Theme.muted)
                 }
-                ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
-                    if index > 0 { RowDivider() }
-                    SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
-                                action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
-                }
+            }
+            ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
+                kidCard(p, index: index)
             }
         }
+        // Misses are recorded when a grown-up opens the app, as on the kid's page, so a second miss shows its gentler choices here.
+        .onAppear {
+            for p in book.profiles {
+                var q = p
+                q.reconcileLoop(now: AppClock.now)
+                if q != p { onChange(q) }
+            }
+        }
+    }
+
+    private func kidCard(_ p: ChildProfile, index: Int) -> some View {
+        let guide = p.todayGuide(graph: graph, now: AppClock.now)
+        return SettingsGroup(tint: guide.isOpen ? Theme.honey.opacity(0.75) : Theme.paper) {
+            SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
+                        action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+            if let sentence = guide.doneSentence {
+                RowDivider()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(sentence).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
+                    if let minutes = guide.minutes {
+                        Text(minutes == 1 ? "1 minute" : "\(minutes) minutes").roundedFont(14, .medium).foregroundColor(Theme.muted)
+                    }
+                }
+                .accessibilityElement(children: .combine).accessibilityIdentifier("todaySentence-\(p.nickname)")
+                .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let action = guide.action {
+                RowDivider()
+                Text(action).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todayAction-\(p.nickname)")
+                    .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if guide.isOpen {
+                VStack(alignment: .leading, spacing: 12) {
+                    OpenDayControls(profile: p, notifier: notifier, scope: p.nickname, onChange: onChange, editPlan: editPlan)
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12)
+            } else if let say = guide.say {
+                WarmNote(header: guide.sayIsWarm ? "Say something warm" : "You could say", text: "\"\(say)\"", id: "todaySay-\(p.nickname)")
+                    .padding(.horizontal, 12).padding(.bottom, 12)
+            }
+            if let tip = guide.tip {
+                RowDivider()
+                TipRow(skill: tip.skill, text: tip.text, scope: p.nickname)
+            }
+        }
+    }
+}
+
+/// How to help with today's skill: a row that opens one reviewed line. Closed by default so the card stays short.
+struct TipRow: View {
+    var skill: String
+    var text: String
+    var scope: String
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { open.toggle() } label: {
+                HStack(spacing: 8) {
+                    Text("How to help with \(skill)").roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 14, weight: .bold)).foregroundColor(Theme.greenEdge).accessibilityHidden(true)
+                }
+                .padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("How to help with \(skill)")
+            .accessibilityValue(open ? "expanded" : "collapsed")
+            .accessibilityIdentifier("todayTipRow-\(scope)")
+            if open {
+                Text(text).roundedFont(16, .medium).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todayTip-\(scope)").padding(.bottom, 10)
+            }
+        }
+        .padding(.horizontal, 16)
     }
 }
 

@@ -77,6 +77,8 @@ public struct AdjustSuggestion: Equatable {
 public enum ParentScripts {
     /// A warm, concrete thing for the parent to say after a finished day. Never about errors.
     public static let warm = ["You stuck with it today. I saw you finish.", "Thank you for finishing. How did it feel?", "I noticed you kept going. That is the hard part."]
+    /// Said before a session starts: an invitation, never a check on the kid.
+    public static let start = "Ready when you are. I'll be right here."
     public static let miss = "No big deal. What would make it easier to start today?"
     public static let adjust = "Let's make it easier to start. What time feels best?"
 }

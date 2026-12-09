@@ -18,6 +18,8 @@ public struct Skill: Codable, Equatable, Identifiable {
     public let doItAlone: DoItAloneSpec
     /// True while the node is part of the draft map, a proposal still to be reviewed.
     public let draft: Bool?
+    /// One reviewed line telling a grown-up how to help with this skill at home. Fixed text, never written by a model.
+    public let parentTip: String?
 }
 
 /// The states a skill can be in for one child. `notChecked` is its own state and never counts as passed.
