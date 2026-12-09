@@ -124,7 +124,9 @@ echo "-- refusals"
 make_fixture; echo x >> "$WORK/scripts/verify.sh"; run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses a dirty tracked tree" "uncommitted changes"
 make_fixture; git -C "$WORK" checkout -q -b feature; run_ts --dry-run --assume-latest-build 2
-expect_refusal "refuses a branch other than main" "Ship from main"
+expect_eq "accepts a branch other than main whose HEAD equals origin/main" "$RC" 0
+make_fixture; git -C "$WORK" checkout -q -b feature; echo f > "$WORK/f"; git -C "$WORK" add f; git -C "$WORK" commit -q -m ahead; run_ts --dry-run --assume-latest-build 2
+expect_refusal "refuses a branch ahead of origin/main" "not equal to origin/main"
 make_fixture; echo y > "$WORK/f"; git -C "$WORK" add f; git -C "$WORK" commit -q -m ahead; run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses main ahead of origin/main" "not equal to origin/main"
 make_fixture; git clone -q "$ORIGIN" "$TMP/other" 2>/dev/null; git -C "$TMP/other" config user.name t; git -C "$TMP/other" config user.email t@e.com
@@ -163,6 +165,25 @@ git -C "$WORK" commit -q -am "repo says 3"; git -C "$WORK" push -q origin main 2
 printf '%s' "$OUT" | grep -q 'Target: 3' && printf '%s' "$OUT" | grep -q 'No bump needed' && ok || bad "repo 3 and ASC 2: uses 3 with no bump"
 run_ts --dry-run --assume-latest-build 8
 printf '%s' "$OUT" | grep -q 'Target: 9' && ok || bad "ASC ahead of repo: uses ASC next, never lowers"
+
+echo "-- detached HEAD"
+make_fixture; git -C "$WORK" checkout -q --detach; run_ts --dry-run --assume-latest-build 2
+expect_eq "dry-run from a detached HEAD at origin/main exits 0" "$RC" 0
+expect_eq "dry-run from a detached HEAD stays detached" "$(git -C "$WORK" symbolic-ref -q HEAD)" ""
+make_fixture; git -C "$WORK" checkout -q --detach; echo d > "$WORK/d"; git -C "$WORK" add d; git -C "$WORK" commit -q -m ahead; run_ts --dry-run --assume-latest-build 2
+expect_refusal "refuses a detached HEAD ahead of origin/main" "not equal to origin/main"
+make_fixture; git -C "$WORK" checkout -q --detach; DETACHED_SHA="$(git -C "$WORK" rev-parse HEAD)"; run_ts
+expect_eq "real run from a detached HEAD succeeds" "$RC" 0
+expect_eq "real run from a detached HEAD ends detached at the starting commit" "$(git -C "$WORK" rev-parse HEAD)" "$DETACHED_SHA"
+expect_eq "real run from a detached HEAD ends detached, not on a branch" "$(git -C "$WORK" symbolic-ref -q HEAD)" ""
+expect_eq "real run from a detached HEAD keeps the bump on its release branch" "$(git -C "$WORK" branch --list 'release/*' --format='%(refname:short)')" "release/build-3"
+make_fixture; git -C "$WORK" checkout -q --detach; DETACHED_SHA="$(git -C "$WORK" rev-parse HEAD)"; STUB_XCODE_FAIL=archive run_ts
+expect_refusal "archive failure from a detached HEAD stops with a message" "Archive failed"
+expect_eq "failed detached run returns to the starting commit" "$(git -C "$WORK" rev-parse HEAD)" "$DETACHED_SHA"
+expect_eq "failed detached run is still detached" "$(git -C "$WORK" symbolic-ref -q HEAD)" ""
+expect_eq "failed detached run deletes its release branch" "$(git -C "$WORK" branch --list 'release/*')" ""
+make_fixture; git -C "$WORK" checkout -q --detach; DETACHED_SHA="$(git -C "$WORK" rev-parse HEAD)"; STUB_ASC_FAIL=upload run_ts
+expect_refusal "a failed upload from a detached HEAD prints the undo to the starting commit" "git checkout $DETACHED_SHA && git branch -D release/build-3"
 
 echo "-- tag already on origin"
 make_fixture; git -C "$WORK" tag build/0.1-3 HEAD; git -C "$WORK" push -q origin build/0.1-3 2>/dev/null

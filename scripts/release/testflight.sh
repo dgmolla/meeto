@@ -34,8 +34,17 @@ DRY_RUN=0
 ASSUME_LATEST="${MEADOW_ASSUME_LATEST_BUILD:-}"
 
 UPLOADED=0; BUMP_BRANCH=""; LOCAL_TAG=""; UPLOAD_NOTE=""
+START_REF=""
 
 die() { printf 'testflight: STOP: %s\n' "$*" >&2; exit 1; }
+
+# The branch name the working copy started on, or the commit when it started detached. The run
+# returns here on success and when it undoes a failure before the upload. A task's working copy
+# cannot check out main while the project folder holds it, so the run never assumes main exists.
+capture_start_ref() {
+  START_REF="$(git -C "$ROOT" symbolic-ref -q --short HEAD)" \
+    || START_REF="$(git -C "$ROOT" rev-parse HEAD)"
+}
 
 # Runs on every exit. Before the upload starts, a failed run undoes its own local branch and
 # tag so the next run starts clean. From the moment the upload starts, those are the only
@@ -48,14 +57,14 @@ on_exit() {
     if [ "$UPLOADED" = 1 ]; then
       printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
       printf 'testflight: If App Store Connect has no such build, undo with:%s%s\n' \
-        "${BUMP_BRANCH:+ git checkout main && git branch -D $BUMP_BRANCH;}" "${LOCAL_TAG:+ git tag -d $LOCAL_TAG;}" >&2
+        "${BUMP_BRANCH:+ git checkout $START_REF && git branch -D $BUMP_BRANCH;}" "${LOCAL_TAG:+ git tag -d $LOCAL_TAG;}" >&2
     else
       if [ -n "$BUMP_BRANCH" ]; then
-        git -C "$ROOT" checkout -q -f main 2>/dev/null || true
+        git -C "$ROOT" checkout -q -f "$START_REF" 2>/dev/null || true
         git -C "$ROOT" branch -q -D "$BUMP_BRANCH" 2>/dev/null || true
       fi
       [ -z "$LOCAL_TAG" ] || git -C "$ROOT" tag -d "$LOCAL_TAG" >/dev/null 2>&1 || true
-      [ -z "$BUMP_BRANCH$LOCAL_TAG" ] || printf 'testflight: Undid this run'"'"'s local branch and tag; main is as it was.\n' >&2
+      [ -z "$BUMP_BRANCH$LOCAL_TAG" ] || printf 'testflight: Undid this run'"'"'s local branch and tag; the working copy is back on %s.\n' "$START_REF" >&2
     fi
   fi
   exit "$rc"
@@ -69,8 +78,8 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/release/testflight.sh [--dry-run [--assume-latest-build N]] [--help]
 
-Ships the current main to the Internal TestFlight group. Real runs belong to a
-task that asked the captain on a card first.
+Ships origin/main to the Internal TestFlight group. HEAD must equal origin/main, on any
+branch or detached. Real runs belong to a task that asked the captain on a card first.
 
   --dry-run               Run the safety checks, show every command, stop before
                           archive. Makes no archive, signing, upload or asc call;
@@ -186,12 +195,11 @@ check_clean_tree() {
 }
 
 check_main_current() {
-  local branch
-  branch="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)"
-  [ "$branch" = main ] || die "You are on '$branch'. Ship from main."
+  # Any HEAD is shippable as long as it is the commit origin/main points at: a local branch
+  # (main or another) or a detached HEAD.
   git -C "$ROOT" fetch --quiet origin main || die "Could not fetch origin/main."
   [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] \
-    || die "main is not equal to origin/main. Bring it up to date first."
+    || die "HEAD is not equal to origin/main. Bring it up to date first."
 }
 
 check_gate() {
@@ -306,6 +314,7 @@ main() {
     die "--dry-run makes no asc call, so it needs --assume-latest-build N."
   fi
 
+  capture_start_ref
   trap on_exit EXIT
   trap 'exit 130' INT TERM
   step "1. Safety checks"
@@ -458,7 +467,7 @@ main() {
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(xcodebuild -version | head -n1)" "$(asc --version | head -n1)" > "$receipt"
   say "Wrote $receipt (not committed)."
 
-  git -C "$ROOT" checkout --quiet main
+  git -C "$ROOT" checkout --quiet "$START_REF"
   say ""
   say "Done: uploaded, processed and in $GROUP_NAME. Not submitted, not released."
   if [ -n "$BUMP_BRANCH" ]; then

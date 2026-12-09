@@ -37,7 +37,7 @@ scripts/release/test-testflight.sh                                 # its tests: 
 
 A real run, in order, stopping at the first failure:
 
-1. **Safety checks:** clean tracked tree; on `main` and equal to `origin/main`; `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable (the script never reads a password; if it is locked, the captain unlocks it).
+1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable (the script never reads a password; if it is locked, the captain unlocks it).
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
