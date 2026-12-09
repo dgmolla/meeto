@@ -343,6 +343,36 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["adjustText"].waitForExistence(timeout: 5)); shot("pl4-two-misses")
     }
 
+    /// Review screenshots of the Today card in each open state at the system's largest text size. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    func testCaptureTodayAtTheLargestTextForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        func openToday() {
+            app.buttons["homeGrownUps"].tap()
+            XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+            let n = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+            app.buttons["\(n[0] * n[1])"].tap()
+        }
+        launch(hour: 20, extra: largest)
+        openMayaPage(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.buttons["today-miss-nudge-Maya"].waitForExistence(timeout: 5)); shot("xl1-today-not-done")
+        app.swipeUp(); shot("xl1b-today-not-done-lower")
+        launch(hour: 20, extra: ["-uitest-misses"] + largest)
+        openToday()
+        XCTAssertTrue(app.buttons["today-adjustSmaller-Maya"].waitForExistence(timeout: 5)); shot("xl2-today-two-misses")
+        app.swipeUp(); shot("xl2b-today-two-misses-lower")
+        launch(hour: 10, extra: largest)
+        openMayaPage(); setUpPlan(reward: "")
+        app.buttons["kidPageBack"].tap(); app.buttons["manageDone"].tap()
+        finishTheDay()
+        openToday()
+        XCTAssertTrue(app.buttons["todayTipRow-Maya"].waitForExistence(timeout: 5)); shot("xl3-today-done")
+        app.buttons["todayTipRow-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["todayTip-Maya"].waitForExistence(timeout: 3)); app.swipeUp(); shot("xl3b-today-done-tip-open")
+    }
+
     /// Review screenshots of the grown-up screens, the four tabs and a page pushed from Progress. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureGrownUpPagesForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
