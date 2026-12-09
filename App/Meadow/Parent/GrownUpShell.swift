@@ -171,7 +171,7 @@ struct KidSwitcher: View {
         }
     }
 
-    var selected: String? { kids.contains { $0.id == shown } ? shown : kids.first?.id }
+    var selected: String? { kids.chosen(shown)?.id }
 }
 
 extension Array where Element == ChildProfile {

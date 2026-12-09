@@ -5,7 +5,7 @@ import MeadowEngine
 /// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
 /// It sits in a tab's navigation stack and pushes the reports and the summary onto it; the plan editor is a sheet.
 struct ParentKidView: View {
-    /// Read fresh from the book on every change, so a page pushed on top (the plan) leaves this one current when it pops.
+    /// Read fresh from the book on every change, so what the plan sheet or another tab changes shows here.
     var profile: ChildProfile
     var notifier: LocalNotifier
     var onChange: (ChildProfile) -> Void

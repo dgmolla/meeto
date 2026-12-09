@@ -4,10 +4,10 @@ import XCTest
 final class ProfilesTests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(noProfiles: Bool) {
+    func launch(noProfiles: Bool, extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"] + (noProfiles ? ["-uitest-noprofiles"] : [])
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"] + (noProfiles ? ["-uitest-noprofiles"] : []) + extra
         app.launch()
     }
 
@@ -129,13 +129,13 @@ final class ProfilesTests: XCTestCase {
 
     /// Progress and Plan show one kid at a time, picked with a switcher.
     func testProgressAndPlanShowTheKidPickedWithTheSwitcher() {
-        launch(noProfiles: false)
+        launch(noProfiles: false, extra: ["-uitest-report"])   // Maya has a placement, Leo will not
         app.buttons["homeGrownUps"].tap()
         passGate()
         addKid("Leo")
         openTab("Progress")
         XCTAssertTrue(app.buttons["switch-Leo"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["summary-Maya"].exists || app.staticTexts["Placement not done yet"].exists)
+        XCTAssertTrue(app.buttons["summary-Maya"].exists, "Maya is shown first, with her starting page")
         app.buttons["switch-Leo"].tap()
         XCTAssertTrue(app.staticTexts["Placement not done yet"].waitForExistence(timeout: 3), "Leo has no placement yet")
         XCTAssertFalse(app.buttons["summary-Maya"].exists)
