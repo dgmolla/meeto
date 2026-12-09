@@ -1,9 +1,10 @@
 import SwiftUI
 import MeadowEngine
 
-/// The skill graph as a meadow of flowers. A flower is a skill, a path of stepping stones is a dependency.
-/// State is shown by growth, never by locks or grey-out. A skill not yet checked is its own dotted seed
-/// and never looks passed. The meadow is not a menu: tapping a flower only says its name.
+/// The skill graph as a meadow of flowers: one sand trail climbs through every skill in the order of skills.json, which is
+/// the order today's flower is picked in. Every flower stands on the same soil bed and carries its name on a plant marker,
+/// whatever it has grown to. State is shown by growth, never by locks or grey-out. A skill not yet checked is its own dotted
+/// seed and never looks passed. The meadow is not a menu: tapping a flower only says its name.
 struct MeadowScene: View {
     let graph: SkillGraph
     let profile: ChildProfile
@@ -12,53 +13,8 @@ struct MeadowScene: View {
     /// Room kept clear at the top and bottom for the controls that sit over the scene on the home screen.
     var topInset: CGFloat = 86
     var bottomInset: CGFloat = 120
-
-    /// Depth of a skill: the longest chain of prerequisites below it. Earliest skills sit at the bottom.
-    private func depths() -> [String: Int] {
-        var memo: [String: Int] = [:]
-        var visiting = Set<String>()   // a cycle guard: validated content has none, but a bad edge must not crash
-        func depth(_ id: String) -> Int {
-            if let d = memo[id] { return d }
-            if !visiting.insert(id).inserted { return 0 }
-            let pre = graph.skill(id)?.prerequisites ?? []
-            let d = pre.isEmpty ? 0 : (pre.map(depth).max() ?? 0) + 1
-            visiting.remove(id)
-            memo[id] = d
-            return d
-        }
-        for s in graph.skills { _ = depth(s.id) }
-        return memo
-    }
-
-    /// Every skill in the graph gets a place: layers by depth, alternating sides within a layer.
-    /// Scene height grows with the number of layers, and the scene scrolls, so a longer track never overlaps.
-    private func sceneHeight(viewport: CGFloat) -> CGFloat {
-        let layers = (depths().values.max() ?? 0) + 1
-        return max(viewport, CGFloat(layers) * 150 + 130)
-    }
-
-    /// How many skills share this skill's row decides how wide its name pill may be.
-    private func labelWidth(for id: String, width: CGFloat) -> CGFloat {
-        let d = depths()
-        let inRow = graph.skills.filter { d[$0.id] == d[id] }.count
-        return min(150, max(96, width / CGFloat(max(inRow, 1)) - 22))
-    }
-
-    private func positions(height: CGFloat) -> [String: CGPoint] {
-        let d = depths()
-        let layers = (d.values.max() ?? 0) + 1
-        _ = layers
-        var seen: [Int: Int] = [:]
-        var result: [String: CGPoint] = [:]
-        for skill in graph.skills {
-            let level = d[skill.id] ?? 0
-            let k = seen[level, default: 0]; seen[level] = k + 1
-            let inLayer = graph.skills.filter { d[$0.id] == level }.count
-            let x: CGFloat = inLayer == 1 ? (level % 2 == 0 ? 0.5 : (level % 4 == 1 ? 0.30 : 0.66)) : (inLayer == 2 ? (k == 0 ? 0.27 : 0.73) : 0.2 + 0.6 * CGFloat(k) / CGFloat(inLayer - 1))   // rows of two or three spread across the width so their labels never overlap
-            result[skill.id] = CGPoint(x: x, y: (height - 110 - CGFloat(level) * 150) / height)
-        }
-        return result
-    }
+    /// 1 at the default text size; the layout measures every name against it, so the largest size still fits.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     private func petal(for id: String) -> Color {
         Theme.petal(for: id, in: graph)
@@ -68,19 +24,25 @@ struct MeadowScene: View {
         ZStack(alignment: .top) {
             MeadowSky(topInset: topInset, bottomInset: bottomInset)
             GeometryReader { geo in
-                let height = sceneHeight(viewport: geo.size.height - topInset - bottomInset)
-                let size = CGSize(width: geo.size.width, height: height)
-                let positions = self.positions(height: height)
+                let viewport = geo.size.height - topInset - bottomInset
+                let layout = MapLayout.make(names: graph.skills.map(\.kidName), width: geo.size.width, textScale: textScale)
+                // A tall screen keeps the trail at the bottom of the scene, where the first flower starts.
+                let lift = max(0, viewport - layout.size.height)
+                let size = CGSize(width: geo.size.width, height: max(viewport, layout.size.height))
                 let today = graph.todaySkill(for: profile, now: AppClock.now)?.id
+                let todayY = today.flatMap { id in graph.skills.firstIndex { $0.id == id } }.map { layout.stops[$0].base.y + lift } ?? size.height / 2
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        ZStack {
-                            paths(in: size, positions: positions)
+                        ZStack(alignment: .topLeading) {
+                            SandTrail(points: layout.stops.map { CGPoint(x: $0.base.x, y: $0.base.y + lift) })
                             ForEach(graph.skills) { skill in
-                                if let p = positions[skill.id] {
+                                if let index = graph.skills.firstIndex(where: { $0.id == skill.id }) {
+                                    let stop = layout.stops[index]
+                                    let height = stop.label.maxY - stop.art.minY
                                     FlowerNode(skill: skill, state: graph.state(of: skill.id, in: profile), petal: petal(for: skill.id), isToday: today == skill.id, grew: grew.contains(skill.id),
-                                               labelWidth: labelWidth(for: skill.id, width: size.width))
-                                        .position(x: size.width * p.x, y: size.height * p.y)
+                                               labelWidth: layout.labelWidth)
+                                        .frame(width: layout.labelWidth, height: height, alignment: .top)
+                                        .position(x: stop.base.x, y: stop.art.minY + lift + height / 2)
                                 }
                             }
                             Text("More to grow").roundedFont(13, .semibold).foregroundColor(Theme.muted)
@@ -92,7 +54,7 @@ struct MeadowScene: View {
                         // A 1 pt anchor at today's flower: a positioned view fills the whole scene, so it cannot be scrolled to.
                         .background(alignment: .top) {
                             VStack(spacing: 0) {
-                                Color.clear.frame(height: max(0, size.height * (today.flatMap { positions[$0]?.y } ?? 0.5)))
+                                Color.clear.frame(height: max(0, todayY))
                                 Color.clear.frame(height: 1).id("today-anchor")
                                 Spacer(minLength: 0)
                             }
@@ -102,36 +64,47 @@ struct MeadowScene: View {
                         .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("scene-bottom") }
                     }
                     // Open on today's flower, so the track can be long and the kid still lands in the right place.
-                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height) }
+                    .onAppear { scrollToStart(proxy, today: today, viewport: geo.size.height, sceneHeight: size.height, todayY: todayY) }
                     // The card under the meadow can change height (large text, a wrapped chip): centre today's flower in what is still visible.
-                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height) }
+                    .onChange(of: bottomInset) { _ in scrollToStart(proxy, today: today, viewport: geo.size.height, sceneHeight: size.height, todayY: todayY) }
                 }
             }
         }
     }
 
-    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat) {
+    private func scrollToStart(_ proxy: ScrollViewProxy, today: String?, viewport: CGFloat, sceneHeight: CGFloat, todayY: CGFloat) {
         let edge = LaunchOptions.current.meadowScroll
         if edge == "top" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-top", anchor: .top) } }
         else if edge == "bottom" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("scene-bottom", anchor: .bottom) } }
         else if today != nil {
             // The visible band runs from under the controls to the top of the card, so its middle is not the screen's middle.
+            // The flower's art stands above its base and its name below, so the anchor sits a little under the base.
             let y = viewport > 0 ? (topInset + viewport - bottomInset) / 2 / viewport : 0.5
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { proxy.scrollTo("today-anchor", anchor: UnitPoint(x: 0.5, y: min(max(y, 0.2), 0.8))) }
         }
     }
+}
 
-    /// Stepping stones between a skill and each of its prerequisites. Forks and joins follow the skill graph.
-    private func paths(in size: CGSize, positions: [String: CGPoint]) -> some View {
-        ForEach(graph.skills) { skill in
-            ForEach(skill.prerequisites, id: \.self) { pre in
-                if let a = positions[pre], let b = positions[skill.id] {
-                    let done = graph.state(of: pre, in: profile).countsAsPassed
-                    StepStones(from: CGPoint(x: size.width * a.x, y: size.height * a.y - 12),
-                               to: CGPoint(x: size.width * b.x, y: size.height * b.y - 12), done: done)
-                }
-            }
+/// One sand path, a smooth wave through every flower's soil bed. It is one stroke, so it cannot scatter or cross itself.
+struct SandTrail: View {
+    var points: [CGPoint]
+    private var wave: Path {
+        var p = Path()
+        guard let first = points.first else { return p }
+        p.move(to: first)
+        for (a, b) in zip(points, points.dropFirst()) {
+            let mid = (a.y + b.y) / 2
+            p.addCurve(to: b, control1: CGPoint(x: a.x, y: mid), control2: CGPoint(x: b.x, y: mid))
         }
+        return p
+    }
+    var body: some View {
+        ZStack {
+            wave.stroke(Theme.sandEdge, style: StrokeStyle(lineWidth: 26, lineCap: .round, lineJoin: .round)).offset(y: 2)
+            wave.stroke(Theme.sand, style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
+            wave.stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).offset(x: -3, y: -1)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -217,32 +190,8 @@ struct GrassTuft: View {
     }
 }
 
-/// Stepping stones along a bowed path: each a soft stone with a lit top and a small shadow. Passed paths are warmer.
-struct StepStones: View {
-    var from: CGPoint
-    var to: CGPoint
-    var done: Bool
-    var body: some View {
-        let mid = CGPoint(x: (from.x + to.x) / 2 + (to.x > from.x ? -28 : 28), y: (from.y + to.y) / 2)
-        ForEach(1..<7, id: \.self) { i in
-            let t = CGFloat(i) / 7
-            let x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * mid.x + t * t * to.x
-            let y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * mid.y + t * t * to.y
-            let wide: CGFloat = 22 + CGFloat(i % 3) * 3
-            ZStack {
-                Ellipse().fill(Theme.stoneEdge.opacity(0.55)).frame(width: wide, height: 14).offset(y: 3)
-                Ellipse().fill(LinearGradient(colors: [.white.opacity(0.7), done ? Theme.stoneDone : Theme.stone], startPoint: .top, endPoint: .bottom))
-                    .frame(width: wide, height: 14)
-                    .overlay(Ellipse().strokeBorder(LinearGradient(colors: [.white.opacity(0.9), .clear], startPoint: .top, endPoint: .center), lineWidth: 2))
-                    .shadow(color: Theme.stoneEdge.opacity(0.5), radius: 2, y: 2)
-            }
-            .rotationEffect(.degrees(Double((i * 37) % 17) - 8))
-            .position(x: x, y: y)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
+/// A flower on its soil bed, with its name on a plant marker in front. Every flower names itself in full ink in every
+/// state, so a seed is as readable as a bloom; today's name is green under the existing tab.
 struct FlowerNode: View {
     let skill: Skill
     let state: SkillState
@@ -250,8 +199,8 @@ struct FlowerNode: View {
     let isToday: Bool
     /// True when this skill grew a stage in the session or placement that just finished.
     var grew = false
-    /// Widest the name pill may be: narrower when three skills share a row, so labels never collide.
-    var labelWidth: CGFloat = 150
+    /// Widest the marker may be, from the map layout, which has measured every name against the screen.
+    var labelWidth: CGFloat = 126
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pop: CGFloat = 1
 
@@ -259,19 +208,20 @@ struct FlowerNode: View {
     private var phase: Double { Double(skill.id.utf8.reduce(0) { ($0 * 31 + Int($1)) % 97 }) / 97 }
 
     var body: some View {
-        VStack(spacing: 4) {
-            if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).claySurface(Capsule(), fill: Theme.green, shade: Theme.greenEdge, lift: 0.3, rim: 1.5) }
-            FlowerArt(state: state, petal: petal, phase: phase).frame(width: 74, height: 96)
-                .scaleEffect(pop, anchor: .bottom)
-            // Only today's flower wears its name; the others stay clean and say theirs on a tap.
-            if isToday {
-                // Three lines: in the narrowest pill (three flowers in a row on an iPhone SE at the largest text size),
-                // "Hundreds, tens and ones" needs all three, and two cut it to "tens and o…" even at the smallest scale.
-                Text(skill.kidName).roundedFont(14, .heavy).foregroundColor(Theme.ink)
-                    .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85).frame(maxWidth: labelWidth)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .claySurface(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous), fill: Theme.paper, shade: Theme.stoneEdge, lift: 0.4, rim: 2)
+        VStack(spacing: 0) {
+            // The tab's room is always kept, so a flower never moves when it becomes today's.
+            ZStack {
+                if isToday { Text("today").roundedFont(13, .heavy).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 3).claySurface(Capsule(), fill: Theme.green, shade: Theme.greenEdge, lift: 0.3, rim: 1.5) }
             }
+            .frame(height: MapLayout.tabHeight, alignment: .bottom)
+            ZStack(alignment: .bottom) {
+                SoilBed()
+                FlowerArt(state: state, petal: petal, phase: phase, onBed: true)
+                    .scaleEffect(pop, anchor: .bottom)
+            }
+            .frame(width: 84, height: MapLayout.artSize.height, alignment: .bottom)
+            marker
+                .padding(.top, MapLayout.markerDrop)
         }
         // A flower that grew while the kid was away pops once when the meadow comes back; with Reduce Motion it just shows.
         // Switching kids passes no growth, so it pops nothing.
@@ -280,7 +230,9 @@ struct FlowerNode: View {
             pop = 0.88
             withAnimation(Motion.pop.delay(Motion.popDelay)) { pop = 1 }
         }
+        .contentShape(Rectangle())
         .onTapGesture { Speaker.shared.say(skill.kidName) }
+        // The marker's name is part of this one element, so VoiceOver says it once.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(skill.kidName)
         .accessibilityValue(state.rawValue)
@@ -291,6 +243,33 @@ struct FlowerNode: View {
         #if DEBUG
         .overlay(alignment: .topLeading) { if grew { Color.clear.frame(width: 1, height: 1).accessibilityIdentifier("popped-\(skill.id)") } }   // lets UI tests see which flowers pop
         #endif
+    }
+
+    /// A paper tag on a short stake pushed into the bed. The same ink in every state: a later flower is not dimmed.
+    private var marker: some View {
+        Text(skill.kidName).roundedFont(MapLayout.nameSize, .heavy).foregroundColor(isToday ? Theme.green : Theme.ink)
+            .multilineTextAlignment(.center).lineLimit(MapLayout.nameLines).minimumScaleFactor(0.85)
+            .padding(.horizontal, MapLayout.labelPad.width).padding(.vertical, MapLayout.labelPad.height)
+            .frame(maxWidth: labelWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .claySurface(RoundedRectangle(cornerRadius: Theme.sceneRadius, style: .continuous), fill: Theme.paper, shade: Theme.soil, lift: 0.4, rim: 2)
+            .background(alignment: .top) {
+                Capsule().fill(Theme.soilDark).frame(width: 6, height: 20).offset(y: -12)
+            }
+    }
+}
+
+/// The ground every flower stands on, the same whatever it has grown to.
+struct SoilBed: View {
+    var body: some View {
+        ZStack {
+            Ellipse().fill(Theme.soilDark).frame(width: 84, height: 28).offset(y: 2)
+            Ellipse().fill(LinearGradient(colors: [Theme.soil, Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: 82, height: 26)
+            Ellipse().fill(Color.white.opacity(0.22)).frame(width: 40, height: 6).offset(x: -10, y: -6)
+        }
+        .frame(width: 84, height: 30)
+        .offset(y: 13)
+        .accessibilityHidden(true)
     }
 }
 
@@ -311,6 +290,8 @@ struct FlowerArt: View {
     let state: SkillState
     let petal: Color
     var phase: Double = 0
+    /// True on the meadow, where a soil bed already lies under every flower: the sprout and the seed then draw no ground of their own.
+    var onBed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var swayed = false
 
@@ -410,7 +391,7 @@ struct FlowerArt: View {
             Capsule().fill(Theme.leafDark).frame(width: 4, height: 26)
             leaf(tilt: -35, dx: -10, dy: -24, size: 1.25)
             leaf(tilt: 35, dx: 11, dy: -26, size: 1.25)
-            Ellipse().fill(Theme.soil).frame(width: 34, height: 12).offset(y: 5)
+            if !onBed { Ellipse().fill(Theme.soil).frame(width: 34, height: 12).offset(y: 5) }
         }
         .offset(y: -4)
     }
@@ -418,10 +399,12 @@ struct FlowerArt: View {
     /// A seed under a low mound of soil.
     private var seed: some View {
         ZStack(alignment: .bottom) {
-            Ellipse().fill(Theme.soilDark).frame(width: 62, height: 22).offset(y: 6)
-            Ellipse().fill(LinearGradient(colors: [Theme.soil, Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: 60, height: 22)
-            Ellipse().fill(Color.white.opacity(0.25)).frame(width: 26, height: 6).offset(x: -8, y: -12)
-            Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 7, height: 14).offset(y: -12)
+            // On the bed the seed's mound is a small hump, so the bed reads as the ground and the mound as the seed.
+            let wide: CGFloat = onBed ? 34 : 60, deep: CGFloat = onBed ? 14 : 22
+            Ellipse().fill(Theme.soilDark).frame(width: wide + 2, height: deep).offset(y: onBed ? 2 : 6)
+            Ellipse().fill(LinearGradient(colors: [Theme.soil, Theme.soilDark], startPoint: .top, endPoint: .bottom)).frame(width: wide, height: deep)
+            Ellipse().fill(Color.white.opacity(0.25)).frame(width: wide * 0.43, height: 6).offset(x: -wide * 0.13, y: -deep * 0.55)
+            Capsule().fill(Color(red: 0.61, green: 0.76, blue: 0.54)).frame(width: 7, height: 14).offset(y: -deep * 0.55)
         }.offset(y: -4)
     }
 

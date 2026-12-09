@@ -101,6 +101,24 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(app.buttons["flower-count20"].firstMatch.label, "Counting", "a flower that is not today's keeps its spoken name")
     }
 
+    /// MDW-99: the captain saw names only on finished flowers; every mound, grown or not, wears its name on a marker in full ink.
+    /// A finished, today's and a later flower each draw their own name, read from the pixels the way a kid would read it.
+    func testEveryFlowerWearsItsNameWhateverItHasGrownTo() {
+        launch(["-uitest-passed", "5"])   // the sixth skill, sub10, is today's flower
+        XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 5))
+        let cardTop = app.otherElements["dayCardTop"].frame.minY
+        for (id, name, state) in [("add10", "Adding to 10", "passedAlone"), ("sub10", "Taking away", "current"), ("add20", "Adding to 20", nil)]   // a later flower: seed or unchecked, either way unlit {
+            let flower = app.buttons["flower-\(id)"].firstMatch
+            XCTAssertTrue(flower.waitForExistence(timeout: 5), id)
+            let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: flower)
+            XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 3), .completed, "\(id) is in view")
+            if let state { XCTAssertEqual(flower.value as? String, state, id) }
+            XCTAssertLessThan(flower.frame.maxY, cardTop, "\(name)'s marker ends above the day card")
+            let drawn = ScreenText.lines(in: flower, of: app).joined(separator: " ")
+            XCTAssertTrue(drawn.hasSuffix(name), "\(name) is drawn on its marker; read: \(drawn)")
+        }
+    }
+
     /// Guards a bug fix: on an iPhone SE at the largest text size, today's flower pill cut its longest name to "tens and o…".
     /// It shares a row with two other flowers, so its pill is the narrowest; the whole name must show and stay above the day card.
     /// It catches the cut only at SE width: on a wider phone such as the iPhone 17 Pro, two lines held the name at a smaller scale.
