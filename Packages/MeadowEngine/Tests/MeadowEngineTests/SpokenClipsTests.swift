@@ -40,6 +40,11 @@ final class SpokenClipsTests: XCTestCase {
         XCTAssertEqual(listed, FixedLines.all(), "scripts/voice/lines.txt is out of date; regenerate it")
     }
 
+    /// Speaker looks up one sentence at a time, so a multi-sentence entry would ship a clip that nothing plays.
+    func testEveryFixedLineIsOneSentence() {
+        for entry in FixedLines.all() { XCTAssertEqual(SpeechText.sentences(entry), [entry], entry) }
+    }
+
     func testEveryStageScreenSentenceIsFixedAndSplitsCleanly() {
         let text = FixedLines.stageText(title: FixedLines.placementDoneTitle(recheck: false), line: FixedLines.placementDoneLine(recheck: false))
         XCTAssertEqual(SpeechText.sentences(text), ["Great start!", "Thanks for showing me.", "Your first day is waiting."])
@@ -48,7 +53,7 @@ final class SpokenClipsTests: XCTestCase {
 
     func testTheEngineFallbackLinesAndPlacementLinesHaveClips() {
         for line in [FixedLines.stepSlipFallback, FixedLines.teachSlipFallback, FixedLines.placementIntroLine, FixedLines.placementDoneLine(recheck: true),
-                     FixedLines.restartLine, FixedLines.restartTitle + ".", FixedLines.welcomeTitle + ".", FixedLines.placementIntroTitle(recheck: true) + "."] {
+                     FixedLines.welcomeTitle + ".", FixedLines.placementIntroTitle(recheck: true) + "."] {
             for sentence in SpeechText.sentences(line) { XCTAssertNotNil(clips.file(for: sentence), sentence) }
         }
     }

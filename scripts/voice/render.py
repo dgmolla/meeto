@@ -27,7 +27,7 @@ CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo-asr-fp16"
-# A clip too short to time (under PACE_MIN_WORDS words) is slowed by this much, about what the longer clips needed.
+# A clip too short to time (under PACE_MIN_WORDS words) cannot be paced from its length, so every take is slowed by this fixed amount.
 SHORT_CLIP_TEMPO = 0.72
 # Stretching speech much below this smears it. A take that would need more is made again; the last take may go down to FLOOR_TEMPO.
 GOOD_TEMPO = 0.8
@@ -105,7 +105,7 @@ def main() -> int:
             tempo = PACE_TARGET / pace_wpm(text, length(raw)) if timed else SHORT_CLIP_TEMPO
             tempo = min(1.0, tempo)
             last = take == args.max_takes - 1
-            if tempo < (FLOOR_TEMPO if last else GOOD_TEMPO):
+            if timed and tempo < (FLOOR_TEMPO if last else GOOD_TEMPO):
                 note = f"take {take} needs tempo {tempo:.2f}"; print("  " + note, flush=True); raw.unlink(); continue
             tempo = max(FLOOR_TEMPO, tempo)
             stretch(raw, slow, tempo)

@@ -106,13 +106,11 @@ Look at the whole picture, then choose.
 Look how far you've come!
 Making 10
 Meadow is a quiet place where your math grows, one flower at a time.
-Meadow needs a fresh start.
 More or less
 No hints and no red marks.
 Now you.
 Ones first.
 Parts of 5
-Please close Meadow and open it again.
 Point to each group.
 Point to each part of the picture.
 Put both groups together and count all.
@@ -167,6 +165,7 @@ Then count the tall sticks in both numbers.
 Then take away and count what is left.
 Then take away the ones, and then the tens.
 Then take away the tens.
+Then try yours again.
 There are no tens to trade.
 There is no wrong way to do it.
 These empty spots are what is missing.
@@ -195,7 +194,7 @@ Trade a ten for ten ones.
 Trade first.
 Trade ten ones for a new ten.
 Trade ten tens for a new hundred.
-Watch one together first. Then try yours again.
+Watch one together first.
 We are taking dots away.
 We want to put both groups together.
 What about the dots left over?

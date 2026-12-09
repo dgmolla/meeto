@@ -13,7 +13,7 @@ public enum FixedLines {
         "Let's work on \(skill). \(count) problems today. When you finish them, you're done."
     }
 
-    // The stage screens (welcome, placement, restart) read their title and then their line.
+    // The stage screens (welcome, placement) read their title and then their line.
     public static let welcomeTitle = "meadow"
     public static func placementIntroTitle(recheck: Bool) -> String { recheck ? "Let's see how far you've come" : "Let's see where you are" }
     public static let placementIntroLine = "Show me what you know. No hints and no red marks. Some will be easy."
@@ -21,6 +21,7 @@ public enum FixedLines {
     public static func placementDoneLine(recheck: Bool) -> String {
         recheck ? "Thanks for showing me. See you at the next session." : "Thanks for showing me. Your first day is waiting."
     }
+    // The restart screen is silent, so these two lines have no clips.
     public static let restartTitle = "Meadow needs a fresh start"
     public static let restartLine = "Please close Meadow and open it again."
 
@@ -77,13 +78,12 @@ public enum FixedLines {
         out.formUnion(SpeechText.sentences(handoff(name: "@")).filter { !$0.contains("@") })
         out.formUnion(graph.skills.flatMap { fixedSentences(in: sessionIntro(skill: $0.kidName, count: 0)) }.filter { !$0.hasPrefix("0") })
         out.formUnion(graph.skills.map(\.kidName))
-        out.insert(ScriptedFallbackPolicy.workedExampleLine)
+        out.formUnion(fixedSentences(in: ScriptedFallbackPolicy.workedExampleLine))
         for recheck in [false, true] {
             out.formUnion(fixedSentences(in: stageText(title: placementIntroTitle(recheck: recheck), line: placementIntroLine)))
             out.formUnion(fixedSentences(in: stageText(title: placementDoneTitle(recheck: recheck), line: placementDoneLine(recheck: recheck))))
         }
         out.formUnion(fixedSentences(in: stageText(title: welcomeTitle, line: welcome)))
-        out.formUnion(fixedSentences(in: stageText(title: restartTitle, line: restartLine)))
         out.formUnion(fixedSentences(in: stepSlipFallback)); out.formUnion(fixedSentences(in: teachSlipFallback))
         out.formUnion(SlipLines.bundled.lines.filter { !($0.reviewed ?? "").isEmpty }.flatMap { fixedSentences(in: $0.text) })
         out.formUnion(sweep(seeds: seeds, graph: graph))

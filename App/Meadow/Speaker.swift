@@ -65,8 +65,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     private var generation = 0
     private var currentUtterance: AVSpeechUtterance?
 
-    /// One sentence at a time, each in Bee's recorded voice when a clip exists and in the phone's voice when not, with a short
-    /// pause after each so a line breathes instead of running on.
+    /// One sentence at a time with a short pause after each so a line breathes instead of running on. Clips play only when the
+    /// recorded voice is on and every sentence has one; otherwise the phone's voice reads the whole line.
     func say(_ text: String) {
         let parts = clips.segments(for: text, recorded: recordedVoice)
         guard enabled, !parts.isEmpty else { return }
@@ -95,8 +95,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         case .clip(let sentence, let file):
             if let url = clips.url(forFile: file), let p = try? AVAudioPlayer(contentsOf: url) {
                 p.delegate = self
-                player = p
-                if p.play() { log.info("clip \(file, privacy: .public)"); return }
+                if p.play() { player = p; log.info("clip \(file, privacy: .public)"); return }
             }
             // A clip that will not play must not leave Bee silent.
             speakWithPhoneVoice(sentence, gen)

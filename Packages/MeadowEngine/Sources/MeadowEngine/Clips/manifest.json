@@ -758,13 +758,6 @@
    "tempo": 0.81,
    "wpm": 139
   },
-  "Meadow needs a fresh start.": {
-   "file": "7109169eb8ea.m4a",
-   "seconds": 2.33,
-   "take": 0,
-   "tempo": 0.87,
-   "wpm": 138
-  },
   "More or less": {
    "file": "7642060338dc.m4a",
    "seconds": 1.87,
@@ -799,13 +792,6 @@
    "take": 7,
    "tempo": 0.72,
    "wpm": 104
-  },
-  "Please close Meadow and open it again.": {
-   "file": "536b5e3c1e62.m4a",
-   "seconds": 3.19,
-   "take": 0,
-   "tempo": 0.86,
-   "wpm": 139
   },
   "Point to each group.": {
    "file": "65f28a8dc5de.m4a",
@@ -1185,6 +1171,13 @@
    "tempo": 0.82,
    "wpm": 138
   },
+  "Then try yours again.": {
+   "file": "6dc36b63d8e7.m4a",
+   "seconds": 1.88,
+   "take": 0,
+   "tempo": 0.99,
+   "wpm": 140
+  },
   "There are no tens to trade.": {
    "file": "abc21529768f.m4a",
    "seconds": 2.79,
@@ -1381,12 +1374,12 @@
    "tempo": 0.85,
    "wpm": 139
   },
-  "Watch one together first. Then try yours again.": {
-   "file": "6d3154ba7302.m4a",
-   "seconds": 3.79,
+  "Watch one together first.": {
+   "file": "ed58d33003ec.m4a",
+   "seconds": 1.92,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 132
+   "wpm": 137
   },
   "We are taking dots away.": {
    "file": "5c120aad429b.m4a",
