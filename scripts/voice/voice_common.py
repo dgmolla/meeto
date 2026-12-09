@@ -4,7 +4,13 @@ import re
 
 # The voice Bee has: the "bright friend" designed voice, cloned from a short reference so every clip sounds like one person.
 VOICE_NAME = "bright-friend"
-SETTINGS_VERSION = 1
+SETTINGS_VERSION = 3
+
+# Bee speaks at a child's pace: the plan's target is 130 to 145 words a minute. A clip of PACE_MIN_WORDS words or more must land
+# inside PACE_BAND; one or two words are too brief to time. render.py slows each clip toward PACE_TARGET and check.py rejects one outside the band.
+PACE_TARGET = 140
+PACE_BAND = (115, 165)
+PACE_MIN_WORDS = 4
 
 _ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -33,3 +39,21 @@ def normalise(text: str) -> str:
 def clip_id(text: str) -> str:
     """A stable file name for a line: the same words always give the same name, a reworded line gets a new one."""
     return hashlib.sha1(" ".join(text.split()).encode("utf-8")).hexdigest()[:12]
+
+
+def word_count(text: str) -> int:
+    return len(normalise(text).split())
+
+
+# Every clip carries this much silence around its speech (render.py's trim), which is not counted as speaking time.
+CLIP_PADDING_SECONDS = 0.16
+
+
+def pace_wpm(text: str, clip_seconds: float) -> float:
+    """Words a minute over the clip's speaking time. Whisper's word timings are too coarse to time a four-word clip."""
+    speech = clip_seconds - CLIP_PADDING_SECONDS
+    return 60.0 * word_count(text) / speech if speech > 0 else 0.0
+
+
+def in_band(text: str, wpm: float) -> bool:
+    return word_count(text) < PACE_MIN_WORDS or PACE_BAND[0] <= wpm <= PACE_BAND[1]

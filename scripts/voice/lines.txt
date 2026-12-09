@@ -54,6 +54,7 @@ Do not add the places.
 Do we add or take away?
 Each flat is a group of one hundred.
 Each stick is a group of ten.
+Great start!
 Hi!
 How do they go together?
 How many altogether?
@@ -72,7 +73,9 @@ If not, what could you trade?
 Keep going along the first row, a dot at a time.
 Keep going into the next row.
 Let's look at the objects together.
+Let's look at this one together.
 Let's look first.
+Let's see how far you've come.
 Let's see where you are.
 Let's work on Adding big numbers.
 Let's work on Adding with a new ten.
@@ -93,26 +96,34 @@ Look at the blocks.
 Look at the dots taken away.
 Look at the empty spots.
 Look at the first group.
+Look at the lit part of the picture, then try again.
 Look at the minus sign.
 Look at the ones.
 Look at the plus sign.
 Look at the tens.
 Look at the two groups of dots.
 Look at the whole picture, then choose.
+Look how far you've come!
 Making 10
 Meadow is a quiet place where your math grows, one flower at a time.
+Meadow needs a fresh start.
 More or less
+No hints and no red marks.
 Now you.
 Ones first.
 Parts of 5
+Please close Meadow and open it again.
 Point to each group.
 Point to each part of the picture.
 Put both groups together and count all.
 Put the places together.
 Put the two counts together.
 Say the tens first, then the ones.
+See you at the next session.
+Show me what you know.
 Some are taken away.
 Some dots are taken away.
+Some will be easy.
 Start at the first group's number and count on, a dot at a time.
 Start with all the dots and take them away a dot at a time.
 Take away and count the little dots again, slowly.
@@ -127,6 +138,7 @@ Taking away with a trade
 Tap each object once and say the next number as you go.
 Tens and ones
 Tens next.
+Thanks for showing me.
 That adds the numbers.
 That group has fewer.
 That group has more.
@@ -217,6 +229,8 @@ You filled the group, but stopped.
 You took the small number from the big one.
 You traded, but forgot the tens go down by one.
 You were just one away.
+Your first day is waiting.
 Your hundreds were just one away.
 Your ones were just one away.
 Your tens were just one away.
+meadow.

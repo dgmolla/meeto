@@ -74,6 +74,7 @@ struct RootView: View {
         }
         .onAppear {
             Speaker.shared.enabled = !options.silent
+            Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive || options.recordedVoice
             book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {
@@ -307,7 +308,7 @@ struct HomeView: View {
 
     /// The lessons could not load (not expected): a calm screen with the way to the grown-up area.
     private var unavailable: some View {
-        StageScreen(title: "Meadow needs a fresh start", titleID: "unavailableTitle", line: startError ?? "Please close Meadow and open it again.",
+        StageScreen(title: FixedLines.restartTitle, titleID: "unavailableTitle", line: startError ?? FixedLines.restartLine,
                     lineID: "unavailableLine", speaks: false) {
             GuideView(size: 110)
         } foot: {

@@ -37,10 +37,17 @@ public struct SpokenClips: Equatable {
         Bundle.module.url(forResource: (file as NSString).deletingPathExtension, withExtension: (file as NSString).pathExtension, subdirectory: Self.folder)
     }
 
-    /// A line as parts in order: each sentence with a clip plays it, any other is left to the phone's voice.
-    public func segments(for text: String) -> [SpeechSegment] {
-        SpeechText.sentences(text).map { sentence in
-            file(for: sentence).map { SpeechSegment.clip(sentence: sentence, file: $0) } ?? .text(sentence)
-        }
+    /// Whether Bee's recorded voice is what children hear. The captain chose that Bee takes over all at once, once numbers and
+    /// nicknames are recorded too, so until the parts that add them are in, the clips ship but the phone voice still speaks.
+    /// The part that completes the numbers and names switches this on.
+    public static let recordedVoiceIsLive = false
+
+    /// A line as parts in order. One voice speaks a whole line: it plays Bee's clips only when every sentence has one, and
+    /// otherwise the phone voice reads every sentence. With `recorded` off nothing plays from a clip.
+    public func segments(for text: String, recorded: Bool = SpokenClips.recordedVoiceIsLive) -> [SpeechSegment] {
+        let sentences = SpeechText.sentences(text)
+        let files = sentences.map { file(for: $0) }
+        guard recorded, !files.isEmpty, !files.contains(where: { $0 == nil }) else { return sentences.map(SpeechSegment.text) }
+        return zip(sentences, files).map { SpeechSegment.clip(sentence: $0, file: $1!) }
     }
 }

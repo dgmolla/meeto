@@ -4,7 +4,7 @@ import UIKit
 import MeadowEngine
 
 /// Speaks tutor and prompt lines aloud, because pre-readers cannot read well.
-/// A sentence with a recorded clip plays Bee's voice from the app. Any other sentence is read by on-device text-to-speech,
+/// Once Bee's recorded voice is live, a line whose every sentence has a clip plays them; any other line is read by on-device text-to-speech,
 /// using the best English voice installed (premium and enhanced voices are the family's download in iOS Settings; the system
 /// default voice is used only when no English voice is installed). Nothing is fetched or generated on the phone.
 /// The audio session is active only while speaking, so other audio is not ducked for the whole app lifetime.
@@ -55,6 +55,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     var onSpeakingChange: ((Bool) -> Void)?
 
     private let clips = SpokenClips.bundled
+    /// Plays Bee's clips instead of the phone voice; see `SpokenClips.recordedVoiceIsLive`.
+    var recordedVoice = SpokenClips.recordedVoiceIsLive
     private let log = Logger(subsystem: "com.dgmolla.meadow", category: "speaker")
     private var player: AVAudioPlayer?
     private var segments: [SpeechSegment] = []
@@ -66,7 +68,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// One sentence at a time, each in Bee's recorded voice when a clip exists and in the phone's voice when not, with a short
     /// pause after each so a line breathes instead of running on.
     func say(_ text: String) {
-        let parts = clips.segments(for: text)
+        let parts = clips.segments(for: text, recorded: recordedVoice)
         guard enabled, !parts.isEmpty else { return }
         onSpeakingChange?(true)
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
@@ -85,7 +87,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         guard gen == generation else { return }
         guard next < segments.count else {
             onSpeakingChange?(false)
-            release(synth)
+            release(gen)
             return
         }
         let segment = segments[next]; next += 1
@@ -130,10 +132,11 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         if utterance === currentUtterance { currentUtterance = nil; finishedSegment() }
     }
 
-    /// Deactivate once nothing is speaking, so other audio is not left ducked.
-    private func release(_ synthesizer: AVSpeechSynthesizer) {
-        DispatchQueue.main.async {
-            if !synthesizer.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    /// Deactivate once nothing is speaking, so other audio is not left ducked. A line that began in the meantime owns the session.
+    private func release(_ gen: Int) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, gen == self.generation, self.player == nil, !self.synth.isSpeaking else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 }

@@ -62,10 +62,6 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
     /// What Bee says after the second hint: the line that opens the walkthrough.
     static let workedExampleLine = "Watch one together first. Then try yours again."
 
-    /// Every problem kind the hints are written for.
-    static let kinds = ["countObjects", "compareMore", "compareLess", "addWithin10", "addMakeTen", "subtractWithin10", "subtractWithin20",
-                        "tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit", "add3", "sub3", "add2", "add2Regroup", "sub2", "sub2Regroup", "fillTo"]
-
     private func script(for item: Item) -> Script { Self.script(forKind: item.kind) }
 
     static func script(forKind kind: String) -> Script {

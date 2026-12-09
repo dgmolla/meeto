@@ -32,21 +32,42 @@ final class SpokenClipsTests: XCTestCase {
     func testRenderScriptListMatchesTheFixedLines() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/voice/lines.txt")
+        // `MEADOW_WRITE_LINES=1 swift test --filter testRenderScriptListMatchesTheFixedLines` rewrites the list after Bee's words change.
+        if ProcessInfo.processInfo.environment["MEADOW_WRITE_LINES"] != nil {
+            try (FixedLines.all().joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
         let listed = try String(contentsOf: url).split(separator: "\n").map(String.init)
         XCTAssertEqual(listed, FixedLines.all(), "scripts/voice/lines.txt is out of date; regenerate it")
     }
 
+    func testEveryStageScreenSentenceIsFixedAndSplitsCleanly() {
+        let text = FixedLines.stageText(title: FixedLines.placementDoneTitle(recheck: false), line: FixedLines.placementDoneLine(recheck: false))
+        XCTAssertEqual(SpeechText.sentences(text), ["Great start!", "Thanks for showing me.", "Your first day is waiting."])
+        XCTAssertEqual(SpeechText.sentences(FixedLines.stageText(title: "meadow", line: "Hi!")), ["meadow.", "Hi!"])
+    }
+
+    func testTheEngineFallbackLinesAndPlacementLinesHaveClips() {
+        for line in [FixedLines.stepSlipFallback, FixedLines.teachSlipFallback, FixedLines.placementIntroLine, FixedLines.placementDoneLine(recheck: true),
+                     FixedLines.restartLine, FixedLines.restartTitle + ".", FixedLines.welcomeTitle + ".", FixedLines.placementIntroTitle(recheck: true) + "."] {
+            for sentence in SpeechText.sentences(line) { XCTAssertNotNil(clips.file(for: sentence), sentence) }
+        }
+    }
+
     func testTheWelcomeLinePlaysAsThreeClips() {
-        let parts = clips.segments(for: FixedLines.welcome)
+        let parts = clips.segments(for: FixedLines.welcome, recorded: true)
         XCTAssertEqual(parts.count, 3)
         XCTAssertTrue(parts.allSatisfy { if case .clip = $0 { return true } else { return false } })
     }
 
-    func testASentenceWithANumberIsLeftToThePhoneVoice() {
-        let parts = clips.segments(for: "How many altogether? 3 plus 4.")
-        guard parts.count == 2, case .clip(let sentence, _) = parts[0] else { return XCTFail("\(parts)") }
-        XCTAssertEqual(sentence, "How many altogether?")
-        XCTAssertEqual(parts[1], .text("3 plus 4."))
+    func testOneVoiceSpeaksALineSoANumberSentenceSendsTheWholeLineToThePhoneVoice() {
+        let parts = clips.segments(for: "How many altogether? 3 plus 4.", recorded: true)
+        XCTAssertEqual(parts, [.text("How many altogether?"), .text("3 plus 4.")])
+    }
+
+    func testALineWithEverySentenceRecordedPlaysClipsOnlyWhenTheRecordedVoiceIsOn() {
+        XCTAssertEqual(clips.segments(for: FixedLines.welcome, recorded: false).count, 3)
+        XCTAssertTrue(clips.segments(for: FixedLines.welcome, recorded: false).allSatisfy { if case .text = $0 { return true } else { return false } })
+        XCTAssertTrue(clips.segments(for: FixedLines.welcome, recorded: true).allSatisfy { if case .clip = $0 { return true } else { return false } })
     }
 
     func testClipLookupIgnoresExtraSpaces() {
@@ -56,6 +77,6 @@ final class SpokenClipsTests: XCTestCase {
     }
 
     func testNoClipsMeansEveryPartIsText() {
-        XCTAssertEqual(SpokenClips(voice: "", clips: [:]).segments(for: "One. Two."), [.text("One."), .text("Two.")])
+        XCTAssertEqual(SpokenClips(voice: "", clips: [:]).segments(for: "One. Two.", recorded: true), [.text("One."), .text("Two.")])
     }
 }

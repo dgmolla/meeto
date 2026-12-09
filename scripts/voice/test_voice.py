@@ -36,15 +36,30 @@ class Compare(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
+    def run_compare(self, lines, clips, heard, length):
+        return check.compare(lines, clips, lambda p: heard[p.name], lambda p: length[p.name])
+
     def test_a_clip_that_says_another_word_is_reported(self):
         clips = {"Count the dots.": {"file": "a.m4a"}, "Your math grows.": {"file": "b.m4a"}}
-        heard = {"a.m4a": "Count the dots.", "b.m4a": "Your mouth grows."}
-        problems = check.compare(list(clips), clips, lambda p: heard[p.name])
+        problems = self.run_compare(list(clips), clips, {"a.m4a": "Count the dots.", "b.m4a": "Your mouth grows."}, {"a.m4a": 2.0, "b.m4a": 2.0})
         self.assertEqual(problems, ["differs: wanted 'Your math grows.', heard 'Your mouth grows.'"])
+
+    def test_a_clip_read_too_fast_is_reported_and_a_two_word_clip_is_not_timed(self):
+        text = "Count the little dots again, one at a time."  # 9 words
+        clips = {text: {"file": "a.m4a"}, "Tens next.": {"file": "b.m4a"}}
+        heard = {"a.m4a": text, "b.m4a": "Tens next."}
+        fast = self.run_compare(list(clips), clips, heard, {"a.m4a": 2.66, "b.m4a": 0.3})  # 9 words in 2.5 s of speech: 216 a minute
+        self.assertEqual(len(fast), 1); self.assertIn("pace 216", fast[0])
+        self.assertEqual(self.run_compare(list(clips), clips, heard, {"a.m4a": 4.06, "b.m4a": 0.3}), [])  # 138 a minute
+
+    def test_a_four_word_clip_is_timed(self):
+        clips = {"Look at the tens.": {"file": "a.m4a"}}
+        problems = self.run_compare(list(clips), clips, {"a.m4a": "Look at the tens."}, {"a.m4a": 0.95})  # 4 words in 0.79 s: 304 a minute
+        self.assertEqual(len(problems), 1)
 
     def test_missing_clip_missing_file_and_stray_clip_are_reported(self):
         clips = {"Old line.": {"file": "a.m4a"}, "Gone.": {"file": "nope.m4a"}}
-        problems = check.compare(["New line.", "Gone."], clips, lambda p: "Old line.")
+        problems = self.run_compare(["New line.", "Gone."], clips, {"a.m4a": "Old line."}, {"a.m4a": 1.0})
         self.assertEqual(sorted(problems), ["missing file nope.m4a: Gone.", "no clip: New line.", "no line: Old line."])
 
 
