@@ -3,8 +3,15 @@ import MeadowEngine
 
 /// A page a grown-up tab can push. Each carries a kid's id, so a page always reads the kid's current state from the book.
 enum GrownUpRoute: Hashable {
-    case kid(String), plan(String), weekly(String), monthly(String), summary(String)
+    case kid(String), weekly(String), monthly(String), summary(String)
+
+    var kidID: String {
+        switch self { case .kid(let id), .weekly(let id), .monthly(let id), .summary(let id): return id }
+    }
 }
+
+/// The daily plan editor opens as a sheet, so an edit in progress survives a tab change underneath it.
+private struct PlanSheet: Identifiable { let id: String }
 
 enum GrownUpTab: Hashable, CaseIterable {
     case today, progress, plan, family
@@ -21,6 +28,9 @@ struct GrownUpShell: View {
 
     @State private var tab: GrownUpTab = .today
     @State private var paths: [GrownUpTab: [GrownUpRoute]] = [:]
+    @State private var planSheet: PlanSheet?
+    /// The kid the Progress and Plan tabs show; one choice for both.
+    @State private var shownKid: String?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -31,6 +41,17 @@ struct GrownUpShell: View {
             }
         }
         .tint(Theme.greenEdge)
+        .sheet(item: $planSheet) { target in
+            if let kid = kid(target.id) {
+                PlanEditorView(profile: kid) { plan in
+                    var p = kid
+                    p.saveParentPlan(plan, now: AppClock.now)
+                    change(p)
+                    notifier.requestPermission()
+                    planSheet = nil
+                } onCancel: { planSheet = nil }
+            }
+        }
     }
 
     private func title(_ t: GrownUpTab) -> String {
@@ -62,9 +83,9 @@ struct GrownUpShell: View {
         case .today:
             TodayTab(book: book, done: done, open: { push(.today)(.kid($0)) })
         case .progress:
-            ProgressTab(book: book, done: done, open: push(.progress))
+            ProgressTab(book: book, shown: $shownKid, done: done, open: push(.progress))
         case .plan:
-            PlanTab(book: book, done: done, open: push(.plan))
+            PlanTab(book: book, shown: $shownKid, done: done, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
         case .family:
             FamilyTab(book: $book, done: done, onSave: onSave, open: { push(.family)(.kid($0)) })
         }
@@ -75,18 +96,10 @@ struct GrownUpShell: View {
         case .kid(let id):
             if let kid = kid(id) {
                 ParentKidView(profile: kid, notifier: notifier, onChange: { change($0) }, onRemove: { removed in
-                    try? book.remove(id: removed.id); onSave(); paths[t] = []
-                }, push: push(t), onClose: pop(t))
-            }
-        case .plan(let id):
-            if let kid = kid(id) {
-                PlanEditorView(profile: kid) { plan in
-                    var p = kid
-                    p.saveParentPlan(plan, now: AppClock.now)
-                    change(p)
-                    notifier.requestPermission()
-                    pop(t)()
-                } onCancel: { pop(t)() }
+                    // A page for this kid may be open in any tab; none may be left showing nothing.
+                    paths = paths.mapValues { $0.filter { $0.kidID != removed.id } }
+                    try? book.remove(id: removed.id); onSave()
+                }, push: push(t), editPlan: { planSheet = PlanSheet(id: $0) }, onClose: pop(t))
             }
         case .weekly(let id):
             if let kid = kid(id) { WeeklyReportView(profile: kid, onClose: pop(t)) }
@@ -129,46 +142,69 @@ struct TodayTab: View {
     }
 }
 
-/// Each kid's reports, one tap from the tab bar.
+/// Chips to pick whose pages a tab shows. Only with more than one kid; it scrolls sideways where the names do not fit.
+struct KidSwitcher: View {
+    var kids: [ChildProfile]
+    @Binding var shown: String?
+
+    var body: some View {
+        if kids.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(kids.enumerated()), id: \.element.id) { index, kid in
+                        let chosen = kid.id == selected
+                        Button { shown = kid.id } label: {
+                            Text(kid.nickname).roundedFont(16, .heavy).fixedSize()
+                                .padding(.horizontal, 16).frame(minWidth: 44, minHeight: 44)
+                                .foregroundColor(chosen ? .white : Theme.ink)
+                                .background(Capsule().fill(chosen ? Theme.green : Theme.paper))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(kid.nickname)
+                        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityIdentifier("switch-\(kid.nickname)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    var selected: String? { kids.contains { $0.id == shown } ? shown : kids.first?.id }
+}
+
+extension Array where Element == ChildProfile {
+    func chosen(_ shown: String?) -> ChildProfile? { first { $0.id == shown } ?? first }
+}
+
+/// One kid's reports, one tap from the tab bar.
 struct ProgressTab: View {
     var book: ProfileBook
+    @Binding var shown: String?
     var done: BarItem
     var open: (GrownUpRoute) -> Void
 
     var body: some View {
         GrownUpPage(title: "Progress", titleID: "progressTitle", leading: nil, trailing: done) {
-            ForEach(book.profiles) { p in
-                SettingsGroup(header: p.nickname, footer: p.id == book.profiles.last?.id ? "On this device only. No account, and nothing leaves this device." : nil) {
-                    SettingsRow(title: "This week", chevron: true, id: "progress-weekly-\(p.nickname)") { open(.weekly(p.id)) }
-                    RowDivider()
-                    SettingsRow(title: "This month", chevron: true, id: "progress-monthly-\(p.nickname)") { open(.monthly(p.id)) }
-                    RowDivider()
-                    if p.placement != nil {
-                        SettingsRow(title: "Where \(p.nickname) starts", chevron: true, id: "progress-summary-\(p.nickname)") { open(.summary(p.id)) }
-                    } else {
-                        SettingsRow(title: "Placement not done yet")
-                    }
-                }
-            }
+            KidSwitcher(kids: book.profiles, shown: $shown)
+            if let kid = book.profiles.chosen(shown) { KidReportsGroup(profile: kid, push: open) }
         }
     }
 }
 
-/// Each kid's daily plan, one tap from the tab bar.
+/// One kid's daily plan and rest day, one tap from the tab bar.
 struct PlanTab: View {
     var book: ProfileBook
+    @Binding var shown: String?
     var done: BarItem
-    var open: (GrownUpRoute) -> Void
+    var onChange: (ChildProfile) -> Void
+    var editPlan: (String) -> Void
 
     var body: some View {
         GrownUpPage(title: "Plan", titleID: "planTabTitle", leading: nil, trailing: done) {
-            ForEach(book.profiles) { p in
-                SettingsGroup(header: p.nickname) {
-                    SettingsRow(title: "Daily plan",
-                                value: p.loop.setUp ? "By \(p.loop.plan.deadline.on(AppClock.now).formatted(date: .omitted, time: .shortened))" : "Not set up",
-                                chevron: true, id: "plan-open-\(p.nickname)") { open(.plan(p.id)) }
-                }
-            }
+            KidSwitcher(kids: book.profiles, shown: $shown)
+            if let kid = book.profiles.chosen(shown) { KidPlanGroup(profile: kid, onChange: onChange, editPlan: { editPlan(kid.id) }) }
         }
     }
 }

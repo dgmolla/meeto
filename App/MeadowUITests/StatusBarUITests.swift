@@ -30,9 +30,9 @@ final class StatusBarUITests: XCTestCase {
         assertScrollsBelowStatusBar(page: "gateTitle", end: "gateChoice-3", mayFit: true, picture: "home-gate")
         FirstRun.passGate(app)
         assertScrollsBelowStatusBar(page: "todayTitle", end: "open-Aaliyah-Rose", mayFit: true, picture: "today")
-        for (tab, page, end, picture) in [("Progress", "progressTitle", "progress-monthly-Aaliyah-Rose", "progress"),
-                                          ("Plan", "planTabTitle", "plan-open-Aaliyah-Rose", "plan"),
-                                          ("Family", "familyTitle", "privacyNote", "family")] {
+        for (tab, page, end, picture) in [("Progress", "progressTitle", "summary-Maya", "progress"),
+                                          ("Plan", "planTabTitle", "rest-Maya", "plan"),
+                                          ("Family", "manageTitle", "privacyNote", "family")] {
             app.tabBars.buttons[tab].tap()
             assertScrollsBelowStatusBar(page: page, end: end, picture: picture)
         }

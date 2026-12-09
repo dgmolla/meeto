@@ -96,8 +96,8 @@ final class ProfilesTests: XCTestCase {
         }
     }
 
-    /// The ask: the grown-up side is four tabs, and a page opened from one pushes onto that tab, so Back returns to the
-    /// page it came from. The old sheets stacked on each other with no way back but Done.
+    /// The ask: the grown-up side is four tabs, and a report opened from one pushes onto that tab, so Back returns to the
+    /// page it came from. The daily plan editor stays a sheet, as the approved plan says.
     func testFourTabsAndPagesPushInsteadOfStackingSheets() {
         launch(noProfiles: false)
         app.buttons["homeGrownUps"].tap()
@@ -105,14 +105,15 @@ final class ProfilesTests: XCTestCase {
         for name in ["Today", "Progress", "Plan", "Family"] { XCTAssertTrue(app.tabBars.buttons[name].exists, "\(name) tab") }
         openTab("Progress")
         XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 3))
-        app.buttons["progress-weekly-Maya"].tap()
+        app.buttons["openWeekly"].tap()
         XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.tabBars.buttons["Family"].exists, "a pushed page keeps the tab bar, which a sheet would cover")
+        XCTAssertTrue(app.tabBars.buttons["Family"].isHittable, "a pushed page leaves the tab bar usable; a sheet would cover it")
         app.buttons["weeklyDone"].tap()
         XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 3), "Back returns to the page it came from")
         openTab("Plan")
-        app.buttons["plan-open-Maya"].tap()
+        app.buttons["openPlan"].tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.tabBars.buttons["Family"].isHittable, "the plan editor is a sheet over the tabs")
         app.buttons["planCancel"].tap()
         XCTAssertTrue(app.staticTexts["planTabTitle"].waitForExistence(timeout: 3))
         openTab("Today")
@@ -124,6 +125,43 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 3), "the kid page is still under the report")
         app.buttons["kidPageBack"].tap()
         XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 3))
+    }
+
+    /// Progress and Plan show one kid at a time, picked with a switcher.
+    func testProgressAndPlanShowTheKidPickedWithTheSwitcher() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        addKid("Leo")
+        openTab("Progress")
+        XCTAssertTrue(app.buttons["switch-Leo"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["summary-Maya"].exists || app.staticTexts["Placement not done yet"].exists)
+        app.buttons["switch-Leo"].tap()
+        XCTAssertTrue(app.staticTexts["Placement not done yet"].waitForExistence(timeout: 3), "Leo has no placement yet")
+        XCTAssertFalse(app.buttons["summary-Maya"].exists)
+        openTab("Plan")
+        XCTAssertTrue(app.buttons["rest-Leo"].waitForExistence(timeout: 3), "the pick carries over to the Plan tab")
+    }
+
+    /// Guards a review finding: removing a kid cleared only the current tab, and a page for that kid open in another tab
+    /// became an empty page with no Back.
+    func testRemovingAKidLeavesNoEmptyPageInAnotherTab() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        addKid("Leo")
+        openTab("Today")
+        app.buttons["open-Leo"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 3))
+        openTab("Family")
+        app.buttons["family-open-Leo"].tap()
+        XCTAssertTrue(app.buttons["remove-Leo"].waitForExistence(timeout: 3))
+        app.buttons["remove-Leo"].tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 3), "Family is back on its first page")
+        openTab("Today")
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 3), "Today is back on its first page, not an empty one")
+        XCTAssertFalse(app.buttons["open-Leo"].exists)
     }
 
     func testThreeKidsIsTheMaximumAndTheKidCanPickWhoIsPlaying() {

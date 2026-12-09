@@ -14,7 +14,7 @@ struct FamilyTab: View {
     @State private var error: String?
 
     var body: some View {
-        GrownUpPage(title: "Family", titleID: "familyTitle", leading: nil, trailing: done) {
+        GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
             SettingsGroup(header: "Kids on this device",
                           footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in

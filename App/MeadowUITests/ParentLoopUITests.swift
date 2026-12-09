@@ -281,7 +281,7 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["adjustText"].waitForExistence(timeout: 5)); shot("pl4-two-misses")
     }
 
-    /// Review screenshots of all eight grown-up screens. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    /// Review screenshots of the grown-up screens, the four tabs and a page pushed from Progress. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureGrownUpPagesForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -305,6 +305,17 @@ final class ParentLoopUITests: XCTestCase {
         app.buttons["monthlyDone"].tap()
         app.buttons["summary-Maya"].tap(); XCTAssertTrue(app.staticTexts["summaryTitle"].waitForExistence(timeout: 5)); shot("g8-start")
         app.buttons["summaryDone"].tap()
+        app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5)); shot("t1-today")
+        app.tabBars.buttons["Progress"].tap()
+        XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 5)); shot("t2-progress")
+        app.buttons["openWeekly"].tap()
+        XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5)); shot("t2b-progress-week-pushed")
+        app.buttons["weeklyDone"].tap()
+        app.tabBars.buttons["Plan"].tap()
+        XCTAssertTrue(app.staticTexts["planTabTitle"].waitForExistence(timeout: 5)); shot("t3-plan")
+        app.tabBars.buttons["Family"].tap()
+        XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 5)); shot("t4-family")
         launch(hour: 20)
         openMayaPage(); setUpPlan(reward: "")
         XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5)); shot("g4-kid-not-yet")
