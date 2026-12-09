@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS(.v16), .macOS(.v13)],
     products: [.library(name: "MeadowEngine", targets: ["MeadowEngine"])],
     targets: [
-        .target(name: "MeadowEngine", resources: [.process("Resources")]),
+        .target(name: "MeadowEngine", resources: [.process("Resources"), .copy("Clips")]),
         .testTarget(name: "MeadowEngineTests", dependencies: ["MeadowEngine"]),
     ]
 )

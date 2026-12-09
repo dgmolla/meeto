@@ -1,13 +1,14 @@
 import AVFoundation
+import os
 import UIKit
 import MeadowEngine
 
 /// Speaks tutor and prompt lines aloud, because pre-readers cannot read well.
-/// Audio is on-device text-to-speech in v0, using the best English voice installed (premium and enhanced voices are
-/// the family's download in iOS Settings; the system default voice is used only when no English voice is installed).
-/// The audio source for later is open (see the architecture doc).
+/// A sentence with a recorded clip plays Bee's voice from the app. Any other sentence is read by on-device text-to-speech,
+/// using the best English voice installed (premium and enhanced voices are the family's download in iOS Settings; the system
+/// default voice is used only when no English voice is installed). Nothing is fetched or generated on the phone.
 /// The audio session is active only while speaking, so other audio is not ducked for the whole app lifetime.
-final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     static let shared = Speaker()
     private let synth = AVSpeechSynthesizer()
     var enabled = true
@@ -52,35 +53,82 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     /// Told when Bee starts speaking a line and when its last sentence ends, whoever asked for it (a tutor line or the
     /// problem's speaker button). A line cut off by another one never reports the end. The session uses it to time how long a child looks.
     var onSpeakingChange: ((Bool) -> Void)?
-    private var lastUtterance: AVSpeechUtterance?
 
+    private let clips = SpokenClips.bundled
+    private let log = Logger(subsystem: "com.dgmolla.meadow", category: "speaker")
+    private var player: AVAudioPlayer?
+    private var segments: [SpeechSegment] = []
+    private var next = 0
+    /// Bumped by every new line, so a clip or utterance that ends after being cut off cannot move the line that replaced it.
+    private var generation = 0
+    private var currentUtterance: AVSpeechUtterance?
+
+    /// One sentence at a time, each in Bee's recorded voice when a clip exists and in the phone's voice when not, with a short
+    /// pause after each so a line breathes instead of running on.
     func say(_ text: String) {
-        let sentences = SpeechText.sentences(text)
-        guard enabled, !sentences.isEmpty else { return }
+        let parts = clips.segments(for: text)
+        guard enabled, !parts.isEmpty else { return }
         onSpeakingChange?(true)
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
+        player?.stop(); player = nil
         synth.stopSpeaking(at: .immediate)
-        // One utterance per sentence with a short pause after each, so a line breathes instead of running on.
-        for (i, sentence) in sentences.enumerated() {
-            let u = AVSpeechUtterance(string: sentence)
-            u.voice = voice
-            u.rate = 0.48   // just under the system default of 0.5
-            u.pitchMultiplier = 1.03
-            if i == 0 { u.preUtteranceDelay = 0.1 }
-            if i < sentences.count - 1 { u.postUtteranceDelay = 0.2 }
-            lastUtterance = u
-            synth.speak(u)
+        currentUtterance = nil
+        generation += 1
+        segments = parts; next = 0
+        advance(generation)
+    }
+
+    private func advance(_ gen: Int) {
+        guard gen == generation else { return }
+        guard next < segments.count else {
+            onSpeakingChange?(false)
+            release(synth)
+            return
+        }
+        let segment = segments[next]; next += 1
+        switch segment {
+        case .clip(let sentence, let file):
+            if let url = clips.url(forFile: file), let p = try? AVAudioPlayer(contentsOf: url) {
+                p.delegate = self
+                player = p
+                if p.play() { log.info("clip \(file, privacy: .public)"); return }
+            }
+            // A clip that will not play must not leave Bee silent.
+            speakWithPhoneVoice(sentence, gen)
+        case .text(let sentence):
+            speakWithPhoneVoice(sentence, gen)
         }
     }
 
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        if utterance === lastUtterance { DispatchQueue.main.async { [weak self] in self?.onSpeakingChange?(false) } }
-        release(synthesizer)
+    private func speakWithPhoneVoice(_ sentence: String, _ gen: Int) {
+        let u = AVSpeechUtterance(string: sentence)
+        log.info("phone voice")
+        u.voice = voice
+        u.rate = 0.48   // just under the system default of 0.5
+        u.pitchMultiplier = 1.03
+        u.preUtteranceDelay = next == 1 ? 0.1 : 0
+        currentUtterance = u
+        synth.speak(u)
     }
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { release(synthesizer) }
+
+    private func finishedSegment() {
+        let gen = generation
+        let more = next < segments.count
+        DispatchQueue.main.asyncAfter(deadline: .now() + (more ? 0.2 : 0)) { [weak self] in self?.advance(gen) }
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        guard player === self.player else { return }
+        self.player = nil
+        finishedSegment()
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        if utterance === currentUtterance { currentUtterance = nil; finishedSegment() }
+    }
 
     /// Deactivate once nothing is speaking, so other audio is not left ducked.
     private func release(_ synthesizer: AVSpeechSynthesizer) {

@@ -57,17 +57,26 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
     /// `lines` are the reviewed lines for a tap's slip. Without one for this tap the two lines per kind below speak.
     public init(lines: SlipLines = .bundled) { self.lines = lines }
 
-    private struct Script { let first: String; let second: String; let chips: [String] }
+    struct Script { let first: String; let second: String; let chips: [String] }
 
-    private func script(for item: Item) -> Script {
-        switch item.kind {
+    /// What Bee says after the second hint: the line that opens the walkthrough.
+    static let workedExampleLine = "Watch one together first. Then try yours again."
+
+    /// Every problem kind the hints are written for.
+    static let kinds = ["countObjects", "compareMore", "compareLess", "addWithin10", "addMakeTen", "subtractWithin10", "subtractWithin20",
+                        "tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit", "add3", "sub3", "add2", "add2Regroup", "sub2", "sub2Regroup", "fillTo"]
+
+    private func script(for item: Item) -> Script { Self.script(forKind: item.kind) }
+
+    static func script(forKind kind: String) -> Script {
+        switch kind {
         case "countObjects":
             return Script(
                 first: "Let's look at the objects together. Can you tap them one at a time?",
                 second: "Tap each object once and say the next number as you go. Where do you stop?",
                 chips: ["Let me count", "I'm not sure"])
         case "compareMore", "compareLess":
-            let more = item.kind == "compareMore"
+            let more = kind == "compareMore"
             return Script(
                 first: more ? "Look at both groups of dots. Point to each group. Which looks bigger?" : "Look at both groups of dots. Point to each group. Which looks smaller?",
                 second: more ? "Count the first group out loud, then count the second group. Which count got bigger?" : "Count the first group out loud, then count the second group. Which count stayed smaller?",
@@ -88,16 +97,16 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
                 second: "Start with all the dots and take them away a dot at a time. Count what is left.",
                 chips: ["Let me count", "I'm not sure"])
         case "tensDigit", "onesDigit":
-            let tens = item.kind == "tensDigit"
+            let tens = kind == "tensDigit"
             return Script(
                 first: tens ? "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the tens?" : "Look at the blocks. The tall sticks are tens and the little dots are ones. Which do you count to find the ones?",
                 second: tens ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time.",
                 chips: ["Let me count", "I'm not sure"])
         case "hundredsDigit", "tens3Digit", "ones3Digit":
-            let word = item.kind == "hundredsDigit" ? "hundreds" : (item.kind == "tens3Digit" ? "tens" : "ones")
+            let word = kind == "hundredsDigit" ? "hundreds" : (kind == "tens3Digit" ? "tens" : "ones")
             return Script(
                 first: "Look at the blocks. The big flats are hundreds, the tall sticks are tens and the little dots are ones. Which do you count to find the \(word)?",
-                second: item.kind == "hundredsDigit" ? "Count only the big flats, a flat at a time. Each flat is a group of one hundred." : (item.kind == "tens3Digit" ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time."),
+                second: kind == "hundredsDigit" ? "Count only the big flats, a flat at a time. Each flat is a group of one hundred." : (kind == "tens3Digit" ? "Count only the tall sticks, a stick at a time. Each stick is a group of ten." : "Count only the little dots, a dot at a time."),
                 chips: ["Let me count", "I'm not sure"])
         case "add3":
             return Script(
@@ -149,7 +158,7 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
         case 1: return TutorTurn(kind: .question, text: s.second, chips: ["Show me how to count", s.chips[1]])
         default:
             // The worked-example rung is a walkthrough: steps with a highlight each, over a nearby example. No numbers in the text.
-            return TutorTurn(kind: .workedExample, text: "Watch one together first. Then try yours again.", chips: ["Try again"],
+            return TutorTurn(kind: .workedExample, text: Self.workedExampleLine, chips: ["Try again"],
                              walkthrough: WorkedExample.steps(for: context.nearbyExample), example: context.nearbyExample)
         }
     }
