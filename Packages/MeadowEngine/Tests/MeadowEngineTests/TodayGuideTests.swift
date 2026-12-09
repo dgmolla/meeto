@@ -53,7 +53,7 @@ final class TodayGuideTests: XCTestCase {
         var p = kid()
         p.loop.missedDays = [Rewards.dayKey(Calendar.current.date(byAdding: .day, value: -1, to: late)!)]
         var guide = p.todayGuide(graph: try graph(), now: late)
-        XCTAssertTrue(guide.isOpen); XCTAssertEqual(guide.say, ParentScripts.adjust); XCTAssertEqual(guide.action, "Choose one."); XCTAssertFalse(guide.smallerGoal)
+        XCTAssertTrue(guide.isOpen); XCTAssertEqual(guide.say, ParentScripts.adjust); XCTAssertEqual(guide.action, "Maya has missed two days in a row. Another reminder probably will not help.", "the card says why the choices changed"); XCTAssertFalse(guide.smallerGoal)
         p.makeGoalSmallerForAWeek(now: late)
         guide = p.todayGuide(graph: try graph(), now: late)
         XCTAssertTrue(guide.smallerGoal); XCTAssertNil(guide.action)
@@ -70,6 +70,12 @@ final class TodayGuideTests: XCTestCase {
         XCTAssertEqual(guide.minutes, 12, "only today's sessions")
         XCTAssertTrue(guide.sayIsWarm); XCTAssertEqual(guide.say, ParentScripts.warm[0]); XCTAssertNil(guide.action)
         XCTAssertNotNil(guide.tip, "a done day keeps the how-to-help line, closed by default in the app")
+    }
+
+    func testAFinishedDayWithNoSentenceKeptForTodayShowsNoSentence() throws {
+        var p = kid(); _ = p.rewards.finishSession(on: now)
+        p.loop.lastDoneDay = "2026-12-01"; p.loop.lastDoneSentence = "an older day's sentence"
+        XCTAssertNil(p.todayGuide(graph: try graph(), now: now).doneSentence, "the fallback would only repeat Done today")
     }
 
     func testRestDayAsksNothingAndSaysNothing() throws {

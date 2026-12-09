@@ -38,7 +38,9 @@ public extension ChildProfile {
             g.action = "Nothing to do yet. Sit nearby when \(nickname) starts, and let them do the work."
             g.say = ParentScripts.start; g.tip = tip
         case .done(let sentence):
-            g.say = ParentScripts.warm[0]; g.sayIsWarm = true; g.tip = tip; g.doneSentence = sentence
+            g.say = ParentScripts.warm[0]; g.sayIsWarm = true; g.tip = tip
+            // Without a sentence kept for today the status falls back to "Done for today.", which only repeats the row's title.
+            if loop.lastDoneDay == today { g.doneSentence = sentence }
             let minutes = sessionLog.filter { $0.day == today }.reduce(0) { $0 + $1.minutes }
             g.minutes = minutes > 0 ? minutes : nil
         case .restDay, .movedToTomorrow:
@@ -50,7 +52,7 @@ public extension ChildProfile {
         case .adjust(let suggestion):
             g.isOpen = true; g.say = suggestion.script; g.tip = tip
             g.smallerGoal = smallerGoalActive(now: now)
-            g.action = g.smallerGoal ? nil : "Choose one."
+            g.action = g.smallerGoal ? nil : suggestion.text
         }
         return g
     }

@@ -153,6 +153,7 @@ final class ParentLoopUITests: XCTestCase {
         app.buttons["\(nums[0] * nums[1])"].tap()
         XCTAssertTrue(app.buttons["today-adjustSmaller-Maya"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["today-adjustTime-Maya"].exists)
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("missed two days in a row"), "the card says why")
         XCTAssertFalse(app.buttons["today-miss-nudge-Maya"].exists, "no third alert that reads like the first two")
         app.buttons["today-adjustSmaller-Maya"].tap()
         XCTAssertTrue(app.staticTexts["today-adjustTaken-Maya"].waitForExistence(timeout: 3))
