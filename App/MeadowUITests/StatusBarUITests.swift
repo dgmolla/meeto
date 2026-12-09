@@ -29,7 +29,14 @@ final class StatusBarUITests: XCTestCase {
         app.buttons["homeGrownUps"].tap()
         assertScrollsBelowStatusBar(page: "gateTitle", end: "gateChoice-3", mayFit: true, picture: "home-gate")
         FirstRun.passGate(app)
-        assertScrollsBelowStatusBar(page: "manageTitle", end: "privacyNote", picture: "kids-on-this-device")
+        assertScrollsBelowStatusBar(page: "todayTitle", end: "open-Aaliyah-Rose", mayFit: true, picture: "today")
+        for (tab, page, end, picture) in [("Progress", "progressTitle", "summary-Maya", "progress"),
+                                          ("Plan", "planTabTitle", "rest-Maya", "plan"),
+                                          ("Family", "manageTitle", "privacyNote", "family")] {
+            app.tabBars.buttons[tab].tap()
+            assertScrollsBelowStatusBar(page: page, end: end, picture: picture)
+        }
+        app.tabBars.buttons["Today"].tap()
         app.buttons["open-Maya"].tap()
         assertScrollsBelowStatusBar(page: "kidPageTitle", end: "remove-Maya", picture: "kid-page")
         // `end` is the last thing each page scrolls to; the bar's `close` button never scrolls.

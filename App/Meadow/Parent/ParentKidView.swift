@@ -3,18 +3,17 @@ import MeadowEngine
 
 /// One kid's grown-up page: today's state with the miss card and its four actions, the daily plan,
 /// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
+/// It sits in a tab's navigation stack and pushes the reports and the summary onto it; the plan editor is a sheet.
 struct ParentKidView: View {
-    @State var profile: ChildProfile
+    /// Read fresh from the book on every change, so what the plan sheet or another tab changes shows here.
+    var profile: ChildProfile
     var notifier: LocalNotifier
     var onChange: (ChildProfile) -> Void
-    var onRecheck: (ChildProfile) -> Void = { _ in }
     var onRemove: (ChildProfile) -> Void = { _ in }
+    var push: (GrownUpRoute) -> Void
+    var editPlan: (String) -> Void
     var onClose: () -> Void
 
-    @State private var editingPlan = false
-    @State private var showSummary = false
-    @State private var showWeekly = false
-    @State private var showMonthly = false
     @State private var confirmRemove = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var now: Date { AppClock.now }
@@ -24,26 +23,14 @@ struct ParentKidView: View {
                     leading: BarItem(label: "Grown-ups", id: "kidPageBack", systemImage: "chevron.left", action: onClose), trailing: nil) {
             todayCard
             lastSessionGroup
-            planGroup
-            reportsGroup
+            KidPlanGroup(profile: profile, onChange: onChange, editPlan: { editPlan(profile.id) })
+            KidReportsGroup(profile: profile, push: push)
             // A grown-up's destructive choice, in the system's red, with a confirmation; a kid never reaches this page.
             SettingsGroup {
                 SettingsRow(title: "Remove \(profile.nickname)…", titleColor: .red, id: "remove-\(profile.nickname)") { confirmRemove = true }
             }
         }
         .onAppear { apply { $0.reconcileLoop(now: now) } }
-        .sheet(isPresented: $editingPlan) {
-            PlanEditorView(profile: profile) { plan in
-                apply { $0.saveParentPlan(plan, now: now) }
-                notifier.requestPermission()
-                editingPlan = false
-            } onCancel: { editingPlan = false }
-        }
-        .sheet(isPresented: $showWeekly) { WeeklyReportView(profile: profile) { showWeekly = false } }
-        .sheet(isPresented: $showMonthly) {
-            MonthlyReportView(profile: profile, onRecheck: { showMonthly = false; onRecheck(profile) }) { showMonthly = false }
-        }
-        .sheet(isPresented: $showSummary) { PlacementSummaryView(profile: profile) { showSummary = false } }
         // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
         .alert("Remove \(profile.nickname)?", isPresented: $confirmRemove) {
             Button("Cancel", role: .cancel) {}
@@ -56,43 +43,7 @@ struct ParentKidView: View {
     private func apply(_ change: (inout ChildProfile) -> Void) {
         var p = profile
         change(&p)
-        profile = p
         onChange(p)
-    }
-
-    private var planGroup: some View {
-        SettingsGroup(header: "Plan") {
-            SettingsRow(title: "Daily plan", value: profile.loop.setUp ? "By \(profile.loop.plan.deadline.on(now).formatted(date: .omitted, time: .shortened))" : "Not set up",
-                        chevron: true, id: "openPlan") { editingPlan = true }
-            RowDivider()
-            // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
-            if profile.rewards.hasRestDay(now) {
-                SettingsText(text: "Rest day today. The streak stays safe, and a session still earns its rewards.", id: "restGranted-\(profile.nickname)", weight: .medium)
-                    .foregroundColor(Theme.muted)
-            } else {
-                SettingsRow(title: "Give \(profile.nickname) a rest day today", titleColor: Theme.greenEdge, id: "rest-\(profile.nickname)") {
-                    apply { $0.rewards.grantRestDay(now) }
-                }
-            }
-        }
-    }
-
-    private var reportsGroup: some View {
-        SettingsGroup(header: "Reports", footer: "On this device only. No account, and nothing leaves this device.", footerID: "onDeviceOnly") {
-            if WeeklyReport.isReportDay(now) {
-                SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
-                RowDivider()
-            }
-            SettingsRow(title: "This week", chevron: true, id: "openWeekly") { showWeekly = true }
-            RowDivider()
-            SettingsRow(title: "This month", chevron: true, id: "openMonthly") { showMonthly = true }
-            RowDivider()
-            if profile.placement != nil {
-                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { showSummary = true }
-            } else {
-                SettingsRow(title: "Placement not done yet")
-            }
-        }
     }
 
     /// The one-sentence close of the last session, for the grown-up; the kid's close screen carries no copy addressed to a grown-up.
@@ -137,7 +88,7 @@ struct ParentKidView: View {
                 Text("Try one of these").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
                 Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
                     .buttonStyle(FlatActionStyle(primary: true)).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
-                Button(suggestion.options[1]) { editingPlan = true }
+                Button(suggestion.options[1]) { editPlan(profile.id) }
                     .buttonStyle(FlatActionStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustTime")
                 if profile.smallerGoalActive(now: now) {
                     Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
@@ -168,8 +119,8 @@ struct ParentKidView: View {
         }
     }
 
-    /// The four choices as a 2 by 2 grid at the standard text sizes and a stack at the accessibility sizes. This page is a
-    /// sheet, so it gets no text size cap, and two columns would break words such as "tomorrow" there.
+    /// The four choices as a 2 by 2 grid at the standard text sizes and a stack at the accessibility sizes. Two columns
+    /// would break words such as "tomorrow" at the accessibility sizes.
     @ViewBuilder private var missButtons: some View {
         let actions = MissAction.allCases
         if typeSize.isAccessibilitySize {
@@ -197,6 +148,58 @@ struct ParentKidView: View {
 
     private func label(_ a: MissAction) -> String {
         switch a { case .nudge: return "Nudge"; case .restDay: return "Rest day"; case .moveToTomorrow: return "Move to tomorrow"; case .shorterToday: return "Shorter today" }
+    }
+}
+
+/// The daily plan row and a rest day, for one kid. The kid page and the Plan tab both show it.
+struct KidPlanGroup: View {
+    var profile: ChildProfile
+    var onChange: (ChildProfile) -> Void
+    var editPlan: () -> Void
+    private var now: Date { AppClock.now }
+
+    var body: some View {
+        SettingsGroup(header: "Plan") {
+            SettingsRow(title: "Daily plan", value: profile.loop.setUp ? "By \(profile.loop.plan.deadline.on(now).formatted(date: .omitted, time: .shortened))" : "Not set up",
+                        chevron: true, id: "openPlan", action: editPlan)
+            RowDivider()
+            // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
+            if profile.rewards.hasRestDay(now) {
+                SettingsText(text: "Rest day today. The streak stays safe, and a session still earns its rewards.", id: "restGranted-\(profile.nickname)", weight: .medium)
+                    .foregroundColor(Theme.muted)
+            } else {
+                SettingsRow(title: "Give \(profile.nickname) a rest day today", titleColor: Theme.greenEdge, id: "rest-\(profile.nickname)") {
+                    var p = profile
+                    p.rewards.grantRestDay(now)
+                    onChange(p)
+                }
+            }
+        }
+    }
+}
+
+/// The week, the month and the starting page, for one kid. The kid page and the Progress tab both show it.
+struct KidReportsGroup: View {
+    var profile: ChildProfile
+    var push: (GrownUpRoute) -> Void
+    private var now: Date { AppClock.now }
+
+    var body: some View {
+        SettingsGroup(header: "Reports", footer: "On this device only. No account, and nothing leaves this device.", footerID: "onDeviceOnly") {
+            if WeeklyReport.isReportDay(now) {
+                SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
+                RowDivider()
+            }
+            SettingsRow(title: "This week", chevron: true, id: "openWeekly") { push(.weekly(profile.id)) }
+            RowDivider()
+            SettingsRow(title: "This month", chevron: true, id: "openMonthly") { push(.monthly(profile.id)) }
+            RowDivider()
+            if profile.placement != nil {
+                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { push(.summary(profile.id)) }
+            } else {
+                SettingsRow(title: "Placement not done yet")
+            }
+        }
     }
 }
 
@@ -246,7 +249,7 @@ struct PlanEditorView: View {
     }
 
     /// Time pickers never shrink. At the accessibility sizes a title and its pickers no longer fit one line of an iPhone, and
-    /// a row that cannot shrink pushes the whole sheet past both edges of the screen, so there each control goes under its
+    /// a row that cannot shrink pushes the whole page past both edges of the screen, so there each control goes under its
     /// title (typography.md > Consider adjusting your layout at large font sizes). The standard sizes keep side-by-side rows
     /// unless `under` puts the control under its title.
     private func row<C: View>(_ title: String, under: Bool = false, @ViewBuilder _ content: () -> C) -> some View {

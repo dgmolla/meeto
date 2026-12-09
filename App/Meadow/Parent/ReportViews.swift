@@ -10,8 +10,7 @@ struct WeeklyReportView: View {
     var body: some View {
         if let graph {
             let r = WeeklyReport(profile: profile, graph: graph, now: AppClock.now)
-            GrownUpPage(title: "\(r.name)'s week", titleID: "weeklyTitle", leading: nil,
-                        trailing: BarItem(label: "Done", id: "weeklyDone", emphasis: true, action: onClose)) {
+            GrownUpPage(title: "\(r.name)'s week", titleID: "weeklyTitle", leading: BarItem(label: "Back", id: "weeklyDone", systemImage: "chevron.left", action: onClose), trailing: nil) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Done on \(r.daysDone) \(r.daysDone == 1 ? "day" : "days")\(r.restDays > 0 ? ". \(r.restDays) rest \(r.restDays == 1 ? "day" : "days")." : ".")")
                         .roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weeklyDays")
@@ -26,7 +25,7 @@ struct WeeklyReportView: View {
                 Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
             }
         } else {
-            GrownUpPage(title: "This week", titleID: "weeklyTitle", leading: nil, trailing: BarItem(label: "Done", id: "weeklyDone", emphasis: true, action: onClose)) { EmptyView() }
+            GrownUpPage(title: "This week", titleID: "weeklyTitle", leading: BarItem(label: "Back", id: "weeklyDone", systemImage: "chevron.left", action: onClose), trailing: nil) { EmptyView() }
         }
     }
 
@@ -53,8 +52,7 @@ struct MonthlyReportView: View {
     var body: some View {
         if let graph {
             let m = MonthlyReport(profile: profile, graph: graph, now: AppClock.now)
-            GrownUpPage(title: "\(m.name)'s month", titleID: "monthlyTitle", leading: nil,
-                        trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) {
+            GrownUpPage(title: "\(m.name)'s month", titleID: "monthlyTitle", leading: BarItem(label: "Back", id: "monthlyDone", systemImage: "chevron.left", action: onClose), trailing: nil) {
                 skillsFigure(m)
                 section("Compared with their school year (for you only)", levelText(m), id: "monthlyLevel")
                 section("Where \(m.name) started", m.startedOn.map { s in m.startedWith.isEmpty ? s : "\(s). Done alone at the start: \(m.startedWith.joined(separator: ", "))." } ?? "Placement has not been done yet.", id: "monthlyStart")
@@ -65,12 +63,12 @@ struct MonthlyReportView: View {
                 Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("monthlyFooter")
             }
         } else {
-            GrownUpPage(title: "This month", titleID: "monthlyTitle", leading: nil, trailing: BarItem(label: "Done", id: "monthlyDone", emphasis: true, action: onClose)) { EmptyView() }
+            GrownUpPage(title: "This month", titleID: "monthlyTitle", leading: BarItem(label: "Back", id: "monthlyDone", systemImage: "chevron.left", action: onClose), trailing: nil) { EmptyView() }
         }
     }
 
     /// Skills done alone, at the start and now: side by side at the standard text sizes, stacked at the accessibility sizes,
-    /// where this sheet gets no text size cap and one row would wrap its numbers and words mid-word.
+    /// where one row would wrap its numbers and words mid-word.
     @ViewBuilder private func skillsFigure(_ m: MonthlyReport) -> some View {
         let start = figureNumber("\(m.passedAtStart)", "at the start", Theme.muted)
         let now = figureNumber("\(m.passedNow)", "now", Theme.green)
