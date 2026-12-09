@@ -23,10 +23,18 @@ final class ProfilesTests: XCTestCase {
         let tile = app.buttons["\(answer)"]
         XCTAssertTrue(tile.waitForExistence(timeout: 3))
         tile.tap()
-        XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 5), "the right answer opens the grown-up screen")
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5), "the right answer opens the grown-up screen on its Today tab")
+    }
+
+    /// Adding a kid lives on the Family tab; the new kid then shows there, and on Today once that tab is opened.
+    func openTab(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        XCTAssertTrue(tab.waitForExistence(timeout: 3), "the \(name) tab")
+        tab.tap()
     }
 
     func addKid(_ name: String) {
+        openTab("Family")
         XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 3))
         app.buttons["addKid"].tap()
         let field = app.textFields["nicknameField"]
@@ -34,7 +42,7 @@ final class ProfilesTests: XCTestCase {
         field.tap()
         field.typeText(name)
         app.buttons["saveProfile"].tap()
-        XCTAssertTrue(app.buttons["open-\(name)"].waitForExistence(timeout: 3), "\(name) was added")
+        XCTAssertTrue(app.buttons["family-open-\(name)"].waitForExistence(timeout: 3), "\(name) was added")
     }
 
     func testNoKidFirstAddingTheFirstOneNeedsTheGate() {
@@ -56,7 +64,7 @@ final class ProfilesTests: XCTestCase {
             let tile = app.buttons["gateChoice-\(index)"]
             if tile.exists, tile.label != "\(answer)" { tile.tap(); break }
         }
-        XCTAssertFalse(app.staticTexts["manageTitle"].exists)
+        XCTAssertFalse(app.staticTexts["todayTitle"].exists)
         XCTAssertTrue(app.staticTexts["gateTitle"].exists)
     }
 
@@ -66,7 +74,7 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5))
         app.buttons["gateCancel"].tap()
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["manageTitle"].exists)
+        XCTAssertFalse(app.staticTexts["todayTitle"].exists)
     }
 
     /// Guards a bug fix: Cancel on the gate reported a target 21.5 pt tall, though AGENTS.md asks for 44 pt.
@@ -86,6 +94,36 @@ final class ProfilesTests: XCTestCase {
         TapTarget.assertFullTarget(app.buttons["manageDone"], in: app, picture: "kids-on-this-device") {
             app.buttons["homeStart"].waitForExistence(timeout: 3)
         }
+    }
+
+    /// The ask: the grown-up side is four tabs, and a page opened from one pushes onto that tab, so Back returns to the
+    /// page it came from. The old sheets stacked on each other with no way back but Done.
+    func testFourTabsAndPagesPushInsteadOfStackingSheets() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        for name in ["Today", "Progress", "Plan", "Family"] { XCTAssertTrue(app.tabBars.buttons[name].exists, "\(name) tab") }
+        openTab("Progress")
+        XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 3))
+        app.buttons["progress-weekly-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.tabBars.buttons["Family"].exists, "a pushed page keeps the tab bar, which a sheet would cover")
+        app.buttons["weeklyDone"].tap()
+        XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 3), "Back returns to the page it came from")
+        openTab("Plan")
+        app.buttons["plan-open-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 3))
+        app.buttons["planCancel"].tap()
+        XCTAssertTrue(app.staticTexts["planTabTitle"].waitForExistence(timeout: 3))
+        openTab("Today")
+        app.buttons["open-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 3))
+        app.buttons["openWeekly"].tap()
+        XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 3))
+        app.buttons["weeklyDone"].tap()
+        XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 3), "the kid page is still under the report")
+        app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 3))
     }
 
     func testThreeKidsIsTheMaximumAndTheKidCanPickWhoIsPlaying() {
@@ -130,6 +168,7 @@ final class ProfilesTests: XCTestCase {
         passGate()
         addKid("Leo")
         // Remove is on the kid's own page. Canceling the confirmation keeps the kid.
+        openTab("Today")
         app.buttons["open-Leo"].tap()
         XCTAssertTrue(app.buttons["remove-Leo"].waitForExistence(timeout: 3))
         app.buttons["remove-Leo"].tap()
@@ -138,9 +177,11 @@ final class ProfilesTests: XCTestCase {
         // Confirming removes the kid, closes the page and frees the slot.
         app.buttons["remove-Leo"].tap()
         app.alerts.buttons["Remove"].tap()
-        XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 3), "back on the tab's first page")
         XCTAssertFalse(app.buttons["open-Leo"].exists)
-        XCTAssertTrue(app.buttons["addKid"].exists)
+        openTab("Family")
+        XCTAssertTrue(app.buttons["addKid"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["family-open-Leo"].exists)
     }
 
     /// Guards a bug fix: at the largest text size on an iPhone SE the kid row read "M…" and broke a word across lines.
@@ -155,6 +196,7 @@ final class ProfilesTests: XCTestCase {
         app.buttons["homeGrownUps"].tap()
         passGate()
         addKid("Maria Guadalupe")   // wider than one line at this size on an iPhone SE
+        openTab("Today")
         for name in ["Maya", "Maria Guadalupe"] {
             let open = app.buttons["open-\(name)"]
             scrollOnScreen([open])

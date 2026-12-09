@@ -3,18 +3,16 @@ import MeadowEngine
 
 /// One kid's grown-up page: today's state with the miss card and its four actions, the daily plan,
 /// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
+/// It sits in a tab's navigation stack and pushes the plan, the reports and the summary onto it.
 struct ParentKidView: View {
-    @State var profile: ChildProfile
+    /// Read fresh from the book on every change, so a page pushed on top (the plan) leaves this one current when it pops.
+    var profile: ChildProfile
     var notifier: LocalNotifier
     var onChange: (ChildProfile) -> Void
-    var onRecheck: (ChildProfile) -> Void = { _ in }
     var onRemove: (ChildProfile) -> Void = { _ in }
+    var push: (GrownUpRoute) -> Void
     var onClose: () -> Void
 
-    @State private var editingPlan = false
-    @State private var showSummary = false
-    @State private var showWeekly = false
-    @State private var showMonthly = false
     @State private var confirmRemove = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var now: Date { AppClock.now }
@@ -32,18 +30,6 @@ struct ParentKidView: View {
             }
         }
         .onAppear { apply { $0.reconcileLoop(now: now) } }
-        .sheet(isPresented: $editingPlan) {
-            PlanEditorView(profile: profile) { plan in
-                apply { $0.saveParentPlan(plan, now: now) }
-                notifier.requestPermission()
-                editingPlan = false
-            } onCancel: { editingPlan = false }
-        }
-        .sheet(isPresented: $showWeekly) { WeeklyReportView(profile: profile) { showWeekly = false } }
-        .sheet(isPresented: $showMonthly) {
-            MonthlyReportView(profile: profile, onRecheck: { showMonthly = false; onRecheck(profile) }) { showMonthly = false }
-        }
-        .sheet(isPresented: $showSummary) { PlacementSummaryView(profile: profile) { showSummary = false } }
         // alerts.md > Use the destructive style for an action people didn't deliberately choose; always a Cancel button.
         .alert("Remove \(profile.nickname)?", isPresented: $confirmRemove) {
             Button("Cancel", role: .cancel) {}
@@ -56,14 +42,13 @@ struct ParentKidView: View {
     private func apply(_ change: (inout ChildProfile) -> Void) {
         var p = profile
         change(&p)
-        profile = p
         onChange(p)
     }
 
     private var planGroup: some View {
         SettingsGroup(header: "Plan") {
             SettingsRow(title: "Daily plan", value: profile.loop.setUp ? "By \(profile.loop.plan.deadline.on(now).formatted(date: .omitted, time: .shortened))" : "Not set up",
-                        chevron: true, id: "openPlan") { editingPlan = true }
+                        chevron: true, id: "openPlan") { push(.plan(profile.id)) }
             RowDivider()
             // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
             if profile.rewards.hasRestDay(now) {
@@ -83,12 +68,12 @@ struct ParentKidView: View {
                 SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
                 RowDivider()
             }
-            SettingsRow(title: "This week", chevron: true, id: "openWeekly") { showWeekly = true }
+            SettingsRow(title: "This week", chevron: true, id: "openWeekly") { push(.weekly(profile.id)) }
             RowDivider()
-            SettingsRow(title: "This month", chevron: true, id: "openMonthly") { showMonthly = true }
+            SettingsRow(title: "This month", chevron: true, id: "openMonthly") { push(.monthly(profile.id)) }
             RowDivider()
             if profile.placement != nil {
-                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { showSummary = true }
+                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { push(.summary(profile.id)) }
             } else {
                 SettingsRow(title: "Placement not done yet")
             }
@@ -137,7 +122,7 @@ struct ParentKidView: View {
                 Text("Try one of these").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
                 Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
                     .buttonStyle(FlatActionStyle(primary: true)).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
-                Button(suggestion.options[1]) { editingPlan = true }
+                Button(suggestion.options[1]) { push(.plan(profile.id)) }
                     .buttonStyle(FlatActionStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustTime")
                 if profile.smallerGoalActive(now: now) {
                     Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
@@ -168,8 +153,8 @@ struct ParentKidView: View {
         }
     }
 
-    /// The four choices as a 2 by 2 grid at the standard text sizes and a stack at the accessibility sizes. This page is a
-    /// sheet, so it gets no text size cap, and two columns would break words such as "tomorrow" there.
+    /// The four choices as a 2 by 2 grid at the standard text sizes and a stack at the accessibility sizes. Two columns
+    /// would break words such as "tomorrow" at the accessibility sizes.
     @ViewBuilder private var missButtons: some View {
         let actions = MissAction.allCases
         if typeSize.isAccessibilitySize {
@@ -206,7 +191,6 @@ struct PlanEditorView: View {
     var onSave: (ParentPlan) -> Void
     var onCancel: () -> Void
     @State private var plan = ParentPlan()
-    // A sheet does not inherit the grown-up screens' text size cap, so this sheet meets every size up to the system's largest.
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func binding(_ keyPath: WritableKeyPath<ParentPlan, TimeOfDay>) -> Binding<Date> {
@@ -246,7 +230,7 @@ struct PlanEditorView: View {
     }
 
     /// Time pickers never shrink. At the accessibility sizes a title and its pickers no longer fit one line of an iPhone, and
-    /// a row that cannot shrink pushes the whole sheet past both edges of the screen, so there each control goes under its
+    /// a row that cannot shrink pushes the whole page past both edges of the screen, so there each control goes under its
     /// title (typography.md > Consider adjusting your layout at large font sizes). The standard sizes keep side-by-side rows
     /// unless `under` puts the control under its title.
     private func row<C: View>(_ title: String, under: Bool = false, @ViewBuilder _ content: () -> C) -> some View {

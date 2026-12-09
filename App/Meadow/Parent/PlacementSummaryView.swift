@@ -8,8 +8,7 @@ struct PlacementSummaryView: View {
     var onClose: () -> Void
 
     var body: some View {
-        GrownUpPage(title: "Where \(profile.nickname) starts", titleID: "summaryTitle", leading: nil,
-                    trailing: BarItem(label: "Done", id: "summaryDone", emphasis: true, action: onClose)) {
+        GrownUpPage(title: "Where \(profile.nickname) starts", titleID: "summaryTitle", leading: BarItem(label: "Back", id: "summaryDone", systemImage: "chevron.left", action: onClose), trailing: nil) {
             if let result = profile.placement, let graph = try? SkillGraph.loadBundled() {
                 let s = PlacementSummary(result: result, graph: graph)
                 if let start = s.startingOn {

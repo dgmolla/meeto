@@ -67,7 +67,7 @@ struct RootView: View {
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
-                    ManageProfilesView(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { store.save(book) }, onClose: { screen = .home })
+                    GrownUpShell(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { store.save(book) }, onClose: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
