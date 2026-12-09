@@ -121,7 +121,7 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["loopNotSetUp"].exists)
         app.buttons["kidPageBack"].tap()
         XCTAssertTrue(app.staticTexts["todayAction-Maya"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("daily plan"), "a kid with no plan is pointed at Plan")
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("where you are"), "a seeded kid has no placement yet, so the first step is the starting check")
         app.buttons["open-Maya"].tap(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
         XCTAssertTrue(app.staticTexts["todaySay-Maya"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.hasPrefix("Nothing to do yet"))
