@@ -120,23 +120,44 @@ struct GrownUpShell: View {
     }
 }
 
-/// The kids with one plain line each about today; a row opens that kid's page.
+/// Each kid's day: how it stands, the one thing worth doing and what to say. The first row opens that kid's page.
 struct TodayTab: View {
     var book: ProfileBook
     var done: BarItem
     var open: (String) -> Void
+    private var graph: SkillGraph? { try? SkillGraph.loadBundled() }
 
     var body: some View {
         GrownUpPage(title: "Today", titleID: "todayTitle", leading: nil, trailing: done) {
-            SettingsGroup(header: "Kids on this device") {
-                if book.profiles.isEmpty {
+            if book.profiles.isEmpty {
+                SettingsGroup(header: "Kids on this device") {
                     SettingsText(text: "Add a kid in Family to see their day here.", id: "todayEmpty", weight: .medium).foregroundColor(Theme.muted)
                 }
-                ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
-                    if index > 0 { RowDivider() }
-                    SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
-                                action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+            }
+            ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
+                kidCard(p, index: index)
+            }
+        }
+    }
+
+    private func kidCard(_ p: ChildProfile, index: Int) -> some View {
+        let guide = p.todayGuide(graph: graph, now: AppClock.now)
+        return SettingsGroup {
+            SettingsRow(title: p.nickname, subtitle: p.grownUpStatus(now: AppClock.now), chevron: true, id: "open-\(p.nickname)",
+                        action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+            if let action = guide.action {
+                RowDivider()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Today").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
+                    Text(action).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todayAction-\(p.nickname)")
                 }
+                .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let say = guide.say {
+                WarmNote(header: "You could say", text: "\"\(say)\"", id: "todaySay-\(p.nickname)").padding(.horizontal, 12).padding(.bottom, 12)
+            }
+            if let tip = guide.tip, let skill = guide.tipSkill {
+                WarmNote(header: "Helping with \(skill)", text: tip, id: "todayTip-\(p.nickname)").padding(.horizontal, 12).padding(.bottom, 12)
             }
         }
     }

@@ -114,6 +114,28 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["adjustScript"].exists)
     }
 
+    /// MDW-100 part 2: the Today tab says what to do and what to say, without opening the kid's page.
+    func testTodayTabShowsEachKidsOneActionWhatToSayAndHowToHelp() {
+        launch(hour: 10)
+        openMayaPage()
+        XCTAssertTrue(app.staticTexts["loopNotSetUp"].exists)
+        app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("daily plan"), "a kid with no plan is pointed at Plan")
+        app.buttons["open-Maya"].tap(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.staticTexts["todaySay-Maya"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.hasPrefix("Nothing to do yet"))
+        XCTAssertTrue(app.staticTexts["todayTip-Maya"].exists, "the how-to-help line for today's skill")
+    }
+
+    func testTodayTabPointsAtTheFourChoicesWhenTheDayIsMissed() {
+        launch(hour: 20)
+        openMayaPage(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("Nudge, Rest day"))
+        XCTAssertTrue(app.staticTexts["todaySay-Maya"].label.contains("What would make it easier"))
+    }
+
     /// Plays today's session through to the close screen and back to the meadow.
     func finishTheDay() {
         app.buttons["homeStart"].tap()

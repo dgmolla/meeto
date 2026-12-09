@@ -15,7 +15,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Count real things together at snack time: grapes, stairs, socks. Touch each one as you say its number, and let them lead."
     },
     {
       "id": "parts5",
@@ -32,7 +33,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Hold up five fingers and tuck some away. Ask how many are hiding, and let them find the answer with their own fingers."
     },
     {
       "id": "make10",
@@ -49,7 +51,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Put ten coins or buttons in a row. Cover some and ask how many you hid. Let them count the rest out loud."
     },
     {
       "id": "compare",
@@ -66,7 +69,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Make two small piles of crackers or blocks. Ask which has more, then let them line them up in pairs to find out."
     },
     {
       "id": "add10",
@@ -83,7 +87,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Use small things they can move: two spoons and three spoons. Let them push the groups together and count the whole."
     },
     {
       "id": "sub10",
@@ -100,7 +105,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Start with a few crackers on a plate. Let them take some away, then count what is left. Tell it as a small story."
     },
     {
       "id": "add20",
@@ -118,7 +124,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Show how 9 + 5 can be 9 + 1 to reach ten, then 4 more. Use an egg carton or a ten frame and let them move the pieces."
     },
     {
       "id": "sub20",
@@ -136,7 +143,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Count back with real things, or ask how far it is up to the bigger number. Let them choose which way feels easier."
     },
     {
       "id": "place1",
@@ -154,7 +162,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Bundle ten sticks or straws with a rubber band. Show a number as bundles and singles, and let them build a few themselves."
     },
     {
       "id": "add2",
@@ -171,7 +180,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Use bundles of ten and single sticks. Ask them to add the tens first, then the ones, and say what they did out loud."
     },
     {
       "id": "sub2",
@@ -189,7 +199,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Lay out a number as bundles and singles, then let them take some away. Ask which they took first, tens or ones."
     },
     {
       "id": "add2r",
@@ -206,7 +217,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "When the ones make more than nine, let them trade ten singles for a new bundle. Keep the sticks in reach while they work."
     },
     {
       "id": "sub2r",
@@ -224,7 +236,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "When there are too few singles, let them open one bundle into ten singles. Say the trade out loud as they do it."
     },
     {
       "id": "place2",
@@ -241,7 +254,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Show a hundred as ten bundles of ten. Let them build numbers such as 235 with a flat, bundles and singles, and read them back."
     },
     {
       "id": "add3",
@@ -260,7 +274,8 @@
         "items": 3,
         "required": 3
       },
-      "draft": true
+      "draft": true,
+      "parentTip": "Let them work from the biggest place or the smallest, whichever they choose. Ask them to tell you each step, and wait before you help."
     }
   ]
 }
