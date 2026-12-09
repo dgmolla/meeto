@@ -18,6 +18,7 @@ public struct SessionLogEntry: Codable, Equatable {
 public struct WeeklyReport: Equatable {
     public let name: String
     public let week: [WeekDay]
+    public let dayMinutes: [DayMinutes]
     public let daysDone: Int
     public let restDays: Int
     public let practiced: [String]
@@ -32,6 +33,7 @@ public struct WeeklyReport: Equatable {
     public init(profile: ChildProfile, graph: SkillGraph, now: Date) {
         name = profile.nickname
         week = profile.rewards.week(today: now)
+        dayMinutes = DayMinutes.week(profile: profile, now: now)
         let keys = Set(Self.lastSevenDayKeys(now))
         daysDone = Set(profile.rewards.finishedDays).intersection(keys).count
         restDays = Set(profile.rewards.restDays).intersection(keys).count

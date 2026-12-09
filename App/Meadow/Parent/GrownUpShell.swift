@@ -254,21 +254,6 @@ extension Array where Element == ChildProfile {
     func chosen(_ shown: String?) -> ChildProfile? { first { $0.id == shown } ?? first }
 }
 
-/// One kid's reports, one tap from the tab bar.
-struct ProgressTab: View {
-    var book: ProfileBook
-    @Binding var shown: String?
-    var done: BarItem
-    var open: (GrownUpRoute) -> Void
-
-    var body: some View {
-        GrownUpPage(title: "Progress", titleID: "progressTitle", leading: nil, trailing: done) {
-            KidSwitcher(kids: book.profiles, shown: $shown)
-            if let kid = book.profiles.chosen(shown) { KidReportsGroup(profile: kid, push: open) }
-        }
-    }
-}
-
 /// One kid's daily plan and rest day, one tap from the tab bar.
 struct PlanTab: View {
     var book: ProfileBook

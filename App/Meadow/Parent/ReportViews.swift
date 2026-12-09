@@ -15,6 +15,7 @@ struct WeeklyReportView: View {
                     Text("Done on \(r.daysDone) \(r.daysDone == 1 ? "day" : "days")\(r.restDays > 0 ? ". \(r.restDays) rest \(r.restDays == 1 ? "day" : "days")." : ".")")
                         .roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weeklyDays")
                     WeekStrip(days: r.week)
+                    MinutesBars(days: r.dayMinutes, scope: "weekly")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(16).flatPaperCard(radius: 20)
                 section("Practiced", r.practiced.isEmpty ? "No sessions this week." : r.practiced.joined(separator: ", "), id: "weeklyPracticed")
