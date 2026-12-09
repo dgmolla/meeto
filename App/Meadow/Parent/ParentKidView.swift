@@ -15,7 +15,6 @@ struct ParentKidView: View {
     var onClose: () -> Void
 
     @State private var confirmRemove = false
-    @Environment(\.dynamicTypeSize) private var typeSize
     private var now: Date { AppClock.now }
 
     var body: some View {
@@ -76,24 +75,10 @@ struct ParentKidView: View {
                 header("arrow.right.circle.fill", Theme.butter, "Today's plan moves to tomorrow.", titleID: "loopMoved")
             case .missed(let card):
                 header("sun.max.fill", Theme.butter, card.text, titleID: "missCardText")
-                missButtons
-                if let taken = profile.loop.resolutions[Rewards.dayKey(now)] {
-                    Text("Done: \(label(taken)).").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("actionTaken")
-                }
-                Text("Rest day: today does not break the streak. Shorter today: fewer problems so it can still be finished.")
-                    .roundedFont(13, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                WarmNote(header: "You could say", text: "\"\(card.script)\"", id: "missScript")
+                OpenDayControls(profile: profile, notifier: notifier, scope: nil, onChange: onChange, editPlan: editPlan)
             case .adjust(let suggestion):
                 header("sun.max.fill", Theme.butter, suggestion.text, titleID: "adjustText")
-                Text("Try one of these").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
-                Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
-                    .buttonStyle(FlatActionStyle(primary: true)).roundedFont(17, .heavy).accessibilityIdentifier("adjustSmaller")
-                Button(suggestion.options[1]) { editPlan(profile.id) }
-                    .buttonStyle(FlatActionStyle()).roundedFont(17, .heavy).accessibilityIdentifier("adjustTime")
-                if profile.smallerGoalActive(now: now) {
-                    Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier("adjustTaken")
-                }
-                WarmNote(header: "You could say", text: "\"\(suggestion.script)\"", id: "adjustScript")
+                OpenDayControls(profile: profile, notifier: notifier, scope: nil, onChange: onChange, editPlan: editPlan)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,6 +101,52 @@ struct ParentKidView: View {
                 }
             }
             Spacer(minLength: 0)
+        }
+    }
+}
+
+/// The choices for a day that is not done, shared by the kid's page and the Today tab: four on a missed day, two gentler ones
+/// after two misses, with a "Done: ..." line once one is taken, and the words to say. `scope` (a kid's name) makes the
+/// identifiers unique on the Today tab; the kid's page passes nil and keeps its original ones.
+struct OpenDayControls: View {
+    var profile: ChildProfile
+    var notifier: LocalNotifier
+    var scope: String?
+    var onChange: (ChildProfile) -> Void
+    var editPlan: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var now: Date { AppClock.now }
+
+    private func id(_ base: String) -> String { scope.map { "today-\(base)-\($0)" } ?? base }
+
+    private func apply(_ change: (inout ChildProfile) -> Void) {
+        var p = profile
+        change(&p)
+        onChange(p)
+    }
+
+    var body: some View {
+        switch profile.loopStatus(now: now) {
+        case .missed(let card):
+            missButtons
+            if let taken = profile.loop.resolutions[Rewards.dayKey(now)] {
+                Text("Done: \(label(taken)).").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier(id("actionTaken"))
+            }
+            Text("Rest day: today does not break the streak. Shorter today: fewer problems so it can still be finished.")
+                .roundedFont(13, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            WarmNote(header: "You could say", text: "\"\(card.script)\"", id: id("missScript"))
+        case .adjust(let suggestion):
+            Text("Try one of these").textCase(.uppercase).roundedFont(12, .bold).foregroundColor(Theme.muted)
+            Button(suggestion.options[0]) { apply { $0.makeGoalSmallerForAWeek(now: now) } }
+                .buttonStyle(FlatActionStyle(primary: true)).roundedFont(17, .heavy).accessibilityIdentifier(id("adjustSmaller"))
+            Button(suggestion.options[1]) { editPlan(profile.id) }
+                .buttonStyle(FlatActionStyle()).roundedFont(17, .heavy).accessibilityIdentifier(id("adjustTime"))
+            if profile.smallerGoalActive(now: now) {
+                Text("Done: shorter sessions for a week.").roundedFont(15, .heavy).foregroundColor(Theme.greenEdge).accessibilityIdentifier(id("adjustTaken"))
+            }
+            WarmNote(header: "You could say", text: "\"\(suggestion.script)\"", id: id("adjustScript"))
+        default:
+            EmptyView()
         }
     }
 
@@ -143,7 +174,7 @@ struct ParentKidView: View {
             }
         }
         .buttonStyle(FlatActionStyle(primary: action == .nudge))
-        .roundedFont(17, .heavy).accessibilityIdentifier("miss-\(action.rawValue)")
+        .roundedFont(17, .heavy).accessibilityIdentifier(id("miss-\(action.rawValue)"))
     }
 
     private func label(_ a: MissAction) -> String {

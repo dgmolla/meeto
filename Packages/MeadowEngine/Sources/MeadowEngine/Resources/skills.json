@@ -125,7 +125,7 @@
         "required": 3
       },
       "draft": true,
-      "parentTip": "Show how 9 + 5 can be 9 + 1 to reach ten, then 4 more. Use an egg carton or a ten frame and let them move the pieces."
+      "parentTip": "Show how 9 + 5 can be 9 + 1 to reach ten, then 4 more. Use an egg carton and let them move the pieces."
     },
     {
       "id": "sub20",
@@ -181,7 +181,7 @@
         "required": 3
       },
       "draft": true,
-      "parentTip": "Use bundles of ten and single sticks. Ask them to add the tens first, then the ones, and say what they did out loud."
+      "parentTip": "Use bundles of ten and single sticks. Ask them to add the ones first, then the tens, and say what they did out loud."
     },
     {
       "id": "sub2",
@@ -200,7 +200,7 @@
         "required": 3
       },
       "draft": true,
-      "parentTip": "Lay out a number as bundles and singles, then let them take some away. Ask which they took first, tens or ones."
+      "parentTip": "Lay out a number as bundles and singles, then let them take some away. Ask them to take the ones first, then the tens."
     },
     {
       "id": "add2r",
@@ -255,7 +255,7 @@
         "required": 3
       },
       "draft": true,
-      "parentTip": "Show a hundred as ten bundles of ten. Let them build numbers such as 235 with a flat, bundles and singles, and read them back."
+      "parentTip": "Tie ten bundles of ten into one big bundle for a hundred. Let them build numbers such as 235 from two big bundles, three tens and five singles, then read them back."
     },
     {
       "id": "add3",
@@ -275,7 +275,7 @@
         "required": 3
       },
       "draft": true,
-      "parentTip": "Let them work from the biggest place or the smallest, whichever they choose. Ask them to tell you each step, and wait before you help."
+      "parentTip": "Start with the ones, then the tens, then the hundreds, as the app does. Ask them to tell you each step, and wait before you help."
     }
   ]
 }

@@ -125,15 +125,54 @@ final class ParentLoopUITests: XCTestCase {
         app.buttons["open-Maya"].tap(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
         XCTAssertTrue(app.staticTexts["todaySay-Maya"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.hasPrefix("Nothing to do yet"))
-        XCTAssertTrue(app.staticTexts["todayTip-Maya"].exists, "the how-to-help line for today's skill")
+        XCTAssertFalse(app.staticTexts["todayTip-Maya"].exists, "the how-to-help line starts closed")
+        app.buttons["todayTipRow-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["todayTip-Maya"].waitForExistence(timeout: 3), "the row opens today's how-to-help line")
+        XCTAssertEqual(app.buttons["todayTipRow-Maya"].value as? String, "expanded")
     }
 
-    func testTodayTabPointsAtTheFourChoicesWhenTheDayIsMissed() {
+    /// The choices sit on the Today card itself and the card remembers what was chosen.
+    func testTodayCardCarriesTheFourChoicesAndRemembersTheOneTaken() {
         launch(hour: 20)
         openMayaPage(); setUpPlan(reward: ""); app.buttons["kidPageBack"].tap()
         XCTAssertTrue(app.staticTexts["todayAction-Maya"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["todayAction-Maya"].label.contains("Nudge, Rest day"))
-        XCTAssertTrue(app.staticTexts["todaySay-Maya"].label.contains("What would make it easier"))
+        XCTAssertEqual(app.staticTexts["todayAction-Maya"].label, "Choose one.")
+        XCTAssertTrue(app.staticTexts["today-missScript-Maya"].label.contains("What would make it easier"))
+        for a in ["nudge", "restDay", "moveToTomorrow", "shorterToday"] { XCTAssertTrue(app.buttons["today-miss-\(a)-Maya"].exists, a) }
+        app.buttons["today-miss-nudge-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["today-actionTaken-Maya"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["today-actionTaken-Maya"].label, "Done: Nudge.")
+        XCTAssertFalse(app.staticTexts["todayAction-Maya"].exists, "no second ask after the choice")
+    }
+
+    func testTodayCardOffersTheTwoGentlerChoicesAfterTwoMisses() {
+        launch(hour: 20, extra: ["-uitest-misses"])
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.buttons["today-adjustSmaller-Maya"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today-adjustTime-Maya"].exists)
+        XCTAssertFalse(app.buttons["today-miss-nudge-Maya"].exists, "no third alert that reads like the first two")
+        app.buttons["today-adjustSmaller-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["today-adjustTaken-Maya"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["todayAction-Maya"].exists)
+    }
+
+    func testTodayCardForAFinishedDayShowsTheSentenceOnceAndTheClosedTip() {
+        launch(hour: 10)
+        openMayaPage(); setUpPlan(reward: "")
+        app.buttons["kidPageBack"].tap(); app.buttons["manageDone"].tap()
+        finishTheDay()
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        let nums = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        app.buttons["\(nums[0] * nums[1])"].tap()
+        XCTAssertTrue(app.staticTexts["todaySentence-Maya"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["todaySentence-Maya"].label.hasPrefix("6 of 6, passed Parts of 5 on their own."))
+        XCTAssertTrue(app.staticTexts["todaySay-Maya"].exists)
+        XCTAssertTrue(app.buttons["todayTipRow-Maya"].exists)
+        XCTAssertFalse(app.staticTexts["todayTip-Maya"].exists)
     }
 
     /// Plays today's session through to the close screen and back to the meadow.
@@ -341,11 +380,23 @@ final class ParentLoopUITests: XCTestCase {
         launch(hour: 20)
         openMayaPage(); setUpPlan(reward: "")
         XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5)); shot("g4-kid-not-yet")
+        app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.buttons["today-miss-nudge-Maya"].waitForExistence(timeout: 5)); shot("t1b-today-not-done")
+        launch(hour: 20, extra: ["-uitest-misses"])
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        let n2 = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        app.buttons["\(n2[0] * n2[1])"].tap()
+        XCTAssertTrue(app.buttons["today-adjustSmaller-Maya"].waitForExistence(timeout: 5)); shot("t1c-today-two-misses")
         launch(hour: 10)
         openMayaPage(); setUpPlan(reward: "")
         app.buttons["kidPageBack"].tap(); app.buttons["manageDone"].tap()
         finishTheDay()
         openMayaPage()
         XCTAssertTrue(app.staticTexts["loopDone"].waitForExistence(timeout: 5)); shot("g3b-kid-done")
+        app.buttons["kidPageBack"].tap()
+        XCTAssertTrue(app.buttons["todayTipRow-Maya"].waitForExistence(timeout: 5)); shot("t1d-today-done")
+        app.buttons["todayTipRow-Maya"].tap()
+        XCTAssertTrue(app.staticTexts["todayTip-Maya"].waitForExistence(timeout: 3)); shot("t1e-today-done-tip-open")
     }
 }
