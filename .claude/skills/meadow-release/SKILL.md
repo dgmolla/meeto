@@ -9,7 +9,7 @@ Meadow ships to the **Internal** TestFlight group with `scripts/release/testflig
 
 ## Who may do what
 
-- Any task that runs a real upload (archive, export, `asc builds upload`) first asks the captain on a card. Internal group only. The script's own refusals do not replace that ask.
+- A real upload (archive, export, `asc builds upload`) is for the Internal group only. The captain has allowed it without a card first when the build is the latest main with nothing unmerged, the project's full check (secrets scan, engine tests, app build) passes, and GitHub's checks passed for that version. A merge that only records a build (its receipt and build-number bump) is not a new build to upload. Any other upload, and any other live `asc` command, first asks the captain on a card. The script's own refusals do not replace these conditions.
 - **Submit for App Review and Release are human-only.** No agent submits a build, creates an App Store version, sets a release date or presses Release. Only the captain does. The script has no code path for any of these; do not add one.
 - Never touch external testers, external groups or Beta App Review. Internal TestFlight needs no Beta App Review.
 - Never print or commit key material, passwords, key ids, issuer ids, presigned URLs (never pass `--include-sensitive`), or `.p8`, `.p12`, `.mobileprovision` files. Signing stays out of git: the project keeps automatic signing, and manual Release signing is applied only at build time by the script.
@@ -31,7 +31,7 @@ Report exactly the state you observed, in those words. An uploaded or processed 
 
 ```
 scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc, archive, signing or upload; temp files only (the gate builds into .build/)
-scripts/release/testflight.sh                                      # real run, only after the captain's card
+scripts/release/testflight.sh                                      # real run, only when the upload rule in "Who may do what" allows it
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
 ```
 
@@ -45,7 +45,7 @@ A real run, in order, stopping at the first failure:
 6. **Wait for `VALID`.** `INVALID` or `FAILED` stops the run.
 7. **Encryption flag:** set only if App Store Connect has none. The app's Info.plist declares the key (no non-exempt encryption), so a processed build normally already carries it and the script sets nothing; the receipt says which case happened.
 8. **Internal group:** add the build to the internal group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides, but the lookup only accepts internal groups). A missing or external group stops the run; the script never creates groups or testers.
-9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`.
+9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`. That record merge only records a build: it is not a new build to upload.
 
 If you do the steps by hand, each is its own command from the list above; the same order and the same refusals apply.
 

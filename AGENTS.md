@@ -47,7 +47,7 @@ Leave these to the captain, and do not close their issues:
 - Signing, the bundle id (`com.dgmolla.meadow`) and the team. The repo keeps automatic signing; release signing is applied only at archive time, outside the repo.
 - Never commit or print keys, passwords or `.p8`, `.p12` or `.mobileprovision` files.
 - Never reuse a build number. Bump `CURRENT_PROJECT_VERSION` only in a ship-hygiene or release change (the one that prepares a build for upload), never in a feature change.
-- Archive, export, upload and live `asc` commands run only in a task that asked the captain on a card first, for the Internal TestFlight group only. Never submit for App Review or press Release; only the captain does.
+- Archive, export, upload and live `asc` commands are for the Internal TestFlight group only. Upload each merged build without asking first when it is the latest main with nothing unmerged, the full check (`scripts/verify.sh`) passes and GitHub's checks passed for that version. A merge that only records a build (its receipt and build-number bump) is not a new build to upload. Otherwise, and for any other archive, export, upload or live `asc` command, ask the captain on a card first. Never submit for App Review or press Release; only the captain does.
 - Use no Codex model.
 - Do not install skills user-wide, edit `~/.claude/settings.json` or run `claude auth login`.
 - Do not post to Slack.
