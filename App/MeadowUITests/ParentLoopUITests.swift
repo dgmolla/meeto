@@ -374,6 +374,31 @@ final class ParentLoopUITests: XCTestCase {
     }
 
     /// Review screenshots of the grown-up screens, the four tabs and a page pushed from Progress. Skipped unless MEADOW_SCREENSHOT_DIR is set.
+    /// Plan, Family and the kid page, at the default and the largest text size: the pictures for the Plan timeline and the Family tab.
+    func testCapturePlanAndFamilyForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        func shot(_ name: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+        for (suffix, extra) in [("", [String]()), ("-largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
+            launch(hour: 10, extra: ["-uitest-misses", "-uitest-report"] + extra)
+            app.buttons["homeGrownUps"].tap()
+            XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+            let n = app.staticTexts["gateQuestion"].label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+            app.buttons["\(n[0] * n[1])"].tap()
+            XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5))
+            app.tabBars.buttons["Plan"].tap()
+            XCTAssertTrue(app.staticTexts["planTabTitle"].waitForExistence(timeout: 5)); shot("plan\(suffix)")
+            app.swipeUp(); shot("plan\(suffix)-2")
+            app.tabBars.buttons["Family"].tap()
+            XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 5)); shot("family\(suffix)")
+            app.swipeUp(); shot("family\(suffix)-2")
+            app.tabBars.buttons["Today"].tap()
+            app.buttons["open-Maya"].tap()
+            XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 5))
+            app.swipeUp(); shot("kidpage\(suffix)")
+        }
+    }
+
     func testCaptureGrownUpPagesForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
