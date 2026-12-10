@@ -104,11 +104,15 @@ struct RootView: View {
                 // UI tests: a week of practice and a placement a month ago, so the reports have something to say.
                 let cal = Calendar.current
                 func ago(_ n: Int) -> Date { cal.date(byAdding: .day, value: -n, to: AppClock.now) ?? AppClock.now }
-                for n in [6, 5, 3, 2, 1, 0] { _ = maya.rewards.finishSession(on: ago(n)) }
+                // Every finished day has a session, and the day six days ago is open: a week the app can really reach.
+                for n in [5, 3, 2, 1, 0] { _ = maya.rewards.finishSession(on: ago(n)) }
                 maya.rewards.grantRestDay(ago(4))
                 maya.sessionLog = [
                     SessionLogEntry(day: Rewards.dayKey(ago(5)), skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true),
-                    SessionLogEntry(day: Rewards.dayKey(ago(2)), skillId: "parts5", minutes: 12, problems: 12, firstTry: 9, passedAlone: false)]
+                    SessionLogEntry(day: Rewards.dayKey(ago(3)), skillId: "parts5", minutes: 10, problems: 12, firstTry: 9, passedAlone: false),
+                    SessionLogEntry(day: Rewards.dayKey(ago(2)), skillId: "parts5", minutes: 12, problems: 12, firstTry: 9, passedAlone: false),
+                    SessionLogEntry(day: Rewards.dayKey(ago(1)), skillId: "parts5", minutes: 10, problems: 12, firstTry: 9, passedAlone: false),
+                    SessionLogEntry(day: Rewards.dayKey(ago(0)), skillId: "parts5", minutes: 10, problems: 12, firstTry: 9, passedAlone: false)]
                 maya.placement = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: "parts5", startedBelowAgeGuess: true, ageGuess: 7, date: ago(30))
                 try? book.update(maya)
             }

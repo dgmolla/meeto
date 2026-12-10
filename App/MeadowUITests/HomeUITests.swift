@@ -18,7 +18,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["homeStart"].isHittable, "the big button is on screen, not below the fold")
         let streak = app.otherElements["streakLabel"].exists ? app.otherElements["streakLabel"] : app.staticTexts["streakLabel"]
         XCTAssertTrue(streak.waitForExistence(timeout: 3))
-        XCTAssertEqual(streak.label, "6 days in a row")
+        XCTAssertEqual(streak.label, "5 days in a row")
         XCTAssertTrue(streak.isHittable, "the streak is visible without scrolling")
         XCTAssertEqual(app.buttons["flower-parts5"].firstMatch.value as? String, "current", "the meadow is the home")
         XCTAssertTrue(app.buttons["homeGrownUps"].isHittable)

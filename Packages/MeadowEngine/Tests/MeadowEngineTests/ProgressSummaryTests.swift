@@ -76,9 +76,9 @@ final class ProgressSummaryTests: XCTestCase {
         let g = try graph()
         let days = [20, 15, 10, 5, 1]
         let same = placed(daysAgo: 30, shown: ["count20"], finished: days, records: ["count20": SkillRecord(state: .passedAlone)])
-        XCTAssertEqual(SinceStart(profile: same, graph: g, now: now), .same(count: 1))
+        XCTAssertEqual(SinceStart(profile: same, graph: g, now: now), .same)
         let fewer = placed(daysAgo: 30, shown: ["count20", "parts5"], finished: days, records: ["count20": SkillRecord(state: .passedAlone)])
-        XCTAssertEqual(SinceStart(profile: fewer, graph: g, now: now), .same(count: 2), "a skill sent back to practice is not a loss")
+        XCTAssertEqual(SinceStart(profile: fewer, graph: g, now: now), .same, "a skill sent back to practice is not a loss, and no count of the start is given as the count now")
     }
 
     func testSinceTheStartCountsGrowthOnlyFromSkillsDoneAlone() throws {
@@ -102,6 +102,26 @@ final class ProgressSummaryTests: XCTestCase {
         var p = ChildProfile(nickname: "Maya")
         XCTAssertTrue(SessionRow.recent(profile: p, graph: try graph(), now: now).isEmpty)
         p.sessionLog = (0..<14).map { log($0, "count20", 5) }.reversed()
-        XCTAssertEqual(SessionRow.recent(profile: p, graph: try graph(), now: now).count, 10)
+        let rows = SessionRow.recent(profile: p, graph: try graph(), now: now)
+        XCTAssertEqual(rows.count, 10)
+        XCTAssertTrue(rows.first!.isToday, "the newest session comes first")
+        XCTAssertEqual(Rewards.dayKey(rows.last!.day), Rewards.dayKey(ago(9)), "the last row is the tenth newest, nine days ago")
+    }
+
+    func testTheMonthPageAndTheProgressTabAgreeOnSinceTheStart() throws {
+        let g = try graph()
+        let fresh = placed(daysAgo: 3, shown: ["count20"], finished: [2, 1], records: ["count20": SkillRecord(state: .passedAlone)])
+        XCTAssertEqual(MonthlyReport(profile: fresh, graph: g, now: now).since, .tooEarly, "no 1 to 1 for a kid placed days ago")
+        let grew = placed(daysAgo: 30, shown: ["count20"], finished: [20, 15, 10, 5, 1], records: ["count20": SkillRecord(state: .passedAlone), "parts5": SkillRecord(state: .mastered)])
+        XCTAssertEqual(MonthlyReport(profile: grew, graph: g, now: now).since, SinceStart(profile: grew, graph: g, now: now))
+    }
+
+    func testTheWeekFigureIsOldestFirstAndMarksFollowTheRewardBook() {
+        var p = ChildProfile(nickname: "Maya")
+        _ = p.rewards.finishSession(on: ago(1)); p.rewards.grantRestDay(ago(2))
+        let week = DayMinutes.week(profile: p, now: now)
+        XCTAssertEqual(week.map(\.mark), [.none, .none, .none, .none, .rest, .finished, .none])
+        XCTAssertEqual(week.map(\.isToday), [false, false, false, false, false, false, true])
+        XCTAssertEqual(week.last?.name, Calendar.current.weekdaySymbols[Calendar.current.component(.weekday, from: now) - 1])
     }
 }

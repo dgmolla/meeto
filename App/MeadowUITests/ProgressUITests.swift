@@ -31,21 +31,50 @@ final class ProgressUITests: XCTestCase {
         return bars.children(matching: .any).allElementsBoundByIndex.compactMap { $0.value as? String }
     }
 
-    /// The seed has an 8-minute session 5 days ago, a 12-minute one 2 days ago and a rest day 4 days ago.
+    /// The seed logs sessions of 8, 10, 12, 10 and 10 minutes on its five finished days, has a rest day four days ago, and leaves
+    /// the day six days ago open: a week the app can really reach.
     func testTheWeekIsSevenBarsWithMinutesAndNoMarkForAMissedDay() {
         launch(["-uitest-report"])
         let v = values(ofBarsIn: "progress")
-        XCTAssertEqual(v.count, 7, "one bar a day: \(v)")
+        XCTAssertEqual(v.count, 7, "one column a day: \(v)")
         XCTAssertEqual(v.filter { $0 == "8 minutes" }.count, 1); XCTAssertEqual(v.filter { $0 == "12 minutes" }.count, 1)
+        XCTAssertEqual(v.filter { $0 == "10 minutes" }.count, 3)
         XCTAssertEqual(v.filter { $0 == "rest day" }.count, 1)
-        XCTAssertEqual(v.filter { $0 == "no session" }.count, 4, "a day without a session is plain, never a miss")
+        XCTAssertEqual(v.filter { $0 == "no session" }.count, 1, "the one open day is plain, never a miss")
+        XCTAssertEqual(text("weekFigureNote-progress"), "Minutes show the routine, not how much was learned.")
+    }
+
+    func testAtTheLargestTextSizeTheDaysAreAListWithTheirMinutes() {
+        launch(["-uitest-report"] + GateLayoutUITests.largestTextSize)
+        let v = values(ofBarsIn: "progress")
+        XCTAssertEqual(v.count, 7, "seven rows: \(v)")
+        XCTAssertEqual(v.filter { $0.hasSuffix("minutes") }.count, 5)
+    }
+
+    /// MDW-100: "Too early to compare" replaces "1 → 1" on the month page as well, for a kid with no starting check.
+    func testTheMonthPageSaysTooEarlyInsteadOfAStartAndNowFigure() {
+        launch()
+        app.buttons["openMonthly"].tap()
+        let since = app.descendants(matching: .any)["monthlySince"]
+        XCTAssertTrue(since.waitForExistence(timeout: 5))
+        XCTAssertTrue(since.label.contains("Too early to compare"), since.label)
+        XCTAssertFalse(app.descendants(matching: .any)["monthlyProgress"].exists, "no start-and-now figure while it is too early")
+    }
+
+    func testTheWeeklyReportRenamesStillShakyAndShowsOneWeekFigure() {
+        launch(["-uitest-report"])
+        app.buttons["openWeekly"].tap()
+        XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["NEEDS MORE PRACTICE"].exists || app.staticTexts["Needs more practice"].exists)
+        XCTAssertFalse(app.staticTexts["STILL SHAKY"].exists || app.staticTexts["Still shaky"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["weekStrip"].exists, "the old strip no longer stacks over the bars")
     }
 
     func testTheWeeklyReportDrawsTheSameBars() {
         launch(["-uitest-report"])
         app.buttons["openWeekly"].tap()
         XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5))
-        XCTAssertEqual(values(ofBarsIn: "weekly").filter { $0.hasSuffix("minutes") }.sorted(), ["12 minutes", "8 minutes"])
+        XCTAssertEqual(values(ofBarsIn: "weekly").filter { $0.hasSuffix("minutes") }.sorted(), ["10 minutes", "10 minutes", "10 minutes", "12 minutes", "8 minutes"])
     }
 
     /// Guards the product rule that an unchecked skill is never shown as known: a kid added with no placement has no record of
@@ -96,10 +125,11 @@ final class ProgressUITests: XCTestCase {
 
     func testTheSessionListIsNewestFirstAndSaysOnlyWhatAndForHowLong() {
         launch(["-uitest-report"])
-        let first = text("sessionRow-0"), second = text("sessionRow-1")
-        XCTAssertTrue(first.contains("12 minutes"), first)
-        XCTAssertFalse(first.contains("Did it on their own"), first)
-        XCTAssertTrue(second.contains("8 minutes") && second.contains("Did it on their own"), second)
+        XCTAssertTrue(text("sessionRow-0").contains("Today") && text("sessionRow-0").contains("10 minutes"), text("sessionRow-0"))
+        XCTAssertTrue(text("sessionRow-2").contains("12 minutes"), text("sessionRow-2"))
+        XCTAssertFalse(text("sessionRow-2").contains("Did it on their own"))
+        let oldest = text("sessionRow-4")
+        XCTAssertTrue(oldest.contains("8 minutes") && oldest.contains("Did it on their own"), oldest)
     }
 
     func testWithNoSessionsTheListSaysSoPlainly() {
@@ -107,13 +137,11 @@ final class ProgressUITests: XCTestCase {
         XCTAssertEqual(text("sessionsEmpty"), "No sessions yet.")
     }
 
-    func testAtTheLargestTextSizeTheBarsStayInsideThePage() {
+    func testAtTheLargestTextSizeTheListStaysInsideThePage() {
         launch(["-uitest-report"] + GateLayoutUITests.largestTextSize)
-        let bars = app.descendants(matching: .any).matching(identifier: "minutesBars-progress").firstMatch
-        XCTAssertTrue(bars.waitForExistence(timeout: 5))
+        let list = app.descendants(matching: .any).matching(identifier: "minutesBars-progress").firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
         TapTarget.save(app, "progress-largest")
-        XCTAssertGreaterThanOrEqual(bars.frame.minX, 0)
-        XCTAssertLessThanOrEqual(bars.frame.maxX, app.frame.maxX)
-        XCTAssertGreaterThan(bars.frame.height, 60)
+        XCTAssertLessThanOrEqual(list.frame.maxX, app.frame.maxX)
     }
 }

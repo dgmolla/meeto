@@ -9,17 +9,16 @@ public struct DayMinutes: Equatable {
     public let mark: DayMark
     public let isToday: Bool
 
-    /// The last seven days, oldest first, ending today. Minutes are the sum of that day's logged sessions.
+    /// The last seven days, oldest first, ending today. Minutes are the sum of that day's logged sessions; the mark and
+    /// initial come from the reward book so the week reads the same wherever it is drawn.
     public static func week(profile: ChildProfile, now: Date) -> [DayMinutes] {
-        let symbols = Calendar.current.veryShortWeekdaySymbols, names = Calendar.current.weekdaySymbols
-        let finished = Set(profile.rewards.finishedDays), rest = Set(profile.rewards.restDays)
-        return (0..<7).reversed().compactMap { back -> DayMinutes? in
-            guard let day = Calendar.current.date(byAdding: .day, value: -back, to: now) else { return nil }
+        let names = Calendar.current.weekdaySymbols
+        let marks = profile.rewards.week(today: now)
+        return marks.enumerated().compactMap { index, d in
+            guard let day = Calendar.current.date(byAdding: .day, value: index - (marks.count - 1), to: now) else { return nil }
             let key = Rewards.dayKey(day)
             let minutes = profile.sessionLog.filter { $0.day == key }.map(\.minutes).reduce(0, +)
-            let mark: DayMark = finished.contains(key) ? .finished : (rest.contains(key) ? .rest : .none)
-            let weekday = Calendar.current.component(.weekday, from: day) - 1
-            return DayMinutes(initial: symbols[weekday], name: names[weekday], minutes: minutes, mark: mark, isToday: back == 0)
+            return DayMinutes(initial: d.initial, name: names[Calendar.current.component(.weekday, from: day) - 1], minutes: minutes, mark: d.mark, isToday: d.isToday)
         }
     }
 }
@@ -64,10 +63,11 @@ public enum LearningPath {
 }
 
 /// Skills done on their own at the start and now. Until there is enough time and practice to say something true, it says so
-/// and gives no pair of numbers; it never shows a drop.
+/// and gives no pair of numbers; it never shows a drop or a count that is no longer true.
 public enum SinceStart: Equatable {
     case tooEarly
-    case same(count: Int)
+    /// Nothing more on their own than at the start. It gives no count: a skill sent back to practice would make the start's number untrue now.
+    case same
     case grew(from: Int, to: Int)
 
     /// Placeholders, tuned in the pilot: two weeks since placement and five finished days.
@@ -82,7 +82,7 @@ public enum SinceStart: Equatable {
         guard finished >= Self.minimumFinishedDays else { self = .tooEarly; return }
         let atStart = placement.shown.count
         let nowCount = graph.skills.filter { graph.state(of: $0.id, in: profile, now: now).countsAsPassed }.count
-        self = nowCount > atStart ? .grew(from: atStart, to: nowCount) : .same(count: atStart)
+        self = nowCount > atStart ? .grew(from: atStart, to: nowCount) : .same
     }
 }
 

@@ -1,14 +1,41 @@
 import SwiftUI
 import MeadowEngine
 
-/// The week drawn as minutes, one bar a day. For the grown-up only: a day without a session has no bar, never a mark of a miss.
-struct MinutesBars: View {
+/// The week as one figure: minutes as bars, and under each bar the day's mark (a flower for a finished day, a moon for a rest day,
+/// a plain ring otherwise). For the grown-up only: a day without a session has no bar, never a sign of a miss. At the
+/// accessibility text sizes seven columns cannot hold their words, so the days are a list.
+struct WeekFigure: View {
     var days: [DayMinutes]
     var scope: String
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let tallest: CGFloat = 80
     private var most: Int { max(days.map(\.minutes).max() ?? 0, 1) }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Group { if typeSize.isAccessibilitySize { list } else { columns } }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Minutes each day this week")
+                .accessibilityIdentifier("minutesBars-\(scope)")
+            Text("Minutes show the routine, not how much was learned.").roundedFont(13, .medium).foregroundColor(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weekFigureNote-\(scope)")
+        }
+    }
+
+    private func value(_ d: DayMinutes) -> String {
+        if d.minutes > 0 { return "\(d.minutes) \(d.minutes == 1 ? "minute" : "minutes")" }
+        switch d.mark { case .finished: return "finished"; case .rest: return "rest day"; case .none: return "no session" }
+    }
+
+    @ViewBuilder private func mark(_ d: DayMinutes) -> some View {
+        switch d.mark {
+        case .finished: Image(systemName: "camera.macro").font(.system(size: 18, weight: .semibold)).foregroundColor(Theme.green)
+        case .rest: Image(systemName: "moon.fill").font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.muted)
+        case .none: Circle().stroke(Theme.muted.opacity(0.6), lineWidth: 1.5).frame(width: 14, height: 14)
+        }
+    }
+
+    private var columns: some View {
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(Array(days.enumerated()), id: \.offset) { _, d in
                 VStack(spacing: 4) {
@@ -18,21 +45,36 @@ struct MinutesBars: View {
                         if d.minutes > 0 {
                             RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.green)
                                 .frame(height: max(8, tallest * CGFloat(d.minutes) / CGFloat(most)))
-                        } else if d.mark == .rest {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Theme.green, style: StrokeStyle(lineWidth: 2, dash: [2, 3])).frame(height: 8)
                         }
                     }
+                    mark(d).frame(width: 22, height: 22)
                     Text(d.initial).roundedFont(12, .heavy).foregroundColor(d.isToday ? Theme.ink : Theme.muted)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(d.name)
-                .accessibilityValue(d.minutes > 0 ? "\(d.minutes) \(d.minutes == 1 ? "minute" : "minutes")" : (d.mark == .rest ? "rest day" : "no session"))
+                .accessibilityValue(value(d))
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Minutes each day this week")
-        .accessibilityIdentifier("minutesBars-\(scope)")
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(days.enumerated()), id: \.offset) { _, d in
+                HStack(spacing: 10) {
+                    mark(d).frame(width: 24).accessibilityHidden(true)
+                    // Stacked: side by side, a long weekday broke mid-word at the largest size on a small phone.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(d.name).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
+                        Text(value(d)).roundedFont(16, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(d.name)
+                .accessibilityValue(value(d))
+            }
+        }
     }
 }
 
@@ -47,8 +89,8 @@ struct ProgressDetail: View {
     var body: some View {
         if let graph {
             let week = DayMinutes.week(profile: profile, now: now)
-            SettingsGroup(header: "This week", footer: "Minutes are for you. A day with no bar had no session.") {
-                MinutesBars(days: week, scope: "progress").padding(16)
+            SettingsGroup(header: "This week") {
+                WeekFigure(days: week, scope: "progress").padding(16)
             }
             path(graph)
             sinceStart(graph)
@@ -88,7 +130,7 @@ struct ProgressDetail: View {
         let (title, detail): (String, String) = {
             switch since {
             case .tooEarly: return ("Too early to compare", "After a couple of weeks of practice, this shows how many skills \(name) does on their own now and at the start.")
-            case .same(let n): return ("About the same as at the start", "\(n) \(n == 1 ? "skill" : "skills") done on their own. Daily practice is still adding up.")
+            case .same: return ("About the same as at the start", "Daily practice is still adding up.")
             case .grew(let from, let to): return ("More skills on their own", "From \(from) at the start to \(to) now, done on their own.")
             }
         }()
