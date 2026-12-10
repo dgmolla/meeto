@@ -109,3 +109,9 @@ def ends_lower(samples, sr: int) -> float:
     if not mid or not end:
         return 0.0
     return float(12 * np.log2(np.median(mid) / np.median(end)))
+
+
+def sentence_breaks(text: str) -> int:
+    """Marks that end a sentence before the text's own last character, plus colons and semicolons: where a listener heard it pause and stop."""
+    body = text.strip()[:-1]
+    return sum(body.count(c) for c in ".?!:;")

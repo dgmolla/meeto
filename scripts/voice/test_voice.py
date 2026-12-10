@@ -8,7 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
-from voice_common import clip_id, normalise, number_clip_name, number_text, tempo_for  # noqa: E402
+import render  # noqa: E402
+from voice_common import clip_id, normalise, number_clip_name, number_text, sentence_breaks, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -114,6 +115,23 @@ class Numbers(unittest.TestCase):
         del numbers["still"]["999"]
         problems = check.compare_numbers(numbers, lambda p: names[p.name])
         self.assertEqual(problems, ["no number clip: 999 still", "number differs: wanted 15 ending, heard 'fifty.'"])
+
+    def test_a_join_heard_as_two_sentences_is_a_break_but_the_written_colon_is_not(self):
+        self.assertEqual(sentence_breaks("Forty-two plus thirteen."), 0)
+        self.assertEqual(sentence_breaks("How many tens are in? Three hundred sixty-nine."), 1)
+        self.assertEqual(sentence_breaks("Put the places together. One hundred twenty-four is left."), 1)
+        self.assertEqual(sentence_breaks("Put the places together: 124 is left."), 1)  # the written line has its own, so a heard one is not more
+
+    def test_a_clip_for_joining_keeps_a_hair_of_silence_not_the_line_pads(self):
+        import numpy as np
+        import soundfile as sf
+        pad = np.zeros(1920, np.float32)  # 0.08 s, what trim() leaves at each end of a line
+        speech = np.full(4800, 0.3, np.float32)
+        src, dst = Path(self.dir.name) / "p.wav", Path(self.dir.name) / "t.wav"
+        sf.write(src, np.concatenate([pad, speech, pad]), 24000)
+        render.tighten(src, dst)
+        x, _ = sf.read(dst)
+        self.assertEqual(len(x), 4800 + 360 + 719)  # 0.015 s before the speech, about 0.03 s after
 
     def test_a_join_is_the_clips_in_order_with_the_gap_between(self):
         import numpy as np

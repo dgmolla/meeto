@@ -1,7 +1,7 @@
 import Foundation
 
 /// Every sentence Bee says that does not depend on a number or a nickname. Each has a recorded clip (SpokenClips);
-/// a sentence with a number in it waits for the number pieces, and one with a nickname for the names.
+/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and one with a nickname waits for the names.
 public enum FixedLines {
     public static let welcome = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
 

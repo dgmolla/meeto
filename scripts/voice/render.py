@@ -50,6 +50,16 @@ def trim(x: np.ndarray, sr: int, thr: float = 0.006) -> np.ndarray:
     return np.concatenate([pad, x[max(idx[0] - int(sr * 0.01), 0): idx[-1] + int(sr * 0.02)], pad])
 
 
+def tighten(src: Path, dst: Path, thr: float = 0.006) -> None:
+    """Cut a take to its speech with a hair of silence at each end. Clips joined inside a sentence ("plus", "forty seven") must not carry the 0.08 s pads
+    that trim() leaves for lines, or each join grows by about 0.2 s and is heard as a break between sentences."""
+    x, sr = sf.read(src, dtype="float32")
+    idx = np.where(np.abs(x) > thr)[0]
+    if len(idx):
+        x = x[max(idx[0] - int(sr * 0.015), 0): idx[-1] + int(sr * 0.03)]
+    sf.write(dst, x, sr)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
@@ -108,8 +118,9 @@ def main() -> int:
 
     # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
     # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
-    jobs = [{"kind": "line", "key": t, "spoken": t, "name": clip_id(t)} for t in wanted]
-    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone)} for n, tone in wanted_numbers]
+    pieces = set(read_list(args.pieces))
+    jobs = [{"kind": "line", "key": t, "spoken": t, "name": clip_id(t), "join": t in pieces} for t in wanted]
+    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
     print(f"{len(jobs)} clips in all", flush=True)
 
     def clone(batch: list, t: int) -> None:
@@ -134,9 +145,12 @@ def main() -> int:
             text, name = j["spoken"], j["name"]; raw = work / f"{name}.wav"; m4a = CLIPS / f"{name}.m4a"
             if j["kind"] == "line":
                 slow = work / f"{name}.slow.wav"; tempo = tempo_for(text, length(raw))
-                stretch(raw, slow, tempo); encode(slow, m4a)
+                stretch(raw, slow, tempo)
+                if j["join"]:
+                    tighten(slow, slow)
+                encode(slow, m4a)
             else:
-                encode(raw, m4a, NUMBER_BITRATE)
+                tight = work / f"{name}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
             # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
             r = stt.generate(str(m4a), language="en"); heard = r.text
             same = normalise(heard) == normalise(text)

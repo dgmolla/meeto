@@ -15,11 +15,11 @@ Bee's fixed lines are made ahead of time on a Mac with an open voice model and s
 - `render.py`: renders each missing line, transcribes it back with Whisper, keeps it only when the words match exactly and its pace is in the band (pace is counted the way the chosen sample was, with the pause Speaker leaves after a sentence; each take is slowed with a pitch-preserving stretch to no less than 0.8 of its speed, and a take whose words differ or whose pace is still outside the band is made again, up to eight takes),
   encodes it, and writes `Clips/manifest.json`. A re-run renders only new or reworded lines and drops clips for lines no longer spoken.
 - `check.py`: transcribes every shipped clip and every number clip again and compares it to its line, and holds each clip of four or more words to the pace band with the pause Speaker leaves after a sentence (0.45 s after a clip, `SpokenClips.sentencePause`). Both scripts cap the MLX cache at 1 GB.
-- `check_joins.py`: says a sample of real sentences the way Speaker does (their clips joined with the gap) and transcribes each, so a wrong number, tone or piece shows. The engine writes the sample:
+- `check_joins.py`: says a sample of real sentences the way Speaker does (their clips joined with the gap) and transcribes each, so a wrong number or piece shows, and so does a join heard as a sentence break (the tones are guarded by the engine sweep, not by listening). The engine writes the sample:
   `MEADOW_WRITE_JOINS=/tmp/joins.json swift test --filter testWriteJoinSampleWhenAsked`, then `python scripts/voice/check_joins.py /tmp/joins.json`.
 - `test_voice.py`: `python -m unittest scripts/voice/test_voice.py` in the voice environment (it needs numpy but no model).
 
 Memory: `render.py` clones a batch of 50 clips with the voice model, frees it, then listens to the batch with Whisper, so the two never share memory. It prints each phase's peak (the voice model near 6.4 GiB, Whisper near 2 GiB; the whole process measured 7.8 GB at most) and caps MLX at 7 GiB. Declare 10240 MiB for it in the heavy-run line.
 
 Setup: a Python 3.12 environment with `mlx-audio`, `soundfile`, `numpy` on Apple silicon. Run the model steps through the heavy-run line
-(about 2 GB). Models stay on the build Mac.
+(declare 10240 MiB). Models stay on the build Mac.

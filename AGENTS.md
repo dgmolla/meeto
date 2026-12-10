@@ -56,7 +56,7 @@ Leave these to the captain, and do not close their issues:
 
 `scripts/verify.sh` is the one gate command: a secrets scan, `swift test` and a build-for-testing of the app. CI runs it as the `Verify` check. Run it, and the UI tests below, before you call a change done.
 
-A change to any words Bee says aloud (hints, slip lines, walkthrough and stage lines, skill names) needs `scripts/voice/lines.txt` regenerated and `scripts/voice/render.py` run on a Mac, or the engine test that every fixed line has a clip fails. Read `scripts/voice/README.md`.
+A change to any words Bee says aloud (hints, slip lines, walkthrough and stage lines, skill names) needs `scripts/voice/lines.txt` and `scripts/voice/pieces.txt` (the words between numbers) regenerated and `scripts/voice/render.py` run on a Mac, or the engine test that every fixed line has a clip fails. Read `scripts/voice/README.md`.
 
 The engine tests alone:
 
