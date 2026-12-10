@@ -182,6 +182,67 @@ struct OpenDayControls: View {
     }
 }
 
+/// The plan drawn as the day: each step on a line with its time, then the reward. A step is one row so VoiceOver reads
+/// "3:30 PM, Reminder for Maya" together.
+struct DayTimeline: View {
+    var plan: ParentPlan
+    var nickname: String
+    var now: Date
+
+    var body: some View {
+        let steps = plan.dayTimeline
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                row(time: step.time.on(now).formatted(date: .omitted, time: .shortened), title: title(step.event), detail: detail(step.event),
+                    quiet: step.event == .quietEnds || step.event == .quietStarts, last: index == steps.count - 1 && plan.reward.isEmpty,
+                    id: "planStep-\(index)")
+            }
+            if !plan.reward.isEmpty {
+                row(time: nil, title: "Reward when done", detail: plan.reward, quiet: false, last: true, id: "planReward-line")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+    }
+
+    private func title(_ e: DayStep.Event) -> String {
+        switch e {
+        case .quietEnds: return "Quiet hours end"
+        case .reminder: return "Reminder for \(nickname)"
+        case .deadline: return "Finish by"
+        case .quietStarts: return "Quiet hours start"
+        }
+    }
+
+    private func detail(_ e: DayStep.Event) -> String? {
+        switch e {
+        case .reminder: return "Only \(nickname) hears it"
+        case .deadline: return "You hear once if it is not done"
+        case .quietEnds: return "Reminders and alerts can fire again"
+        case .quietStarts: return "No reminders or alerts until they end"
+        }
+    }
+
+    private func row(time: String?, title: String, detail: String?, quiet: Bool, last: Bool, id: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(time ?? "").roundedFont(15, .heavy).foregroundColor(Theme.muted).frame(width: 74, alignment: .trailing)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                Circle().fill(time == nil ? Theme.honey : quiet ? Theme.tileEdge : Theme.green).frame(width: 12, height: 12).padding(.top, 5)
+                Rectangle().fill(Theme.tileEdge.opacity(last ? 0 : 0.6)).frame(width: 2).frame(maxHeight: .infinity)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
+                if let detail { Text(detail).roundedFont(14, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.bottom, last ? 0 : 14)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([time, title, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier(id)
+    }
+}
+
 /// The daily plan row and a rest day, for one kid. The kid page and the Plan tab both show it.
 struct KidPlanGroup: View {
     var profile: ChildProfile
@@ -191,8 +252,13 @@ struct KidPlanGroup: View {
 
     var body: some View {
         SettingsGroup(header: "Plan") {
-            SettingsRow(title: "Daily plan", value: profile.loop.setUp ? "By \(profile.loop.plan.deadline.on(now).formatted(date: .omitted, time: .shortened))" : "Not set up",
-                        chevron: true, id: "openPlan", action: editPlan)
+            if profile.loop.setUp {
+                DayTimeline(plan: profile.loop.plan, nickname: profile.nickname, now: now)
+                RowDivider()
+                SettingsRow(title: "Edit the plan", chevron: true, titleColor: Theme.greenEdge, id: "openPlan", action: editPlan)
+            } else {
+                SettingsRow(title: "Daily plan", value: "Not set up", chevron: true, id: "openPlan", action: editPlan)
+            }
             RowDivider()
             // A rest day (sick day, birthday): today does not break the streak. Finishing a session anyway still earns its rewards.
             if profile.rewards.hasRestDay(now) {

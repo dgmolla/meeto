@@ -87,7 +87,7 @@ struct GrownUpShell: View {
         case .plan:
             PlanTab(book: book, shown: $shownKid, done: done, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
         case .family:
-            FamilyTab(book: $book, done: done, onSave: onSave, open: { push(.family)(.kid($0)) })
+            FamilyTab(book: $book, done: done, onSave: onSave, open: push(.family))
         }
     }
 

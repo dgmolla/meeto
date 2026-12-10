@@ -6,9 +6,10 @@ struct FamilyTab: View {
     @Binding var book: ProfileBook
     var done: BarItem
     var onSave: () -> Void
-    var open: (String) -> Void
+    var open: (GrownUpRoute) -> Void
 
     @State private var adding = false
+    @State private var voiceOpen = false
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -19,8 +20,15 @@ struct FamilyTab: View {
                           footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
                     if index > 0 { RowDivider() }
-                    SettingsRow(title: p.nickname, chevron: true, id: "family-open-\(p.nickname)",
-                                action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+                    SettingsRow(title: p.nickname, subtitle: p.ageGuess.map { "Age guess \($0)" }, chevron: true, id: "family-open-\(p.nickname)",
+                                action: { open(.kid(p.id)) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+                    RowDivider()
+                    // Only a kid who has done the starting check has a page for it.
+                    if p.placement != nil {
+                        SettingsRow(title: "Where \(p.nickname) starts", chevron: true, id: "family-summary-\(p.nickname)", action: { open(.summary(p.id)) })
+                    } else {
+                        SettingsRow(title: "Starting check not done yet", titleColor: Theme.muted, id: "family-noPlacement-\(p.nickname)")
+                    }
                 }
                 if !book.profiles.isEmpty { RowDivider() }
                 if adding {
@@ -34,9 +42,19 @@ struct FamilyTab: View {
                 }
             }
             SettingsGroup(header: "Voice") {
-                SettingsRow(title: "Read questions aloud",
-                            subtitle: "For a more natural voice, download an Enhanced or Premium one in Settings, Accessibility, Spoken Content, Voices.",
-                            id: "voiceHint")
+                SettingsRow(title: "A better voice for reading questions", subtitle: voiceOpen ? nil : "Questions are read aloud in the voice this device has.",
+                            value: voiceOpen ? "Hide" : "How", id: "voiceHint", action: { voiceOpen.toggle() })
+                if voiceOpen {
+                    RowDivider()
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(["Open the Settings app.", "Tap Accessibility, then Spoken Content, then Voices.",
+                                       "Choose a language and download an Enhanced or Premium voice."].enumerated()), id: \.offset) { i, step in
+                            Text("\(i + 1). \(step)").roundedFont(16, .medium).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("voiceSteps")
+                }
             }
             SettingsGroup(header: "Privacy") {
                 SettingsRow(title: "On this device only", subtitle: "No account. Nothing leaves this device.", id: "privacyNote")
