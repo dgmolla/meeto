@@ -373,7 +373,6 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["todayTip-Maya"].waitForExistence(timeout: 3)); app.swipeUp(); shot("xl3b-today-done-tip-open")
     }
 
-    /// Review screenshots of the grown-up screens, the four tabs and a page pushed from Progress. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     /// Plan, Family and the kid page, at the default and the largest text size: the pictures for the Plan timeline and the Family tab.
     func testCapturePlanAndFamilyForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
@@ -399,6 +398,7 @@ final class ParentLoopUITests: XCTestCase {
         }
     }
 
+    /// Review screenshots of the grown-up screens, the four tabs and a page pushed from Progress. Skipped unless MEADOW_SCREENSHOT_DIR is set.
     func testCaptureGrownUpPagesForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
