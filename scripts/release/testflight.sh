@@ -79,7 +79,9 @@ usage() {
 Usage: scripts/release/testflight.sh [--dry-run [--assume-latest-build N]] [--help]
 
 Ships origin/main to the Internal TestFlight group. HEAD must equal origin/main, on any
-branch or detached. Real runs belong to a task that asked the captain on a card first.
+branch or detached. A real run uploads without a card only when the upload rule in
+.claude/skills/meadow-release/SKILL.md ("Who may do what") allows it; otherwise the captain
+approves it on a card first.
 
   --dry-run               Run the safety checks, show every command, stop before
                           archive. Makes no archive, signing, upload or asc call;

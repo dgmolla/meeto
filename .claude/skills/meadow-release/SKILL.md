@@ -9,7 +9,7 @@ Meadow ships to the **Internal** TestFlight group with `scripts/release/testflig
 
 ## Who may do what
 
-- Any task that runs a real upload (archive, export, `asc builds upload`) first asks the captain on a card. Internal group only. The script's own refusals do not replace that ask.
+- A real upload (archive, export, `asc builds upload`) is for the Internal group only. The captain has allowed it without a card first when the build is the latest main with nothing unmerged, the project's full check (secrets scan, engine tests, app build) passes, and GitHub's checks passed for that version. Any other upload first asks the captain on a card. The script's own refusals do not replace these conditions.
 - **Submit for App Review and Release are human-only.** No agent submits a build, creates an App Store version, sets a release date or presses Release. Only the captain does. The script has no code path for any of these; do not add one.
 - Never touch external testers, external groups or Beta App Review. Internal TestFlight needs no Beta App Review.
 - Never print or commit key material, passwords, key ids, issuer ids, presigned URLs (never pass `--include-sensitive`), or `.p8`, `.p12`, `.mobileprovision` files. Signing stays out of git: the project keeps automatic signing, and manual Release signing is applied only at build time by the script.
@@ -31,7 +31,7 @@ Report exactly the state you observed, in those words. An uploaded or processed 
 
 ```
 scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc, archive, signing or upload; temp files only (the gate builds into .build/)
-scripts/release/testflight.sh                                      # real run, only after the captain's card
+scripts/release/testflight.sh                                      # real run, only when the upload rule in "Who may do what" allows it
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
 ```
 
