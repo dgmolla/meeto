@@ -44,13 +44,6 @@ final class ProgressUITests: XCTestCase {
         XCTAssertEqual(text("weekFigureNote-progress"), "Minutes show the routine, not how much was learned.")
     }
 
-    func testAtTheLargestTextSizeTheDaysAreAListWithTheirMinutes() {
-        launch(["-uitest-report"] + GateLayoutUITests.largestTextSize)
-        let v = values(ofBarsIn: "progress")
-        XCTAssertEqual(v.count, 7, "seven rows: \(v)")
-        XCTAssertEqual(v.filter { $0.hasSuffix("minutes") }.count, 5)
-    }
-
     /// MDW-100: "Too early to compare" replaces "1 → 1" on the month page as well, for a kid with no starting check.
     func testTheMonthPageSaysTooEarlyInsteadOfAStartAndNowFigure() {
         launch()
@@ -137,11 +130,19 @@ final class ProgressUITests: XCTestCase {
         XCTAssertEqual(text("sessionsEmpty"), "No sessions yet.")
     }
 
-    func testAtTheLargestTextSizeTheListStaysInsideThePage() {
+    /// At the largest text size the seven columns cannot hold their words, so the days are a list: each row starts below the one
+    /// before it. Seven columns would all start at the same height.
+    func testAtTheLargestTextSizeTheDaysAreAListOfRowsStackedDownThePage() {
         launch(["-uitest-report"] + GateLayoutUITests.largestTextSize)
         let list = app.descendants(matching: .any).matching(identifier: "minutesBars-progress").firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         TapTarget.save(app, "progress-largest")
+        let rows = list.children(matching: .any).allElementsBoundByIndex.filter { $0.value is String }
+        XCTAssertEqual(rows.count, 7, "one row a day")
+        XCTAssertEqual(rows.filter { ($0.value as? String)?.hasSuffix("minutes") == true }.count, 5)
+        for (above, below) in zip(rows, rows.dropFirst()) {
+            XCTAssertGreaterThan(below.frame.minY, above.frame.minY, "rows stack: \(above.label) then \(below.label)")
+        }
         XCTAssertLessThanOrEqual(list.frame.maxX, app.frame.maxX)
     }
 }

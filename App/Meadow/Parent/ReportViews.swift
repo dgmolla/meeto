@@ -67,8 +67,6 @@ struct MonthlyReportView: View {
         }
     }
 
-    /// Skills done alone, at the start and now: side by side at the standard text sizes, stacked at the accessibility sizes,
-    /// where one row would wrap its numbers and words mid-word.
     @ViewBuilder private func sinceFigure(_ m: MonthlyReport) -> some View {
         switch m.since {
         case .grew: skillsFigure(m)
@@ -84,6 +82,8 @@ struct MonthlyReportView: View {
         }
     }
 
+    /// Skills done alone, at the start and now: side by side at the standard text sizes, stacked at the accessibility sizes,
+    /// where one row would wrap its numbers and words mid-word.
     @ViewBuilder private func skillsFigure(_ m: MonthlyReport) -> some View {
         let start = figureNumber("\(m.passedAtStart)", "at the start", Theme.muted)
         let now = figureNumber("\(m.passedNow)", "now", Theme.green)

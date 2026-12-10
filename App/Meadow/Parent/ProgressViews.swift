@@ -109,7 +109,6 @@ struct ProgressDetail: View {
                         .foregroundColor(step.mark == .doneAlone || step.mark == .review ? Theme.green : Theme.muted)
                         .frame(width: 28).accessibilityHidden(true)
                 }
-                .accessibilityElement(children: .combine)
             }
         }
     }
