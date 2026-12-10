@@ -19,5 +19,7 @@ Bee's fixed lines are made ahead of time on a Mac with an open voice model and s
   `MEADOW_WRITE_JOINS=/tmp/joins.json swift test --filter testWriteJoinSampleWhenAsked`, then `python scripts/voice/check_joins.py /tmp/joins.json`.
 - `test_voice.py`: `python -m unittest scripts/voice/test_voice.py` in the voice environment (it needs numpy but no model).
 
+Memory: `render.py` clones a batch of 50 clips with the voice model, frees it, then listens to the batch with Whisper, so the two never share memory. It prints each phase's peak (the voice model near 6.4 GiB, Whisper near 2 GiB; the whole process measured 7.8 GB at most) and caps MLX at 7 GiB. Declare 10240 MiB for it in the heavy-run line.
+
 Setup: a Python 3.12 environment with `mlx-audio`, `soundfile`, `numpy` on Apple silicon. Run the model steps through the heavy-run line
 (about 2 GB). Models stay on the build Mac.

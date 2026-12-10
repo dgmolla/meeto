@@ -12,6 +12,7 @@ A line whose clip is already in the manifest is skipped, so a re-run renders onl
 A take already in the work folder is reused (--fresh renders again). Models run on this Mac only; the app ships the clips.
 """
 import argparse
+import gc
 import json
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from voice_common import (NUMBER_BITRATE, NUMBER_MAX, SETTINGS_VERSION, TONES, V
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
+BATCH = 50  # clips cloned before the voice model is freed and they are listened to
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo-asr-fp16"
 def stretch(src: Path, dst: Path, tempo: float) -> None:
@@ -60,7 +62,8 @@ def main() -> int:
     args = ap.parse_args()
 
     import mlx.core as mx
-    mx.set_cache_limit(1 << 30)  # the voice model and Whisper together held about 5 GB of GPU memory; do not let the cache grow past 1 GB on top
+    mx.set_cache_limit(1 << 30)  # do not let MLX's cache grow past 1 GB on top of a model
+    mx.set_memory_limit(7 << 30)  # the voice model alone peaks near 6.4 GiB and Whisper near 2 GiB; a shared Mac has about 7 GiB free
     from mlx_audio.stt import load as load_stt
     from mlx_audio.tts.utils import load_model
 
@@ -83,12 +86,12 @@ def main() -> int:
     ref_text = (REFERENCE / "bright-friend.txt").read_text().strip()
     print(f"{len(wanted)} of {len(lines)} lines and {len(wanted_numbers)} number clips to render", flush=True)
 
-    tts = None; sr = 24000
-    stt = load_stt(WHISPER_MODEL)
+    # The voice model and Whisper together peaked at 7.5 to 9 GB of GPU memory, more than a shared Mac has free, so they are never loaded together:
+    # each batch is cloned with the voice model, which is then freed, and only then listened to with Whisper.
+    sr = 24000
 
-    def listen(path: Path, text: str):
-        r = stt.generate(str(path), language="en")
-        return normalise(r.text) == normalise(text), r.text
+    def free() -> None:
+        gc.collect(); mx.clear_cache()
 
     def length(path: Path) -> float:
         info = sf.info(path)
@@ -103,60 +106,72 @@ def main() -> int:
         return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(m4a)],
                                     capture_output=True, text=True, check=True).stdout)
 
-    def take(spoken: str, name: str, n: int):
-        """One raw take of `spoken`, cloned from the reference; reused from the work folder for take 0 unless --fresh."""
-        nonlocal tts, sr
-        raw = work / f"{name}.wav"
-        if args.fresh or n > 0 or not raw.exists():
-            if tts is None:
-                tts = load_model(CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
-            mx.random.seed(100 + n)
-            res = tts.generate(text=spoken, ref_audio=str(ref_audio), ref_text=ref_text, language="English")
-            sf.write(raw, trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
-        return raw
+    # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
+    # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
+    jobs = [{"kind": "line", "key": t, "spoken": t, "name": clip_id(t)} for t in wanted]
+    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone)} for n, tone in wanted_numbers]
+    print(f"{len(jobs)} clips in all", flush=True)
+
+    def clone(batch: list, t: int) -> None:
+        """One take, number `t`, for each job in the batch that has none yet; reuses take 0 from the work folder unless --fresh."""
+        nonlocal sr
+        todo = [j for j in batch if args.fresh or t > 0 or not (work / f"{j['name']}.wav").exists()]
+        if not todo:
+            return
+        tts = load_model(CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
+        for j in todo:
+            mx.random.seed(100 + t)
+            res = tts.generate(text=j["spoken"], ref_audio=str(ref_audio), ref_text=ref_text, language="English")
+            sf.write(work / f"{j['name']}.wav", trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
+        del tts; free()
+        print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
+
+    def judge(batch: list, t: int) -> list:
+        """Listen to each job's encoded take; keep the clean ones and return the jobs that need another take."""
+        stt = load_stt(WHISPER_MODEL)
+        again = []
+        for j in batch:
+            text, name = j["spoken"], j["name"]; raw = work / f"{name}.wav"; m4a = CLIPS / f"{name}.m4a"
+            if j["kind"] == "line":
+                slow = work / f"{name}.slow.wav"; tempo = tempo_for(text, length(raw))
+                stretch(raw, slow, tempo); encode(slow, m4a)
+            else:
+                encode(raw, m4a, NUMBER_BITRATE)
+            # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
+            r = stt.generate(str(m4a), language="en"); heard = r.text
+            same = normalise(heard) == normalise(text)
+            seconds = duration(m4a)
+            if j["kind"] == "line":
+                wpm = pace_wpm(text, seconds)
+                if same and in_band(text, wpm):
+                    clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm)}
+                    print(f"ok   {text}", flush=True); continue
+                print(f"  take {t} pace {wpm:.0f} or words {heard!r}: {text}", flush=True)
+            else:
+                if same:
+                    num, tone = j["key"]; samples, rate = sf.read(raw, dtype="float32")
+                    numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "fall": round(ends_lower(samples, rate), 1)}
+                    print(f"ok   {j['key']}", flush=True); continue
+                print(f"  take {t} heard {heard!r}: {j['key']}", flush=True)
+            m4a.unlink(missing_ok=True); raw.unlink(); again.append(j)
+        del stt; free()
+        print(f"  Whisper peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
+        return again
 
     failures = []
-    for n, text in enumerate(wanted, 1):
-        name = clip_id(text); slow = work / f"{name}.slow.wav"; ok = False
-        for t in range(args.max_takes):
-            raw = take(text, name, t)
-            tempo = tempo_for(text, length(raw))
-            stretch(raw, slow, tempo)
-            # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
-            m4a = CLIPS / f"{name}.m4a"; encode(slow, m4a)
-            same, heard = listen(m4a, text)
-            seconds = duration(m4a)
-            wpm = pace_wpm(text, seconds)
-            if not (same and in_band(text, wpm)):
-                print(f"  take {t} pace {wpm:.0f} or words {heard!r}", flush=True); m4a.unlink(missing_ok=True); raw.unlink(); continue
-            clips[text] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm)}
-            ok = True
+    pending = jobs
+    for t in range(args.max_takes):
+        if not pending:
             break
-        print(f"[{n}/{len(wanted)}] {'ok ' if ok else 'FAIL'} {text}", flush=True)
-        if not ok:
-            failures.append(text)
-        mx.clear_cache()
-        save()
-
-    # A number is checked by its words alone: one to three words have no pace to judge, and every number is said at the clone's own pace so they match.
-    for k, (num, tone) in enumerate(wanted_numbers, 1):
-        spoken = number_text(num, tone); name = number_clip_name(num, tone); ok = False
-        for t in range(args.max_takes):
-            raw = take(spoken, name, t)
-            m4a = CLIPS / f"{name}.m4a"; encode(raw, m4a, NUMBER_BITRATE)
-            same, heard = listen(m4a, spoken)
-            if not same:
-                print(f"  take {t} heard {heard!r}", flush=True); m4a.unlink(missing_ok=True); raw.unlink(); continue
-            samples, rate = sf.read(raw, dtype="float32")
-            numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(duration(m4a), 2), "take": t, "fall": round(ends_lower(samples, rate), 1)}
-            ok = True
-            break
-        print(f"[{k}/{len(wanted_numbers)}] {'ok ' if ok else 'FAIL'} {num} {tone}", flush=True)
-        if not ok:
-            failures.append(f"{num} {tone}")
-        mx.clear_cache()
-        if k % 25 == 0:
+        again = []
+        for start in range(0, len(pending), BATCH):
+            batch = pending[start:start + BATCH]
+            clone(batch, t)
+            again += judge(batch, t)
             save()
+            print(f"[take {t}: {start + len(batch)}/{len(pending)}]", flush=True)
+        pending = again
+    failures = [str(j["key"]) for j in pending]
 
     # Drop clips whose line is no longer spoken, so the app does not ship dead audio.
     keep = set(lines)
@@ -164,7 +179,7 @@ def main() -> int:
         (CLIPS / clips[text]["file"]).unlink(missing_ok=True); del clips[text]
     save()
     if failures:
-        print("lines with no clean take:", *failures, sep="\n  ")
+        print("clips with no clean take:", *failures, sep="\n  ")
         return 1
     return 0
 
