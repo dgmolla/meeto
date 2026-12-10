@@ -158,6 +158,42 @@ final class ParentLoopTests: XCTestCase {
         let old = try JSONDecoder().decode(ChildProfile.self, from: #"{"nickname":"Old","streak":0,"records":{}}"#.data(using: .utf8)!)
         XCTAssertFalse(old.loop.setUp)
     }
+
+    /// MDW-100 part 4: the Plan tab draws the plan as one day in clock order.
+    func testDayTimelineListsTheDefaultPlanInClockOrder() {
+        let steps = ParentPlan().dayTimeline
+        XCTAssertEqual(steps.map(\.event), [.quietEnds, .reminder, .deadline, .quietStarts])
+        XCTAssertEqual(steps.map(\.time.minutes), [7 * 60, 15 * 60 + 30, 19 * 60, 21 * 60])
+    }
+
+    func testDayTimelineFollowsAnEditedPlanAndQuietHoursInsideTheDay() {
+        var plan = ParentPlan()
+        plan.reminder = TimeOfDay(17, 0); plan.deadline = TimeOfDay(18, 30)
+        plan.quietStart = TimeOfDay(12, 0); plan.quietEnd = TimeOfDay(13, 15)
+        let steps = plan.dayTimeline
+        XCTAssertEqual(steps.map(\.event), [.quietStarts, .quietEnds, .reminder, .deadline])
+        XCTAssertEqual(steps.map(\.time.minutes), [12 * 60, 13 * 60 + 15, 17 * 60, 18 * 60 + 30])
+    }
+
+    func testDayTimelineOmitsQuietHoursThatStartAndEndTogether() {
+        var plan = ParentPlan()
+        plan.quietStart = TimeOfDay(21, 0); plan.quietEnd = TimeOfDay(21, 0)
+        XCTAssertEqual(plan.dayTimeline.map(\.event), [.reminder, .deadline])
+    }
+
+    /// At the minute quiet hours start, isQuiet is already true, so a reminder or alert there is held until they end.
+    func testDayTimelineListsQuietStartBeforeAReminderOrDeadlineAtTheSameMinute() {
+        var plan = ParentPlan()
+        plan.reminder = TimeOfDay(21, 0); plan.deadline = TimeOfDay(21, 0)
+        XCTAssertTrue(plan.isQuiet(plan.quietStart.on(base)))
+        XCTAssertEqual(plan.dayTimeline.suffix(3).map(\.event), [.quietStarts, .reminder, .deadline])
+    }
+
+    func testDayTimelineKeepsTheAlertOrderWhenTimesTie() {
+        var plan = ParentPlan()
+        plan.reminder = TimeOfDay(19, 0); plan.deadline = TimeOfDay(19, 0); plan.quietEnd = TimeOfDay(19, 0)
+        XCTAssertEqual(plan.dayTimeline.prefix(3).map(\.event), [.quietEnds, .reminder, .deadline])
+    }
 }
 
 private extension ChildProfile {

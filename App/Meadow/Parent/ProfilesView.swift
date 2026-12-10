@@ -6,9 +6,11 @@ struct FamilyTab: View {
     @Binding var book: ProfileBook
     var done: BarItem
     var onSave: () -> Void
-    var open: (String) -> Void
+    var onRemove: (ChildProfile) -> Void
+    var open: (GrownUpRoute) -> Void
 
     @State private var adding = false
+    @State private var removing: ChildProfile?
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -19,8 +21,12 @@ struct FamilyTab: View {
                           footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
                     if index > 0 { RowDivider() }
-                    SettingsRow(title: p.nickname, chevron: true, id: "family-open-\(p.nickname)",
-                                action: { open(p.id) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+                    SettingsRow(title: p.nickname, subtitle: p.ageGuess.map { "Age guess \($0)" }, chevron: true, id: "family-open-\(p.nickname)",
+                                action: { open(.kid(p.id)) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
+                    RowDivider()
+                    StartingCheckRow(profile: p, id: "family-summary-\(p.nickname)") { open(.summary(p.id)) }
+                    RowDivider()
+                    SettingsRow(title: "Remove \(p.nickname)…", titleColor: .red, id: "family-remove-\(p.nickname)") { removing = p }
                 }
                 if !book.profiles.isEmpty { RowDivider() }
                 if adding {
@@ -33,14 +39,20 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "Voice") {
-                SettingsRow(title: "Read questions aloud",
-                            subtitle: "For a more natural voice, download an Enhanced or Premium one in Settings, Accessibility, Spoken Content, Voices.",
-                            id: "voiceHint")
+            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has.") {
+                DisclosureRow(title: "A better voice for reading questions",
+                              text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
+                              rowID: "voiceHint", textID: "voiceSteps")
             }
             SettingsGroup(header: "Privacy") {
                 SettingsRow(title: "On this device only", subtitle: "No account. Nothing leaves this device.", id: "privacyNote")
             }
+        }
+        .alert("Remove \(removing?.nickname ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { kid in
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { onRemove(kid) }
+        } message: { _ in
+            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
         }
     }
 

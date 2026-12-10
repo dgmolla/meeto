@@ -45,6 +45,28 @@ public struct ParentPlan: Codable, Equatable {
     }
 }
 
+/// One moment of the plan's day, for the grown-up's timeline.
+public struct DayStep: Equatable {
+    /// Declared in the order a tie is listed: at the minute quiet hours start, a reminder or alert is already held, so
+    /// it comes after the start.
+    public enum Event: Int, Equatable { case quietEnds, quietStarts, reminder, deadline }
+    public var event: Event
+    public var time: TimeOfDay
+}
+
+extension ParentPlan {
+    /// The plan as one day in clock order. Equal quiet start and end mean no quiet hours (as `isQuiet` reads them), so
+    /// neither is listed. A tie follows `DayStep.Event`'s order.
+    public var dayTimeline: [DayStep] {
+        var steps = [DayStep(event: .reminder, time: reminder), DayStep(event: .deadline, time: deadline)]
+        if quietStart.minutes != quietEnd.minutes {
+            steps.append(DayStep(event: .quietEnds, time: quietEnd))
+            steps.append(DayStep(event: .quietStarts, time: quietStart))
+        }
+        return steps.sorted { ($0.time.minutes, $0.event.rawValue) < ($1.time.minutes, $1.event.rawValue) }
+    }
+}
+
 public enum MissAction: String, Codable, Equatable, CaseIterable {
     case nudge, restDay, moveToTomorrow, shorterToday
 }
