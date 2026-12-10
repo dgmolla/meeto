@@ -29,6 +29,14 @@ final class SpokenClipsTests: XCTestCase {
         XCTAssertEqual(clips.clips.keys.filter { !lines.contains($0) }.sorted(), [], "a clip for a line no longer spoken; re-run render.py")
     }
 
+    /// The clips are judged at one pause (SENTENCE_PAUSE in voice_common.py) and played at another unless the two agree.
+    func testPlayerPauseMatchesTheOneTheClipsAreJudgedAt() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/voice/voice_common.py")
+        let line = try String(contentsOf: url).split(separator: "\n").first { $0.hasPrefix("SENTENCE_PAUSE = ") }
+        XCTAssertEqual(Double(line?.dropFirst("SENTENCE_PAUSE = ".count) ?? ""), SpokenClips.sentencePause)
+    }
+
     func testRenderScriptListMatchesTheFixedLines() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/voice/lines.txt")

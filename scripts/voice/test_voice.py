@@ -54,7 +54,7 @@ class Compare(unittest.TestCase):
 
     def test_a_take_is_slowed_to_the_target_but_never_below_the_floor(self):
         nine = "Count the little dots again, one at a time."
-        self.assertAlmostEqual(tempo_for(nine, 3.0), 3.0 / (9 * 60 / 140 - 0.45), places=3)  # 0.88
+        self.assertAlmostEqual(tempo_for(nine, 3.0), 0.88, places=2)  # 9 words at 140 a minute take 3.86 s, less the 0.45 s pause: 3.41 s
         self.assertEqual(tempo_for(nine, 2.0), 0.8)  # would need 0.59: made again rather than stretched that far
         self.assertEqual(tempo_for(nine, 5.0), 1.0)  # already slow enough
         self.assertEqual(tempo_for("Ones first.", 0.5), 1.0)  # two words fit inside the pause

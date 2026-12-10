@@ -8,7 +8,7 @@ SETTINGS_VERSION = 4
 
 # Bee speaks at a child's pace: the plan's target is 130 to 145 words a minute, counted the way the chosen sample was: with the pause
 # between sentences. A clip of PACE_MIN_WORDS words or more must land inside PACE_BAND; one to three words are too brief to judge.
-# render.py slows each clip toward PACE_TARGET by at most MIN_TEMPO (a deeper stretch smears speech) and check.py rejects one outside the band.
+# render.py slows each clip toward PACE_TARGET to no less than MIN_TEMPO of its speed (a deeper stretch smears speech) and check.py rejects one outside the band.
 PACE_TARGET = 140
 # The upper bound is the plan's 115-165 around its 130-145 target. The lower bound is looser for one sentence on its own, because the
 # pause weighs more against a short sentence than against a whole line, and a sentence cannot be sped up without hurrying speech.

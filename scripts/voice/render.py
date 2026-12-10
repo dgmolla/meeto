@@ -6,7 +6,7 @@ Usage (from the repository root, inside the voice environment; see scripts/voice
 
 A clip is kept only when Whisper hears exactly the line's words and its pace lands in the band (voice_common.PACE_BAND).
 The clone speaks faster than a child can follow, so each take is slowed toward PACE_TARGET (counted with the pause Speaker leaves after a
-sentence) with a pitch-preserving time stretch of at most MIN_TEMPO: a take that would need more is made again, since a deep stretch smears speech.
+sentence) with a pitch-preserving time stretch to no less than MIN_TEMPO of its speed (a deeper stretch smears speech). A take whose words differ, or whose pace is still outside the band after that stretch, is made again, up to eight takes.
 A line whose clip is already in the manifest is skipped, so a re-run renders only new or reworded lines.
 A take already in the work folder is reused (--fresh renders again). Models run on this Mac only; the app ships the clips.
 """
