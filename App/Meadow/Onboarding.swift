@@ -40,10 +40,10 @@ enum BookNickname {
 
 private struct WelcomeStep: View {
     var next: () -> Void
-    static let line = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
+    static let line = FixedLines.welcome
 
     var body: some View {
-        StageScreen(title: "meadow", titleID: "welcomeTitle", titleSize: 42, line: Self.line, lineID: "welcomeLine") {
+        StageScreen(title: FixedLines.welcomeTitle, titleID: "welcomeTitle", titleSize: 42, line: Self.line, lineID: "welcomeLine") {
             GuideView(size: 130)
         } foot: {
             Button("A grown-up sets up") { next() }
@@ -168,7 +168,7 @@ private struct HandoffStep: View {
     var name: String
     var ready: () -> Void
     private var title: String { "Pass the phone to \(name)" }
-    private var line: String { "Hi, \(name)! Let's see where you are. There is no wrong way to do it." }
+    private var line: String { FixedLines.handoff(name: name) }
 
     var body: some View {
         StageScreen(title: title, titleID: "handoffTitle", line: line, lineID: "handoffLine") {
@@ -179,6 +179,6 @@ private struct HandoffStep: View {
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("handoffReady")
         }
-        .onAppear { Speaker.shared.say("\(title). \(line)") }
+        .onAppear { Speaker.shared.say(FixedLines.stageText(title: title, line: line)) }
     }
 }

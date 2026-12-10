@@ -106,7 +106,7 @@ struct WalkthroughView: View {
         .onChange(of: index) { _ in speakStep() }
     }
 
-    private func speakStep() { Speaker.shared.say(asking.map { "Now you. \($0.prompt)" } ?? step.spoken) }
+    private func speakStep() { Speaker.shared.say(asking.map { FixedLines.nowYou(prompt: $0.prompt) } ?? step.spoken) }
 
     /// The child's step: Bee says Now you, the question and four tiles. A tile that slips is answered with Bee's line and the step shown worked.
     private func yourTurn(_ question: StepQuestion) -> some View {

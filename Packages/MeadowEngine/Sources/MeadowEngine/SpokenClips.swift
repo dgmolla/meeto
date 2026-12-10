@@ -1,0 +1,56 @@
+import Foundation
+
+/// One part of a spoken line: a recorded clip, or text the phone's own voice reads because no clip exists for it.
+public enum SpeechSegment: Equatable {
+    case clip(sentence: String, file: String)
+    case text(String)
+}
+
+/// The recorded clips of Bee's fixed lines, by the sentence each one says. The clips are made ahead of time (scripts/voice)
+/// and ship in the app, so nothing here reaches the network or runs a model.
+public struct SpokenClips: Equatable {
+    public struct Entry: Codable, Equatable { public let file: String; public let seconds: Double }
+    public let voice: String
+    public let clips: [String: Entry]
+
+    public init(voice: String, clips: [String: Entry]) { self.voice = voice; self.clips = clips }
+
+    static let folder = "Clips"
+
+    public static func loadBundled() throws -> SpokenClips {
+        guard let url = Bundle.module.url(forResource: "manifest", withExtension: "json", subdirectory: folder) else { throw EngineError.missingContent("Clips/manifest.json") }
+        struct File: Codable { let voice: String; let clips: [String: Entry] }
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        return SpokenClips(voice: file.voice, clips: file.clips)
+    }
+
+    /// Empty when the manifest is missing, so a broken bundle degrades to the phone's voice for every line (a test guards the bundle).
+    public static let bundled: SpokenClips = (try? loadBundled()) ?? SpokenClips(voice: "", clips: [:])
+
+    private static func key(_ sentence: String) -> String { sentence.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+
+    /// The clip file's name for a sentence, or nil when none was made for it.
+    public func file(for sentence: String) -> String? { clips[Self.key(sentence)]?.file }
+
+    /// Where the clip file lives in the app bundle. Nil when the sentence has no clip or the file is not in the bundle.
+    public func url(forFile file: String) -> URL? {
+        Bundle.module.url(forResource: (file as NSString).deletingPathExtension, withExtension: (file as NSString).pathExtension, subdirectory: Self.folder)
+    }
+
+    /// Whether Bee's recorded voice is what children hear. The captain chose that Bee takes over all at once, once numbers and
+    /// nicknames are recorded too, so until the parts that add them are in, the clips ship but the phone voice still speaks.
+    /// The part that completes the numbers and names switches this on.
+    public static let recordedVoiceIsLive = false
+
+    /// Seconds of silence Speaker leaves after a recorded sentence. The clips' pace is judged with it (SENTENCE_PAUSE in scripts/voice/voice_common.py), so change both together.
+    public static let sentencePause = 0.45
+
+    /// A line as parts in order. One voice speaks a whole line: it plays Bee's clips only when every sentence has one, and
+    /// otherwise the phone voice reads every sentence. With `recorded` off nothing plays from a clip.
+    public func segments(for text: String, recorded: Bool = SpokenClips.recordedVoiceIsLive) -> [SpeechSegment] {
+        let sentences = SpeechText.sentences(text)
+        let files = sentences.map { file(for: $0) }
+        guard recorded, !files.isEmpty, !files.contains(where: { $0 == nil }) else { return sentences.map(SpeechSegment.text) }
+        return zip(sentences, files).map { SpeechSegment.clip(sentence: $0, file: $1!) }
+    }
+}

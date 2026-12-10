@@ -57,8 +57,8 @@ struct PlacementView: View {
     }
 
     private var intro: some View {
-        let title = model.isRecheck ? "Let's see how far you've come" : "Let's see where you are"
-        let line = "Show me what you know. No hints and no red marks. Some will be easy."
+        let title = FixedLines.placementIntroTitle(recheck: model.isRecheck)
+        let line = FixedLines.placementIntroLine
         return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine", grounded: true) {
             VStack(spacing: -22) {
                 DottedSeed().frame(width: 97, height: 128)
@@ -132,8 +132,8 @@ struct PlacementView: View {
     }
 
     private var done: some View {
-        let title = model.isRecheck ? "Look how far you've come!" : "Great start!"
-        let line = model.isRecheck ? "Thanks for showing me. See you at the next session." : "Thanks for showing me. Your first day is waiting."
+        let title = FixedLines.placementDoneTitle(recheck: model.isRecheck)
+        let line = FixedLines.placementDoneLine(recheck: model.isRecheck)
         return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine", grounded: true) {
             VStack(spacing: 4) {
                 GuideView(size: 100)

@@ -75,7 +75,7 @@ struct OpenView: View {
                         .accessibilityIdentifier("openTitle")
                 }
                 HStack(spacing: 12) {
-                    SpeakDot(text: "Let's work on \(model.skill.kidName). \(model.totalCount) problems today. When you finish them, you're done.")
+                    SpeakDot(text: FixedLines.sessionIntro(skill: model.skill.kidName, count: model.totalCount))
                     Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
                         .roundedFont(17, .semibold).multilineTextAlignment(.leading)
                 }

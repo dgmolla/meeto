@@ -1,4 +1,5 @@
 import SwiftUI
+import MeadowEngine
 
 /// A round speaker that sits beside the line it reads: a full 44 pt target, spoken on tap.
 struct SpeakerDot: View {
@@ -63,7 +64,7 @@ struct StageScreen<Art: View, Foot: View>: View {
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier(titleID)
                 HStack(spacing: 12) {
-                    if speaks { SpeakerDot(text: "\(title). \(line)") }
+                    if speaks { SpeakerDot(text: FixedLines.stageText(title: title, line: line)) }
                     Text(line).roundedFont(19, .semibold).foregroundColor(Theme.ink)
                         .multilineTextAlignment(speaks ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: speaks ? .leading : .center)

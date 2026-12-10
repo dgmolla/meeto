@@ -31,3 +31,4 @@ ExportOptions*.plist.local
 
 # Loose pictures at the repo root
 /screenshots/
+__pycache__/

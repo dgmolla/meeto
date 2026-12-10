@@ -392,7 +392,7 @@ public final class SessionEngine {
         teachMissed = true; teachAnyMiss = true
         let slip: Slip? = tappedBeforeLooking(example.item) ? .tappedBeforeLooking : question.choiceSlips[index]
         teachAnswered += 1; lookStart = now()
-        return .missed(slipTurn(item: example.item, question: question, slip: slip, repeats: 1, fallback: "Let's look at this one together."))
+        return .missed(slipTurn(item: example.item, question: question, slip: slip, repeats: 1, fallback: FixedLines.teachSlipFallback))
     }
 
     /// Done with the example on screen: the next example, or practice when the teach step is over.
@@ -459,7 +459,7 @@ public final class SessionEngine {
     /// On a step: the slip's first line points to where to look, the same slip again names it, the third shows the step on a nearby example.
     private func stepTurn(item: Item, question: StepQuestion, slip: Slip?, repeats: Int) throws -> TutorTurn {
         if repeats >= 3 { return try stepExample(item: item, question: question) }
-        return slipTurn(item: item, question: question, slip: slip, repeats: repeats, fallback: "Look at the lit part of the picture, then try again.")
+        return slipTurn(item: item, question: question, slip: slip, repeats: repeats, fallback: FixedLines.stepSlipFallback)
     }
 
     /// Bee's reviewed line for the slip behind a tap on a step, or the plain fallback when no line fits or one would say the answer.

@@ -259,7 +259,8 @@ No vendor is chosen.
 ### Audio
 
 The tutor speaks because pre-readers cannot read well (see the design constraints in [Engagement vs rigor](engagement-vs-rigor.md)).
-Whether audio is pre-recorded, on-device text-to-speech, or generated is open.
+**Decided for the fixed lines:** Bee's fixed lines are made ahead of time on a Mac with an open voice model, checked by transcribing each clip back, and shipped in the app as AAC clips (`scripts/voice`, `Packages/MeadowEngine/Sources/MeadowEngine/Clips`). One voice speaks a whole line: the app plays clips only when every sentence of the line has one, and otherwise reads the whole line with the phone's own voice. The captain chose that Bee takes over all at once, so the clips ship in part 1 but the phone voice keeps speaking until numbers and nicknames are recorded; the part that completes them sets `SpokenClips.recordedVoiceIsLive`. No model, network call or permission enters the app. Numbers and nicknames are built or recorded in later parts of the voice plan.
+Still open, with the tutor policy (#42): audio for model-written hints, which no clip can cover.
 
 | Source | Trade-off |
 | --- | --- |
@@ -480,7 +481,7 @@ A mockup refresh will update the mockups.
 4. The backend.
 5. Does the parent see the meadow too.
 6. The screen-time lock.
-7. Pre-recorded, on-device or generated tutor audio.
+7. Audio for model-written tutor lines. (Fixed lines are decided: clips made ahead, phone voice as fallback.)
 8. What happens when a kid quits mid-session.
 9. Constructed or long-form response: does a kid ever type or write free text, in what workspace, and at what age.
 10. What still constrains the LLM (answer, item context, last answer, reviewed strategies) and whether any hint is ever free-form.
