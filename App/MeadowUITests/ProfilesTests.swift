@@ -197,7 +197,7 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["family-open-Maya"].exists)
     }
 
-    /// The timeline's times read whole at the largest size the grown-up pages allow, on the Plan tab and the kid page.
+    /// The timeline's times read whole at the largest size the grown-up pages allow.
     func testTimelineTimesReadWholeAtTheLargestTextSize() {
         launch(noProfiles: false, extra: ["-uitest-misses", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.buttons["homeGrownUps"].tap()
