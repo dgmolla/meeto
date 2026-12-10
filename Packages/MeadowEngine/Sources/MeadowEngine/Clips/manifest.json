@@ -4,10 +4,10 @@
  "clips": {
   "Add": {
    "file": "61cc55aa0453.m4a",
-   "seconds": 0.59,
+   "seconds": 0.44,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 58
+   "wpm": 67
   },
   "Add the dots left over.": {
    "file": "066ac516e881.m4a",
@@ -18,10 +18,10 @@
   },
   "Add the hundreds:": {
    "file": "67c935851f0b.m4a",
-   "seconds": 1.24,
+   "seconds": 1.09,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 107
+   "wpm": 117
   },
   "Add the ones first.": {
    "file": "e259520fb0c6.m4a",
@@ -32,17 +32,17 @@
   },
   "Add the ones:": {
    "file": "8142185e9e2b.m4a",
-   "seconds": 1.08,
+   "seconds": 0.94,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 118
+   "wpm": 130
   },
   "Add the tens:": {
    "file": "256d4bf81791.m4a",
-   "seconds": 1.25,
+   "seconds": 1.11,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 106
+   "wpm": 115
   },
   "Adding big numbers": {
    "file": "ef5eaf91f6c8.m4a",
@@ -186,10 +186,10 @@
   },
   "Count on from": {
    "file": "77f10dfbcc6f.m4a",
-   "seconds": 1.28,
+   "seconds": 1.13,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 104
+   "wpm": 114
   },
   "Count only one place.": {
    "file": "450d8f2890a0.m4a",
@@ -333,10 +333,10 @@
   },
   "Count what is left over:": {
    "file": "d84c4d5fd801.m4a",
-   "seconds": 1.78,
+   "seconds": 1.64,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 134
+   "wpm": 144
   },
   "Count what is left, slowly.": {
    "file": "dc75ad7686cb.m4a",
@@ -487,31 +487,31 @@
   },
   "How many hundreds are in": {
    "file": "02c13f805a1e.m4a",
-   "seconds": 1.84,
+   "seconds": 1.69,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 131
+   "wpm": 140
   },
   "How many more dots would fill it up to": {
    "file": "f070aeadf2b4.m4a",
-   "seconds": 3.3,
+   "seconds": 3.2,
    "take": 0,
    "tempo": 0.8,
-   "wpm": 144
+   "wpm": 148
   },
   "How many more make": {
    "file": "c053b31f0761.m4a",
-   "seconds": 1.54,
+   "seconds": 1.4,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 120
+   "wpm": 130
   },
   "How many ones are in": {
    "file": "6813e22822b0.m4a",
-   "seconds": 1.69,
+   "seconds": 1.52,
    "take": 0,
    "tempo": 0.95,
-   "wpm": 140
+   "wpm": 152
   },
   "How many ones are left?": {
    "file": "139bd7fcc8d4.m4a",
@@ -529,10 +529,10 @@
   },
   "How many tens are in": {
    "file": "d53f7b3e0832.m4a",
-   "seconds": 1.92,
+   "seconds": 1.78,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 127
+   "wpm": 135
   },
   "How many tens are left?": {
    "file": "5d3f7d29eaae.m4a",
@@ -564,10 +564,10 @@
   },
   "Hundreds:": {
    "file": "706083379f56.m4a",
-   "seconds": 1.06,
+   "seconds": 0.93,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 40
+   "wpm": 43
   },
   "I'm your guide.": {
    "file": "c9accdbcd242.m4a",
@@ -592,10 +592,10 @@
   },
   "Is it": {
    "file": "8e870f60fa76.m4a",
-   "seconds": 0.79,
+   "seconds": 0.65,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 97
+   "wpm": 110
   },
   "Keep going along the first row, a dot at a time.": {
    "file": "7da8ff948ed6.m4a",
@@ -655,10 +655,10 @@
   },
   "Let's work on Adding to": {
    "file": "ca2a1e1d3a73.m4a",
-   "seconds": 1.92,
-   "take": 0,
+   "seconds": 1.72,
+   "take": 1,
    "tempo": 1.0,
-   "wpm": 127
+   "wpm": 138
   },
   "Let's work on Adding with a new ten.": {
    "file": "fe624f3e8e9c.m4a",
@@ -690,10 +690,10 @@
   },
   "Let's work on Making": {
    "file": "2290bc083baf.m4a",
-   "seconds": 1.59,
+   "seconds": 1.45,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 118
+   "wpm": 127
   },
   "Let's work on More or less.": {
    "file": "588a07871be4.m4a",
@@ -704,10 +704,10 @@
   },
   "Let's work on Parts of": {
    "file": "6e775d82943e.m4a",
-   "seconds": 1.69,
+   "seconds": 1.51,
    "take": 0,
    "tempo": 0.93,
-   "wpm": 140
+   "wpm": 153
   },
   "Let's work on Taking away big numbers.": {
    "file": "120c584be4b7.m4a",
@@ -879,10 +879,10 @@
   },
   "Move that many dots over to fill the group up to": {
    "file": "01b0190f86e7.m4a",
-   "seconds": 4.3,
+   "seconds": 4.1,
    "take": 0,
    "tempo": 0.8,
-   "wpm": 139
+   "wpm": 145
   },
   "No hints and no red marks.": {
    "file": "0404fc8a0282.m4a",
@@ -907,10 +907,10 @@
   },
   "Ones:": {
    "file": "18de6d110a35.m4a",
-   "seconds": 0.87,
+   "seconds": 0.73,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 45
+   "wpm": 51
   },
   "Parts of 5": {
    "file": "b57d938925e2.m4a",
@@ -949,10 +949,10 @@
   },
   "Put the places together:": {
    "file": "629d33da08a6.m4a",
-   "seconds": 1.56,
+   "seconds": 1.41,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 120
+   "wpm": 129
   },
   "Put the two counts together.": {
    "file": "026161ff91b6.m4a",
@@ -984,10 +984,10 @@
   },
   "So there are": {
    "file": "8fa9aa6f9f1b.m4a",
-   "seconds": 1.15,
+   "seconds": 1.01,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 113
+   "wpm": 123
   },
   "Some are taken away.": {
    "file": "41b5fb111e7a.m4a",
@@ -1019,10 +1019,10 @@
   },
   "Start with": {
    "file": "8dc3261b7747.m4a",
-   "seconds": 0.98,
+   "seconds": 0.84,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 84
+   "wpm": 93
   },
   "Start with all the dots and take them away a dot at a time.": {
    "file": "bdcfaf4cc56c.m4a",
@@ -1033,17 +1033,17 @@
   },
   "Take": {
    "file": "56806a1ffdde.m4a",
-   "seconds": 0.76,
+   "seconds": 0.61,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 50
+   "wpm": 57
   },
   "Take away": {
    "file": "ea127dce49e5.m4a",
-   "seconds": 1.21,
+   "seconds": 1.06,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 72
+   "wpm": 79
   },
   "Take away and count the little dots again, slowly.": {
    "file": "7ca60bb3cdb0.m4a",
@@ -1054,10 +1054,10 @@
   },
   "Take away the hundreds:": {
    "file": "404225ee07f6.m4a",
-   "seconds": 1.59,
+   "seconds": 1.45,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 118
+   "wpm": 127
   },
   "Take away the little dots first, then the tall sticks.": {
    "file": "3bb94d0a0f91.m4a",
@@ -1082,17 +1082,17 @@
   },
   "Take away the ones:": {
    "file": "756baefed888.m4a",
-   "seconds": 1.38,
+   "seconds": 1.23,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 132
+   "wpm": 143
   },
   "Take away the tens:": {
    "file": "fcdab02bef3e.m4a",
-   "seconds": 1.41,
+   "seconds": 1.27,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 129
+   "wpm": 140
   },
   "Take your time.": {
    "file": "37b9672fcdcd.m4a",
@@ -1131,10 +1131,10 @@
   },
   "Tap": {
    "file": "6aeb017fb9c6.m4a",
-   "seconds": 0.58,
+   "seconds": 0.44,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 58
+   "wpm": 67
   },
   "Tap each object once and say the next number as you go.": {
    "file": "755486a2214c.m4a",
@@ -1145,10 +1145,10 @@
   },
   "Ten and": {
    "file": "7e6c1b7bdea8.m4a",
-   "seconds": 1.09,
+   "seconds": 0.94,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 78
+   "wpm": 86
   },
   "Tens and ones": {
    "file": "5ba36aac1d7a.m4a",
@@ -1166,10 +1166,10 @@
   },
   "Tens:": {
    "file": "2d6bd961d3a9.m4a",
-   "seconds": 0.79,
+   "seconds": 0.65,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 48
+   "wpm": 55
   },
   "Thanks for showing me.": {
    "file": "c10b8dbf60d9.m4a",
@@ -1383,10 +1383,10 @@
   },
   "There are": {
    "file": "d795f186ae7b.m4a",
-   "seconds": 0.83,
+   "seconds": 0.69,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 93
+   "wpm": 105
   },
   "There are no tens to trade.": {
    "file": "abc21529768f.m4a",
@@ -1397,10 +1397,10 @@
   },
   "There is": {
    "file": "864d1da1e6ef.m4a",
-   "seconds": 0.81,
+   "seconds": 0.68,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 95
+   "wpm": 106
   },
   "There is no wrong way to do it.": {
    "file": "21cb9d404840.m4a",
@@ -1411,10 +1411,10 @@
   },
   "These": {
    "file": "6ea5dc6096c9.m4a",
-   "seconds": 0.72,
+   "seconds": 0.57,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 51
+   "wpm": 59
   },
   "These empty spots are what is missing.": {
    "file": "23905267fc56.m4a",
@@ -1453,17 +1453,17 @@
   },
   "This": {
    "file": "7971e6a05110.m4a",
-   "seconds": 0.68,
+   "seconds": 0.53,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 53
+   "wpm": 61
   },
   "This group has": {
    "file": "098a631c0d09.m4a",
-   "seconds": 1.27,
+   "seconds": 1.13,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 104
+   "wpm": 114
   },
   "This one puts both numbers together.": {
    "file": "9eca3cec6b97.m4a",
@@ -1880,143 +1880,143 @@
   },
   "and": {
    "file": "cffa50a32cb1.m4a",
-   "seconds": 0.68,
+   "seconds": 0.53,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 53
+   "wpm": 61
   },
   "are filled.": {
    "file": "b5afc74600a8.m4a",
-   "seconds": 0.97,
+   "seconds": 0.83,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 84
+   "wpm": 94
   },
   "are left.": {
    "file": "c99ac9e269b2.m4a",
-   "seconds": 1.02,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 82
-  },
-  "dot.": {
-   "file": "db4bb65f6079.m4a",
-   "seconds": 0.77,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 49
-  },
-  "dots.": {
-   "file": "f94fe5e051bd.m4a",
    "seconds": 0.88,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 45
+   "wpm": 91
+  },
+  "dot.": {
+   "file": "db4bb65f6079.m4a",
+   "seconds": 0.64,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 55
+  },
+  "dots.": {
+   "file": "f94fe5e051bd.m4a",
+   "seconds": 0.73,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 51
   },
   "from the other group to fill up to ten.": {
    "file": "2cb19d7d0012.m4a",
-   "seconds": 3.3,
+   "seconds": 3.1,
    "take": 0,
    "tempo": 0.8,
-   "wpm": 144
+   "wpm": 152
   },
   "hundred and": {
    "file": "a37567945ff8.m4a",
-   "seconds": 0.86,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 92
-  },
-  "hundred make how many?": {
-   "file": "9f7807a1cfb5.m4a",
-   "seconds": 1.57,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 119
-  },
-  "hundred, plus the new hundred, make how many?": {
-   "file": "add7e9e978a4.m4a",
-   "seconds": 3.5,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 122
-  },
-  "hundreds and": {
-   "file": "2d35d3277564.m4a",
-   "seconds": 1.22,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 72
-  },
-  "hundreds make how many?": {
-   "file": "07357b7b8438.m4a",
-   "seconds": 1.67,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 113
-  },
-  "hundreds, plus the new hundred, make how many?": {
-   "file": "be3cd0bb9e26.m4a",
-   "seconds": 3.9,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 110
-  },
-  "hundreds.": {
-   "file": "1625b42d913a.m4a",
-   "seconds": 1.03,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 40
-  },
-  "is filled.": {
-   "file": "a0c08c4605c4.m4a",
-   "seconds": 1.19,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 73
-  },
-  "is left.": {
-   "file": "b6c6679cf269.m4a",
-   "seconds": 1.05,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 80
-  },
-  "is less than": {
-   "file": "04ba37a0efab.m4a",
-   "seconds": 1.3,
+   "seconds": 0.71,
    "take": 0,
    "tempo": 1.0,
    "wpm": 103
   },
-  "is more than": {
-   "file": "f60463aba34a.m4a",
+  "hundred make how many?": {
+   "file": "9f7807a1cfb5.m4a",
+   "seconds": 1.42,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 128
+  },
+  "hundred, plus the new hundred, make how many?": {
+   "file": "add7e9e978a4.m4a",
+   "seconds": 3.4,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 125
+  },
+  "hundreds and": {
+   "file": "2d35d3277564.m4a",
    "seconds": 1.08,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 118
+   "wpm": 78
+  },
+  "hundreds make how many?": {
+   "file": "07357b7b8438.m4a",
+   "seconds": 1.52,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 122
+  },
+  "hundreds, plus the new hundred, make how many?": {
+   "file": "be3cd0bb9e26.m4a",
+   "seconds": 3.7,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 116
+  },
+  "hundreds.": {
+   "file": "1625b42d913a.m4a",
+   "seconds": 0.89,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 45
+  },
+  "is filled.": {
+   "file": "a0c08c4605c4.m4a",
+   "seconds": 1.04,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 80
+  },
+  "is left.": {
+   "file": "b6c6679cf269.m4a",
+   "seconds": 0.91,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 88
+  },
+  "is less than": {
+   "file": "04ba37a0efab.m4a",
+   "seconds": 1.15,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 112
+  },
+  "is more than": {
+   "file": "f60463aba34a.m4a",
+   "seconds": 0.94,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 130
   },
   "leaves": {
    "file": "841117513f52.m4a",
-   "seconds": 1.0,
+   "seconds": 0.85,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 41
+   "wpm": 46
   },
   "leaves how many?": {
    "file": "904cfe4ef0e9.m4a",
-   "seconds": 1.32,
+   "seconds": 1.17,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 102
+   "wpm": 111
   },
   "make": {
    "file": "5821eb27d7b7.m4a",
-   "seconds": 0.62,
-   "take": 1,
+   "seconds": 0.48,
+   "take": 0,
    "tempo": 1.0,
-   "wpm": 56
+   "wpm": 65
   },
   "meadow.": {
    "file": "df3093ca12b8.m4a",
@@ -2027,213 +2027,213 @@
   },
   "more fill it up to": {
    "file": "e29d1f176d28.m4a",
-   "seconds": 1.69,
-   "take": 7,
+   "seconds": 1.53,
+   "take": 0,
    "tempo": 0.94,
-   "wpm": 140
+   "wpm": 151
   },
   "more.": {
    "file": "4860e44481f0.m4a",
-   "seconds": 0.79,
+   "seconds": 0.65,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 48
+   "wpm": 55
   },
   "one and": {
    "file": "b08cc7639d23.m4a",
-   "seconds": 1.71,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 56
-  },
-  "one is left.": {
-   "file": "23a9573f8c5f.m4a",
-   "seconds": 1.42,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 96
-  },
-  "one is not enough to take away": {
-   "file": "c4259eb4bbb4.m4a",
-   "seconds": 2.55,
-   "take": 0,
-   "tempo": 0.93,
-   "wpm": 140
-  },
-  "one make how many?": {
-   "file": "8f9083b77139.m4a",
-   "seconds": 1.41,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 129
-  },
-  "ones and": {
-   "file": "eee0326e2b8b.m4a",
-   "seconds": 1.26,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 70
-  },
-  "ones are left.": {
-   "file": "9d836a2e3f99.m4a",
-   "seconds": 1.35,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 100
-  },
-  "ones are not enough to take away": {
-   "file": "e1eb034f3777.m4a",
-   "seconds": 2.55,
-   "take": 0,
-   "tempo": 0.84,
-   "wpm": 140
-  },
-  "ones make how many?": {
-   "file": "614349da3706.m4a",
-   "seconds": 1.44,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 127
-  },
-  "ones.": {
-   "file": "c5cecf01e531.m4a",
-   "seconds": 0.86,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 46
-  },
-  "or": {
-   "file": "1758356db217.m4a",
-   "seconds": 0.71,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 52
-  },
-  "plus": {
-   "file": "6a8437dd0009.m4a",
-   "seconds": 0.63,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 56
-  },
-  "plus the new hundred, make": {
-   "file": "6957ed1675d5.m4a",
-   "seconds": 1.98,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 124
-  },
-  "plus the new ten, make": {
-   "file": "a1fb306fd4e3.m4a",
-   "seconds": 1.84,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 131
-  },
-  "plus what makes": {
-   "file": "5b3bef36fc30.m4a",
-   "seconds": 1.28,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 104
-  },
-  "problems today.": {
-   "file": "ea0c0d8545b8.m4a",
-   "seconds": 1.58,
+   "seconds": 1.57,
    "take": 0,
    "tempo": 1.0,
    "wpm": 59
   },
-  "take away": {
-   "file": "66acf4aeecc1.m4a",
-   "seconds": 1.16,
+  "one is left.": {
+   "file": "23a9573f8c5f.m4a",
+   "seconds": 1.27,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 74
+   "wpm": 105
   },
-  "ten and": {
-   "file": "4ec0ff85ff3d.m4a",
-   "seconds": 1.46,
+  "one is not enough to take away": {
+   "file": "c4259eb4bbb4.m4a",
+   "seconds": 2.39,
+   "take": 0,
+   "tempo": 0.93,
+   "wpm": 148
+  },
+  "one make how many?": {
+   "file": "8f9083b77139.m4a",
+   "seconds": 1.27,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 63
-  },
-  "ten is left.": {
-   "file": "390c24b0301f.m4a",
-   "seconds": 1.65,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 86
-  },
-  "ten is not enough to take away": {
-   "file": "62eaca7186e7.m4a",
-   "seconds": 2.55,
-   "take": 0,
-   "tempo": 0.89,
    "wpm": 140
   },
-  "ten make how many?": {
-   "file": "d7233d9735ed.m4a",
-   "seconds": 1.57,
+  "ones and": {
+   "file": "eee0326e2b8b.m4a",
+   "seconds": 1.12,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 119
+   "wpm": 76
   },
-  "ten, plus the new ten, make how many?": {
-   "file": "aae1c6df63d2.m4a",
-   "seconds": 3.2,
+  "ones are left.": {
+   "file": "9d836a2e3f99.m4a",
+   "seconds": 1.21,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 109
+  },
+  "ones are not enough to take away": {
+   "file": "e1eb034f3777.m4a",
+   "seconds": 2.37,
+   "take": 0,
+   "tempo": 0.84,
+   "wpm": 149
+  },
+  "ones make how many?": {
+   "file": "614349da3706.m4a",
+   "seconds": 1.3,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 137
+  },
+  "ones.": {
+   "file": "c5cecf01e531.m4a",
+   "seconds": 0.72,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 51
+  },
+  "or": {
+   "file": "1758356db217.m4a",
+   "seconds": 0.56,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 59
+  },
+  "plus": {
+   "file": "6a8437dd0009.m4a",
+   "seconds": 0.48,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 64
+  },
+  "plus the new hundred, make": {
+   "file": "6957ed1675d5.m4a",
+   "seconds": 1.83,
    "take": 0,
    "tempo": 1.0,
    "wpm": 132
   },
-  "tens and": {
-   "file": "ad2908d8752d.m4a",
-   "seconds": 1.18,
-   "take": 2,
-   "tempo": 1.0,
-   "wpm": 74
-  },
-  "tens are left.": {
-   "file": "28ab49e44079.m4a",
-   "seconds": 1.15,
+  "plus the new ten, make": {
+   "file": "a1fb306fd4e3.m4a",
+   "seconds": 1.7,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 113
-  },
-  "tens are not enough to take away": {
-   "file": "d7173bd1d195.m4a",
-   "seconds": 2.55,
-   "take": 0,
-   "tempo": 0.95,
    "wpm": 140
   },
-  "tens make how many?": {
-   "file": "6fba527bcfab.m4a",
-   "seconds": 1.49,
+  "plus what makes": {
+   "file": "5b3bef36fc30.m4a",
+   "seconds": 1.13,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 124
+   "wpm": 114
   },
-  "tens, plus the new ten, make how many?": {
-   "file": "72a632020a70.m4a",
-   "seconds": 3.6,
+  "problems today.": {
+   "file": "ea0c0d8545b8.m4a",
+   "seconds": 1.44,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 119
+   "wpm": 64
   },
-  "tens.": {
-   "file": "ddfdf0e86079.m4a",
+  "take away": {
+   "file": "66acf4aeecc1.m4a",
    "seconds": 1.02,
    "take": 0,
    "tempo": 1.0,
-   "wpm": 41
+   "wpm": 82
+  },
+  "ten and": {
+   "file": "4ec0ff85ff3d.m4a",
+   "seconds": 1.33,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 68
+  },
+  "ten is left.": {
+   "file": "390c24b0301f.m4a",
+   "seconds": 1.5,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 92
+  },
+  "ten is not enough to take away": {
+   "file": "62eaca7186e7.m4a",
+   "seconds": 2.38,
+   "take": 0,
+   "tempo": 0.89,
+   "wpm": 148
+  },
+  "ten make how many?": {
+   "file": "d7233d9735ed.m4a",
+   "seconds": 1.43,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 128
+  },
+  "ten, plus the new ten, make how many?": {
+   "file": "aae1c6df63d2.m4a",
+   "seconds": 2.99,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 140
+  },
+  "tens and": {
+   "file": "ad2908d8752d.m4a",
+   "seconds": 1.03,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 81
+  },
+  "tens are left.": {
+   "file": "28ab49e44079.m4a",
+   "seconds": 1.01,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 123
+  },
+  "tens are not enough to take away": {
+   "file": "d7173bd1d195.m4a",
+   "seconds": 2.39,
+   "take": 0,
+   "tempo": 0.95,
+   "wpm": 148
+  },
+  "tens make how many?": {
+   "file": "6fba527bcfab.m4a",
+   "seconds": 1.35,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 134
+  },
+  "tens, plus the new ten, make how many?": {
+   "file": "72a632020a70.m4a",
+   "seconds": 3.4,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 125
+  },
+  "tens.": {
+   "file": "ddfdf0e86079.m4a",
+   "seconds": 0.89,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 45
   },
   "to find how many in all.": {
    "file": "9e6610ada73e.m4a",
-   "seconds": 2.12,
+   "seconds": 1.97,
    "take": 0,
    "tempo": 0.95,
-   "wpm": 140
+   "wpm": 149
   }
  },
  "numbers": {

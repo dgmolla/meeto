@@ -7,7 +7,7 @@ Usage (from the repository root, inside the voice environment; see scripts/voice
 A clip is kept only when Whisper hears exactly the line's words and its pace lands in the band (voice_common.PACE_BAND).
 The clone speaks faster than a child can follow, so each take is slowed toward PACE_TARGET (counted with the pause Speaker leaves after a
 sentence) with a pitch-preserving time stretch to no less than MIN_TEMPO of its speed (a deeper stretch smears speech). A take whose words differ, or whose pace is still outside the band after that stretch, is made again, up to eight takes.
-Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
+Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
 A line whose clip is already in the manifest is skipped, so a re-run renders only new or reworded lines.
 A take already in the work folder is reused (--fresh renders again). Models run on this Mac only; the app ships the clips.
 """
@@ -66,6 +66,8 @@ def main() -> int:
     ap.add_argument("--work", default=str(ROOT / ".build/voice"))
     ap.add_argument("--pieces", default=str(Path(__file__).resolve().parent / "pieces.txt"))
     ap.add_argument("--numbers", default=f"0-{NUMBER_MAX}", help="range of numbers to render, such as 0-999, or none")
+    ap.add_argument("--redo-joins", action="store_true",
+                    help="drop the template pieces and the numbers in --numbers from the manifest so they are encoded again from the kept takes (after a change to tighten() or the bitrate)")
     ap.add_argument("--only", nargs="*", help="render just these lines, even when a clip exists")
     ap.add_argument("--max-takes", type=int, default=8)
     ap.add_argument("--fresh", action="store_true", help="clone every line again instead of reusing takes in the work folder")
@@ -86,10 +88,19 @@ def main() -> int:
     current = manifest.get("settings") == SETTINGS_VERSION
     clips = manifest.get("clips", {}) if current else {}
     numbers = {t: dict(manifest.get("numbers", {}).get(t, {})) for t in TONES} if current else {t: {} for t in TONES}
+    first, _, last = args.numbers.partition("-")
+    if args.redo_joins:
+        for text in set(read_list(args.pieces)):
+            if text in clips:
+                (CLIPS / clips[text]["file"]).unlink(missing_ok=True); del clips[text]
+        if args.numbers != "none":
+            for tone in TONES:
+                for n in range(int(first), int(last) + 1):
+                    if str(n) in numbers[tone]:
+                        (CLIPS / numbers[tone][str(n)]["file"]).unlink(missing_ok=True); del numbers[tone][str(n)]
     work = Path(args.work); work.mkdir(parents=True, exist_ok=True); CLIPS.mkdir(parents=True, exist_ok=True)
 
     wanted = args.only if args.only else [l for l in lines if not (l in clips and (CLIPS / clips[l]["file"]).exists())]
-    first, _, last = args.numbers.partition("-")
     wanted_numbers = [] if args.numbers == "none" else [(n, tone) for n in range(int(first), int(last) + 1) for tone in TONES
                                                        if not (str(n) in numbers[tone] and (CLIPS / numbers[tone][str(n)]["file"]).exists())]
     ref_audio = REFERENCE / "bright-friend.wav"
