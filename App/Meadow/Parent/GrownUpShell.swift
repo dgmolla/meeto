@@ -87,7 +87,7 @@ struct GrownUpShell: View {
         case .plan:
             PlanTab(book: book, shown: $shownKid, done: done, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
         case .family:
-            FamilyTab(book: $book, done: done, onSave: onSave, open: push(.family))
+            FamilyTab(book: $book, done: done, onSave: onSave, onRemove: remove, open: push(.family))
         }
     }
 
@@ -95,11 +95,7 @@ struct GrownUpShell: View {
         switch route {
         case .kid(let id):
             if let kid = kid(id) {
-                ParentKidView(profile: kid, notifier: notifier, onChange: { change($0) }, onRemove: { removed in
-                    // A page for this kid may be open in any tab; none may be left showing nothing.
-                    paths = paths.mapValues { $0.filter { $0.kidID != removed.id } }
-                    try? book.remove(id: removed.id); onSave()
-                }, push: push(t), editPlan: { planSheet = PlanSheet(id: $0) }, onClose: pop(t))
+                ParentKidView(profile: kid, notifier: notifier, onChange: { change($0) }, onRemove: remove, push: push(t), editPlan: { planSheet = PlanSheet(id: $0) }, onClose: pop(t))
             }
         case .weekly(let id):
             if let kid = kid(id) { WeeklyReportView(profile: kid, onClose: pop(t)) }
@@ -110,6 +106,12 @@ struct GrownUpShell: View {
         case .summary(let id):
             if let kid = kid(id) { PlacementSummaryView(profile: kid, onClose: pop(t)) }
         }
+    }
+
+    /// One removal for the kid's page and Family. A page for this kid may be open in any tab; none may be left showing nothing.
+    private func remove(_ removed: ChildProfile) {
+        paths = paths.mapValues { $0.filter { $0.kidID != removed.id } }
+        try? book.remove(id: removed.id); onSave()
     }
 
     private func kid(_ id: String) -> ChildProfile? { book.profiles.first { $0.id == id } }
@@ -183,35 +185,36 @@ struct TodayTab: View {
             }
             if let tip = guide.tip {
                 RowDivider()
-                TipRow(skill: tip.skill, text: tip.text, scope: p.nickname)
+                DisclosureRow(title: "How to help with \(tip.skill)", text: tip.text, rowID: "todayTipRow-\(p.nickname)", textID: "todayTip-\(p.nickname)")
             }
         }
     }
 }
 
-/// How to help with today's skill: a row that opens one reviewed line. Closed by default so the card stays short.
-struct TipRow: View {
-    var skill: String
+/// A row that opens and closes a few lines of reviewed text, closed by default so a card stays short. VoiceOver hears its state.
+struct DisclosureRow: View {
+    var title: String
     var text: String
-    var scope: String
+    var rowID: String
+    var textID: String
     @State private var open = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
-                    Text("How to help with \(skill)").roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).fixedSize(horizontal: false, vertical: true)
+                    Text(title).roundedFont(16, .heavy).foregroundColor(Theme.greenEdge).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 14, weight: .bold)).foregroundColor(Theme.greenEdge).accessibilityHidden(true)
                 }
                 .padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("How to help with \(skill)")
+            .accessibilityLabel(title)
             .accessibilityValue(open ? "expanded" : "collapsed")
-            .accessibilityIdentifier("todayTipRow-\(scope)")
+            .accessibilityIdentifier(rowID)
             if open {
-                Text(text).roundedFont(16, .medium).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todayTip-\(scope)").padding(.bottom, 10)
+                Text(text).roundedFont(16, .medium).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(textID).padding(.bottom, 10)
             }
         }
         .padding(.horizontal, 16)

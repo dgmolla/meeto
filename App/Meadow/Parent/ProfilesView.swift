@@ -6,10 +6,11 @@ struct FamilyTab: View {
     @Binding var book: ProfileBook
     var done: BarItem
     var onSave: () -> Void
+    var onRemove: (ChildProfile) -> Void
     var open: (GrownUpRoute) -> Void
 
     @State private var adding = false
-    @State private var voiceOpen = false
+    @State private var removing: ChildProfile?
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -23,12 +24,9 @@ struct FamilyTab: View {
                     SettingsRow(title: p.nickname, subtitle: p.ageGuess.map { "Age guess \($0)" }, chevron: true, id: "family-open-\(p.nickname)",
                                 action: { open(.kid(p.id)) }) { KidAvatar(nickname: p.nickname, index: index, chosen: false, flat: true).accessibilityHidden(true) }
                     RowDivider()
-                    // Only a kid who has done the starting check has a page for it.
-                    if p.placement != nil {
-                        SettingsRow(title: "Where \(p.nickname) starts", chevron: true, id: "family-summary-\(p.nickname)", action: { open(.summary(p.id)) })
-                    } else {
-                        SettingsRow(title: "Starting check not done yet", titleColor: Theme.muted, id: "family-noPlacement-\(p.nickname)")
-                    }
+                    StartingCheckRow(profile: p, id: "family-summary-\(p.nickname)") { open(.summary(p.id)) }
+                    RowDivider()
+                    SettingsRow(title: "Remove \(p.nickname)…", titleColor: .red, id: "family-remove-\(p.nickname)") { removing = p }
                 }
                 if !book.profiles.isEmpty { RowDivider() }
                 if adding {
@@ -41,24 +39,20 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "Voice") {
-                SettingsRow(title: "A better voice for reading questions", subtitle: voiceOpen ? nil : "Questions are read aloud in the voice this device has.",
-                            value: voiceOpen ? "Hide" : "How", id: "voiceHint", action: { voiceOpen.toggle() })
-                if voiceOpen {
-                    RowDivider()
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(["Open the Settings app.", "Tap Accessibility, then Spoken Content, then Voices.",
-                                       "Choose a language and download an Enhanced or Premium voice."].enumerated()), id: \.offset) { i, step in
-                            Text("\(i + 1). \(step)").roundedFont(16, .medium).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("voiceSteps")
-                }
+            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has.") {
+                DisclosureRow(title: "A better voice for reading questions",
+                              text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
+                              rowID: "voiceHint", textID: "voiceSteps")
             }
             SettingsGroup(header: "Privacy") {
                 SettingsRow(title: "On this device only", subtitle: "No account. Nothing leaves this device.", id: "privacyNote")
             }
+        }
+        .alert("Remove \(removing?.nickname ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { kid in
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { onRemove(kid) }
+        } message: { _ in
+            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
         }
     }
 

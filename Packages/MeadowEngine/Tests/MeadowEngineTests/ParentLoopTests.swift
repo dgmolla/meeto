@@ -181,6 +181,14 @@ final class ParentLoopTests: XCTestCase {
         XCTAssertEqual(plan.dayTimeline.map(\.event), [.reminder, .deadline])
     }
 
+    /// At the minute quiet hours start, isQuiet is already true, so a reminder or alert there is held until they end.
+    func testDayTimelineListsQuietStartBeforeAReminderOrDeadlineAtTheSameMinute() {
+        var plan = ParentPlan()
+        plan.reminder = TimeOfDay(21, 0); plan.deadline = TimeOfDay(21, 0)
+        XCTAssertTrue(plan.isQuiet(plan.quietStart.on(base)))
+        XCTAssertEqual(plan.dayTimeline.suffix(3).map(\.event), [.quietStarts, .reminder, .deadline])
+    }
+
     func testDayTimelineKeepsTheAlertOrderWhenTimesTie() {
         var plan = ParentPlan()
         plan.reminder = TimeOfDay(19, 0); plan.deadline = TimeOfDay(19, 0); plan.quietEnd = TimeOfDay(19, 0)

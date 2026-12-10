@@ -167,24 +167,51 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(reward.label.contains("Reward when done") && reward.label.contains("A walk"), reward.label)
     }
 
-    /// MDW-100 part 4: Family holds each kid's starting check, the voice steps and the privacy line.
-    func testFamilyHoldsStartingChecksVoiceStepsAndPrivacy() {
+    /// MDW-100 part 4: Family holds each kid's starting check, the voice steps, privacy and Remove.
+    func testFamilyHoldsStartingChecksVoiceStepsPrivacyAndRemove() {
         launch(noProfiles: false, extra: ["-uitest-report"])   // Maya has a placement
         app.buttons["homeGrownUps"].tap()
         passGate()
         addKid("Leo")
         XCTAssertTrue(app.buttons["family-summary-Maya"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["family-summary-Leo"].exists, "Leo has no starting check to open")
-        XCTAssertTrue(app.descendants(matching: .any)["family-noPlacement-Leo"].exists)
+        XCTAssertTrue(app.staticTexts["Placement not done yet"].exists, "the words the kid page uses")
         app.buttons["family-summary-Maya"].tap()
         XCTAssertTrue(app.staticTexts["summaryTitle"].waitForExistence(timeout: 3))
         app.buttons["summaryDone"].tap()
         XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 3), "Back returns to Family")
+        let voice = app.buttons["voiceHint"]
         XCTAssertFalse(app.descendants(matching: .any)["voiceSteps"].exists)
-        TapTarget.assertFullTarget(app.buttons["voiceHint"], in: app) {
-            app.descendants(matching: .any)["voiceSteps"].waitForExistence(timeout: 3)
-        }
+        XCTAssertEqual(voice.value as? String, "collapsed")
+        TapTarget.assertFullTarget(voice, in: app) { app.descendants(matching: .any)["voiceSteps"].waitForExistence(timeout: 3) }
+        XCTAssertEqual(voice.value as? String, "expanded")
+        voice.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["voiceSteps"].waitForNonExistence(timeout: 3), "the steps close again")
         XCTAssertTrue(app.descendants(matching: .any)["privacyNote"].exists)
+        app.buttons["family-remove-Leo"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["family-open-Leo"].exists, "Cancel keeps Leo")
+        app.buttons["family-remove-Leo"].tap()
+        app.alerts.buttons["Remove"].tap()
+        XCTAssertTrue(app.buttons["family-open-Leo"].waitForNonExistence(timeout: 3), "Remove deletes Leo from Family")
+        XCTAssertTrue(app.buttons["family-open-Maya"].exists)
+    }
+
+    /// The timeline's times read whole at the largest size the grown-up pages allow, on the Plan tab and the kid page.
+    func testTimelineTimesReadWholeAtTheLargestTextSize() {
+        launch(noProfiles: false, extra: ["-uitest-misses", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        openTab("Plan")
+        for step in 0..<4 {
+            let row = app.descendants(matching: .any)["planStep-\(step)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 3))
+            var swipes = 0
+            while row.frame.maxY > app.tabBars.firstMatch.frame.minY - 8 && swipes < 12 { app.swipeUp(velocity: .slow); swipes += 1 }
+            XCTAssertGreaterThan(row.frame.minY, 60, "the row is on screen, below the status bar")
+            let lines = ScreenText.lines(in: row, of: app)
+            XCTAssertTrue(lines.contains { $0.range(of: #"^\W*\d{1,2}:\d\d\s?[AP]M$"#, options: .regularExpression) != nil }, "a time on its own whole line: \(lines)")
+        }
     }
 
     /// Guards a review finding: removing a kid cleared only the current tab, and a page for that kid open in another tab

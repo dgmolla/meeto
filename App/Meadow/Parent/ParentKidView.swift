@@ -188,6 +188,9 @@ struct DayTimeline: View {
     var plan: ParentPlan
     var nickname: String
     var now: Date
+    // The time's column cannot grow with its text: at the accessibility sizes a fixed column broke "7:00 AM" mid-number, so
+    // the time goes above its step there.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let steps = plan.dayTimeline
@@ -223,14 +226,18 @@ struct DayTimeline: View {
     }
 
     private func row(time: String?, title: String, detail: String?, quiet: Bool, last: Bool, id: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(time ?? "").roundedFont(15, .heavy).foregroundColor(Theme.muted).frame(width: 74, alignment: .trailing)
-                .fixedSize(horizontal: false, vertical: true)
+        let stacked = typeSize.isAccessibilitySize
+        return HStack(alignment: .top, spacing: 12) {
+            if !stacked {
+                Text(time ?? "").roundedFont(15, .heavy).foregroundColor(Theme.muted).frame(width: 74, alignment: .trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             VStack(spacing: 0) {
                 Circle().fill(time == nil ? Theme.honey : quiet ? Theme.tileEdge : Theme.green).frame(width: 12, height: 12).padding(.top, 5)
                 Rectangle().fill(Theme.tileEdge.opacity(last ? 0 : 0.6)).frame(width: 2).frame(maxHeight: .infinity)
             }
             VStack(alignment: .leading, spacing: 2) {
+                if stacked, let time { Text(time).roundedFont(15, .heavy).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true) }
                 Text(title).roundedFont(16, .semibold).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).roundedFont(14, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true) }
             }
@@ -291,11 +298,22 @@ struct KidReportsGroup: View {
             RowDivider()
             SettingsRow(title: "This month", chevron: true, id: "openMonthly") { push(.monthly(profile.id)) }
             RowDivider()
-            if profile.placement != nil {
-                SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: "summary-\(profile.nickname)") { push(.summary(profile.id)) }
-            } else {
-                SettingsRow(title: "Placement not done yet")
-            }
+            StartingCheckRow(profile: profile, id: "summary-\(profile.nickname)") { push(.summary(profile.id)) }
+        }
+    }
+}
+
+/// The starting check: a row that opens it once it is done, and says it is not done otherwise. The kid page and Family share it.
+struct StartingCheckRow: View {
+    var profile: ChildProfile
+    var id: String
+    var open: () -> Void
+
+    var body: some View {
+        if profile.placement != nil {
+            SettingsRow(title: "Where \(profile.nickname) starts", chevron: true, id: id, action: open)
+        } else {
+            SettingsRow(title: "Placement not done yet")
         }
     }
 }
