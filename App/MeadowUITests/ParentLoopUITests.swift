@@ -401,6 +401,8 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["todayTitle"].waitForExistence(timeout: 5)); shot("t1-today")
         app.tabBars.buttons["Progress"].tap()
         XCTAssertTrue(app.staticTexts["progressTitle"].waitForExistence(timeout: 5)); shot("t2-progress")
+        app.swipeUp(); shot("t2a-progress-path"); app.swipeUp(); app.swipeUp(); shot("t2c-progress-since-start-sessions")
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
         app.buttons["openWeekly"].tap()
         XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5)); shot("t2b-progress-week-pushed")
         app.buttons["weeklyDone"].tap()

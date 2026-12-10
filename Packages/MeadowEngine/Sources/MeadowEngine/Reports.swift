@@ -18,6 +18,7 @@ public struct SessionLogEntry: Codable, Equatable {
 public struct WeeklyReport: Equatable {
     public let name: String
     public let week: [WeekDay]
+    public let dayMinutes: [DayMinutes]
     public let daysDone: Int
     public let restDays: Int
     public let practiced: [String]
@@ -32,6 +33,7 @@ public struct WeeklyReport: Equatable {
     public init(profile: ChildProfile, graph: SkillGraph, now: Date) {
         name = profile.nickname
         week = profile.rewards.week(today: now)
+        dayMinutes = DayMinutes.week(profile: profile, now: now)
         let keys = Set(Self.lastSevenDayKeys(now))
         daysDone = Set(profile.rewards.finishedDays).intersection(keys).count
         restDays = Set(profile.rewards.restDays).intersection(keys).count
@@ -94,6 +96,8 @@ public struct MonthlyReport: Equatable {
     public let nowOn: String?
     public let passedNow: Int
     public let passedAtStart: Int
+    /// What the month page says about the start and now, shared with the Progress tab so the two never disagree.
+    public let since: SinceStart
     /// The same check, run again, once four weeks have passed. Offered as an entry point, never called a test.
     public let recheckAvailable: Bool
     public let recheckGain: Int?
@@ -109,6 +113,7 @@ public struct MonthlyReport: Equatable {
         startedOn = placement?.startSkillId.flatMap { graph.skill($0)?.parentName }
         startedWith = (placement?.shown ?? []).compactMap { graph.skill($0)?.parentName }
         passedAtStart = placement?.shown.count ?? 0
+        since = SinceStart(profile: profile, graph: graph, now: now)
         passedNow = graph.skills.filter { graph.state(of: $0.id, in: profile, now: now).countsAsPassed }.count
         let today = graph.todaySkill(for: profile, now: now)
         nowOn = today?.parentName

@@ -14,12 +14,12 @@ struct WeeklyReportView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Done on \(r.daysDone) \(r.daysDone == 1 ? "day" : "days")\(r.restDays > 0 ? ". \(r.restDays) rest \(r.restDays == 1 ? "day" : "days")." : ".")")
                         .roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("weeklyDays")
-                    WeekStrip(days: r.week)
+                    WeekFigure(days: r.dayMinutes, scope: "weekly")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(16).flatPaperCard(radius: 20)
                 section("Practiced", r.practiced.isEmpty ? "No sessions this week." : r.practiced.joined(separator: ", "), id: "weeklyPracticed")
                 section("Time and skills", timeAndSkills(r), id: "weeklyTime")
-                section("Still shaky", r.shaky.isEmpty ? "Nothing shaky right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
+                section("Needs more practice", r.shaky.isEmpty ? "Nothing needs more practice right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
                 section("This week / next", "\(r.thisWeek) \(r.next)", id: "weeklyNext")
                 WarmNote(header: "Something to praise", text: "\"\(r.praise)\"", id: "weeklyPraise")
                 Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
@@ -53,7 +53,7 @@ struct MonthlyReportView: View {
         if let graph {
             let m = MonthlyReport(profile: profile, graph: graph, now: AppClock.now)
             GrownUpPage(title: "\(m.name)'s month", titleID: "monthlyTitle", leading: BarItem(label: "Back", id: "monthlyDone", systemImage: "chevron.left", action: onClose), trailing: nil) {
-                skillsFigure(m)
+                sinceFigure(m)
                 section("Compared with their school year (for you only)", levelText(m), id: "monthlyLevel")
                 section("Where \(m.name) started", m.startedOn.map { s in m.startedWith.isEmpty ? s : "\(s). Done alone at the start: \(m.startedWith.joined(separator: ", "))." } ?? "Placement has not been done yet.", id: "monthlyStart")
                 section("Now", nowText(m), id: "monthlyNow")
@@ -64,6 +64,21 @@ struct MonthlyReportView: View {
             }
         } else {
             GrownUpPage(title: "This month", titleID: "monthlyTitle", leading: BarItem(label: "Back", id: "monthlyDone", systemImage: "chevron.left", action: onClose), trailing: nil) { EmptyView() }
+        }
+    }
+
+    @ViewBuilder private func sinceFigure(_ m: MonthlyReport) -> some View {
+        switch m.since {
+        case .grew: skillsFigure(m)
+        case .tooEarly, .same:
+            let tooEarly = m.since == .tooEarly
+            VStack(alignment: .leading, spacing: 4) {
+                Text(tooEarly ? "Too early to compare" : "About the same as at the start").roundedFont(18, .heavy).fixedSize(horizontal: false, vertical: true)
+                Text(tooEarly ? "After a couple of weeks of practice, this shows skills done on their own at the start and now." : "Daily practice is still adding up.")
+                    .roundedFont(15, .medium).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).flatPaperCard(radius: 20)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("monthlySince")
         }
     }
 
@@ -106,7 +121,9 @@ struct MonthlyReportView: View {
     }
 
     private func nowText(_ m: MonthlyReport) -> String {
-        let passed = "\(m.passedNow) \(m.passedNow == 1 ? "skill" : "skills") done on their own so far, from \(m.passedAtStart) at the start."
+        let from: String
+        if case .grew = m.since { from = ", from \(m.passedAtStart) at the start" } else { from = "" }
+        let passed = "\(m.passedNow) \(m.passedNow == 1 ? "skill" : "skills") done on their own so far\(from)."
         return (m.nowOn.map { "Working on \($0). " } ?? "") + passed
     }
 

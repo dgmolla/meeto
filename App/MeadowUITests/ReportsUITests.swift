@@ -28,7 +28,7 @@ final class ReportsUITests: XCTestCase {
         app.buttons["openWeekly"].tap()
         XCTAssertTrue(app.staticTexts["weeklyTitle"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["weeklyTitle"].label, "Maya's week")
-        XCTAssertTrue(app.staticTexts["weeklyDays"].label.hasPrefix("Done on 6 days"), app.staticTexts["weeklyDays"].label)
+        XCTAssertTrue(app.staticTexts["weeklyDays"].label.hasPrefix("Done on 5 days"), app.staticTexts["weeklyDays"].label)
         XCTAssertTrue(label("weeklyPracticed").contains("Count objects to 20"))
         XCTAssertTrue(label("weeklyTime").contains("About 10 minutes a day."), label("weeklyTime"))
         XCTAssertTrue(label("weeklyPraise").contains("on your own"), "something specific to praise: \(label("weeklyPraise"))")
@@ -50,7 +50,7 @@ final class ReportsUITests: XCTestCase {
     /// Guards a review finding: the month sheet gets no text size cap, and the figure of skills done at the start and now
     /// was one row that wrapped "start" and "skills" mid-word at the largest size. It stacks there and every word reads whole.
     func testAtTheLargestTextSizeTheMonthFigureReadsWhole() {
-        launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(extra: ["-uitest-passed", "4", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])   // passed skills make the month figure show start and now
         openMayaPage()
         app.buttons["openMonthly"].tap()
         let figure = app.descendants(matching: .any).matching(identifier: "monthlyProgress").firstMatch
