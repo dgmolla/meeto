@@ -4,13 +4,19 @@ import re
 
 # The voice Bee has: the "bright friend" designed voice, cloned from a short reference so every clip sounds like one person.
 VOICE_NAME = "bright-friend"
-SETTINGS_VERSION = 3
+SETTINGS_VERSION = 4
 
-# Bee speaks at a child's pace: the plan's target is 130 to 145 words a minute. A clip of PACE_MIN_WORDS words or more must land
-# inside PACE_BAND; one or two words are too brief to time. render.py slows each clip toward PACE_TARGET and check.py rejects one outside the band.
+# Bee speaks at a child's pace: the plan's target is 130 to 145 words a minute, counted the way the chosen sample was: with the pause
+# between sentences. A clip of PACE_MIN_WORDS words or more must land inside PACE_BAND; one to three words are too brief to judge.
+# render.py slows each clip toward PACE_TARGET by at most MIN_TEMPO (a deeper stretch smears speech) and check.py rejects one outside the band.
 PACE_TARGET = 140
-PACE_BAND = (115, 165)
+# The upper bound is the plan's 115-165 around its 130-145 target. The lower bound is looser for one sentence on its own, because the
+# pause weighs more against a short sentence than against a whole line, and a sentence cannot be sped up without hurrying speech.
+PACE_BAND = (90, 165)
 PACE_MIN_WORDS = 4
+MIN_TEMPO = 0.8
+# The silence Speaker leaves after a recorded sentence (SpokenClips.sentencePause); keep the two the same.
+SENTENCE_PAUSE = 0.45
 
 _ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
@@ -45,14 +51,15 @@ def word_count(text: str) -> int:
     return len(normalise(text).split())
 
 
-# Every clip carries this much silence around its speech (render.py's trim), which is not counted as speaking time.
-CLIP_PADDING_SECONDS = 0.16
-
-
 def pace_wpm(text: str, clip_seconds: float) -> float:
-    """Words a minute over the clip's speaking time. Whisper's word timings are too coarse to time a four-word clip."""
-    speech = clip_seconds - CLIP_PADDING_SECONDS
-    return 60.0 * word_count(text) / speech if speech > 0 else 0.0
+    """Words a minute for a sentence as Speaker plays it: its clip, then the pause before the next sentence."""
+    return 60.0 * word_count(text) / (clip_seconds + SENTENCE_PAUSE)
+
+
+def tempo_for(text: str, raw_seconds: float) -> float:
+    """How much to slow a raw take so the sentence and its pause run at PACE_TARGET, never deeper than MIN_TEMPO, never faster than raw."""
+    wanted = 60.0 * word_count(text) / PACE_TARGET - SENTENCE_PAUSE
+    return 1.0 if wanted <= 0 else max(MIN_TEMPO, min(1.0, raw_seconds / wanted))
 
 
 def in_band(text: str, wpm: float) -> bool:

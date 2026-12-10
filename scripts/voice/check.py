@@ -45,7 +45,9 @@ def main() -> int:
     ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
     ap.add_argument("--manifest", default=str(CLIPS / "manifest.json"))
     args = ap.parse_args()
+    import mlx.core as mx
     from mlx_audio.stt import load as load_stt
+    mx.set_cache_limit(1 << 30)
     stt = load_stt("mlx-community/whisper-large-v3-turbo-asr-fp16")
     lines = [l.strip() for l in Path(args.lines).read_text().splitlines() if l.strip()]
     clips = json.loads(Path(args.manifest).read_text())["clips"]

@@ -42,6 +42,9 @@ public struct SpokenClips: Equatable {
     /// The part that completes the numbers and names switches this on.
     public static let recordedVoiceIsLive = false
 
+    /// Seconds of silence Speaker leaves after a recorded sentence. The clips' pace is judged with it (SENTENCE_PAUSE in scripts/voice/voice_common.py), so change both together.
+    public static let sentencePause = 0.45
+
     /// A line as parts in order. One voice speaks a whole line: it plays Bee's clips only when every sentence has one, and
     /// otherwise the phone voice reads every sentence. With `recorded` off nothing plays from a clip.
     public func segments(for text: String, recorded: Bool = SpokenClips.recordedVoiceIsLive) -> [SpeechSegment] {

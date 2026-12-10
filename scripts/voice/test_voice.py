@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
-from voice_common import clip_id, normalise  # noqa: E402
+from voice_common import clip_id, normalise, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -48,13 +48,20 @@ class Compare(unittest.TestCase):
         text = "Count the little dots again, one at a time."  # 9 words
         clips = {text: {"file": "a.m4a"}, "Tens next.": {"file": "b.m4a"}}
         heard = {"a.m4a": text, "b.m4a": "Tens next."}
-        fast = self.run_compare(list(clips), clips, heard, {"a.m4a": 2.66, "b.m4a": 0.3})  # 9 words in 2.5 s of speech: 216 a minute
-        self.assertEqual(len(fast), 1); self.assertIn("pace 216", fast[0])
-        self.assertEqual(self.run_compare(list(clips), clips, heard, {"a.m4a": 4.06, "b.m4a": 0.3}), [])  # 138 a minute
+        fast = self.run_compare(list(clips), clips, heard, {"a.m4a": 2.0, "b.m4a": 0.3})  # 9 words in a 2.0 s clip and a 0.45 s pause: 220 a minute
+        self.assertEqual(len(fast), 1); self.assertIn("pace 220", fast[0])
+        self.assertEqual(self.run_compare(list(clips), clips, heard, {"a.m4a": 3.4, "b.m4a": 0.3}), [])  # 140 a minute
+
+    def test_a_take_is_slowed_to_the_target_but_never_below_the_floor(self):
+        nine = "Count the little dots again, one at a time."
+        self.assertAlmostEqual(tempo_for(nine, 3.0), 3.0 / (9 * 60 / 140 - 0.45), places=3)  # 0.88
+        self.assertEqual(tempo_for(nine, 2.0), 0.8)  # would need 0.59: made again rather than stretched that far
+        self.assertEqual(tempo_for(nine, 5.0), 1.0)  # already slow enough
+        self.assertEqual(tempo_for("Ones first.", 0.5), 1.0)  # two words fit inside the pause
 
     def test_a_four_word_clip_is_timed(self):
         clips = {"Look at the tens.": {"file": "a.m4a"}}
-        problems = self.run_compare(list(clips), clips, {"a.m4a": "Look at the tens."}, {"a.m4a": 0.95})  # 4 words in 0.79 s: 304 a minute
+        problems = self.run_compare(list(clips), clips, {"a.m4a": "Look at the tens."}, {"a.m4a": 0.55})  # 4 words in a 0.55 s clip and a 0.45 s pause: 240 a minute
         self.assertEqual(len(problems), 1)
 
     def test_missing_clip_missing_file_and_stray_clip_are_reported(self):

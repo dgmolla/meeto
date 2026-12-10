@@ -65,7 +65,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     private var generation = 0
     private var currentUtterance: AVSpeechUtterance?
 
-    /// One sentence at a time with a short pause after each so a line breathes instead of running on. Clips play only when the
+    /// One sentence at a time with a pause after each (longer after a clip, as the clips' pace assumes) so a line breathes instead of running on. Clips play only when the
     /// recorded voice is on and every sentence has one; otherwise the phone's voice reads the whole line.
     func say(_ text: String) {
         let parts = clips.segments(for: text, recorded: recordedVoice)
@@ -118,7 +118,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     private func finishedSegment() {
         let gen = generation
         let more = next < segments.count
-        DispatchQueue.main.asyncAfter(deadline: .now() + (more ? 0.2 : 0)) { [weak self] in self?.advance(gen) }
+        var pause = 0.0
+        if more { if case .clip = segments[next - 1] { pause = SpokenClips.sentencePause } else { pause = 0.2 } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + pause) { [weak self] in self?.advance(gen) }
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
