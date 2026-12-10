@@ -7,7 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
-from voice_common import clip_id, normalise, tempo_for  # noqa: E402
+import check_joins  # noqa: E402
+from voice_common import clip_id, normalise, number_clip_name, number_text, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -16,6 +17,11 @@ class Normalise(unittest.TestCase):
         self.assertEqual(normalise("Trade 100 for 10 tens first."), normalise("Trade a hundred for ten tens first."))
         self.assertEqual(normalise("Trade 10 10s for a new 100."), normalise("Trade ten tens for a new hundred."))
         self.assertEqual(normalise("Making 10"), "making ten")
+
+    def test_hyphenated_numbers_and_takeaway_match_the_written_words(self):
+        self.assertEqual(normalise("Forty-two plus thirteen."), normalise("42 plus 13."))
+        self.assertEqual(normalise("38 Takeaway 12"), normalise("38 take away 12."))
+        self.assertNotEqual(normalise("Forty-two plus thirteen."), normalise("42 plus 30."))
 
     def test_a_different_word_is_not_equal(self):
         self.assertNotEqual(normalise("Meadow is where your mouth grows."), normalise("Meadow is where your math grows."))
@@ -68,6 +74,55 @@ class Compare(unittest.TestCase):
         clips = {"Old line.": {"file": "a.m4a"}, "Gone.": {"file": "nope.m4a"}}
         problems = self.run_compare(["New line.", "Gone."], clips, {"a.m4a": "Old line."}, {"a.m4a": 1.0})
         self.assertEqual(sorted(problems), ["missing file nope.m4a: Gone.", "no clip: New line.", "no line: Old line."])
+
+
+class Numbers(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        check.CLIPS = Path(self.dir.name)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_the_mark_sets_the_tone_and_the_words_are_the_number(self):
+        self.assertEqual(number_text(47, "still"), "forty seven,")
+        self.assertEqual(number_text(100, "ending"), "one hundred.")
+        self.assertEqual(number_text(0, "ending"), "zero.")
+        self.assertEqual(number_text(519, "still"), "five hundred nineteen,")
+
+    def test_each_number_and_tone_has_its_own_file_name(self):
+        names = {number_clip_name(n, t) for n in range(1000) for t in ("still", "ending")}
+        self.assertEqual(len(names), 2000)
+
+    def heard_all(self, wrong=None):
+        names = {}
+        numbers = {"still": {}, "ending": {}}
+        for tone in numbers:
+            for n in range(1000):
+                name = f"{tone}{n}.m4a"
+                (Path(self.dir.name) / name).write_bytes(b"x")
+                numbers[tone][str(n)] = {"file": name}
+                names[name] = number_text(n, tone) if (n, tone) != wrong else "fifty."
+        return numbers, names
+
+    def test_all_two_thousand_numbers_heard_as_themselves_is_clean(self):
+        numbers, names = self.heard_all()
+        self.assertEqual(check.compare_numbers(numbers, lambda p: names[p.name]), [])
+
+    def test_a_number_heard_as_another_and_a_missing_number_are_reported(self):
+        numbers, names = self.heard_all(wrong=(15, "ending"))
+        del numbers["still"]["999"]
+        problems = check.compare_numbers(numbers, lambda p: names[p.name])
+        self.assertEqual(problems, ["no number clip: 999 still", "number differs: wanted 15 ending, heard 'fifty.'"])
+
+    def test_a_join_is_the_clips_in_order_with_the_gap_between(self):
+        import numpy as np
+        import soundfile as sf
+        for name, level in (("a.wav", 0.5), ("b.wav", -0.5)):
+            sf.write(Path(self.dir.name) / name, np.full(2400, level, np.float32), 24000)
+        joined = check_joins.join(["a.wav", "b.wav"], Path(self.dir.name))
+        self.assertEqual(len(joined), 2400 + 1440 + 2400)  # 0.1 s, the 0.06 s gap, 0.1 s
+        self.assertGreater(joined[100], 0.4); self.assertLess(joined[-100], -0.4); self.assertEqual(float(joined[2400 + 100]), 0.0)
 
 
 if __name__ == "__main__":

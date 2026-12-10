@@ -47,27 +47,49 @@ public enum FixedLines {
     /// The fixed sentences in a line of spoken text, in the order they come.
     public static func fixedSentences(in text: String) -> [String] { SpeechText.sentences(text).filter(isFixed) }
 
-    /// Sentences from the generators: the problem's own words, every walkthrough step and every step's prompt.
-    public static func sweep(seeds: Range<UInt64>, graph: SkillGraph) -> Set<String> {
-        var out = Set<String>()
+    /// Every text Bee is asked to say for a problem, from the generators: the problem's own words, every walkthrough step, every step's prompt,
+    /// the session opening, and the two hint lines of each problem kind. Numbers are still digits here.
+    public static func spokenTexts(seeds: Range<UInt64>, graph: SkillGraph) -> [String] {
+        var out: [String] = []
         var kinds = Set<String>()
         for skill in graph.skills {
+            out.append(sessionIntro(skill: skill.kidName, count: 5))
             for seed in seeds {
                 for index in 0..<2 {
                     guard let item = try? ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: index, seed: seed) else { continue }
                     kinds.insert(item.kind)
-                    out.formUnion(fixedSentences(in: item.spokenLine))
-                    for step in WorkedExample.steps(for: item) { out.formUnion(fixedSentences(in: step.spoken)) }
-                    for question in StepList.steps(for: item) { out.formUnion(fixedSentences(in: nowYou(prompt: question.prompt))) }
+                    out.append(item.spokenLine)
+                    for step in WorkedExample.steps(for: item) { out.append(step.spoken) }
+                    for question in StepList.steps(for: item) { out.append(nowYou(prompt: question.prompt)) }
                 }
             }
         }
         // The hints are written per problem kind, so every kind the generators make brings its two hint lines.
-        for kind in kinds {
+        for kind in kinds.sorted() {
             let script = ScriptedFallbackPolicy.script(forKind: kind)
-            out.formUnion(fixedSentences(in: script.first)); out.formUnion(fixedSentences(in: script.second))
+            out.append(script.first); out.append(script.second)
         }
         return out
+    }
+
+    /// Sentences from the generators with no number in them.
+    public static func sweep(seeds: Range<UInt64>, graph: SkillGraph) -> Set<String> {
+        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(fixedSentences(in:)))
+    }
+
+    /// Sentences from the generators with a number in them, each built from number clips and template pieces. The digits are the shown numbers.
+    public static func numberSentences(seeds: Range<UInt64> = sweepSeeds, graph: SkillGraph) -> Set<String> {
+        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) })
+    }
+
+    /// The template pieces: the runs of words that sit between the numbers of those sentences, sorted. Each has a clip.
+    public static func templatePieces(seeds: Range<UInt64> = sweepSeeds) -> [String] {
+        guard let graph = try? SkillGraph.loadBundled() else { return [] }
+        var out = Set<String>()
+        for sentence in numberSentences(seeds: seeds, graph: graph) {
+            for case .words(let text) in SpeechText.parts(sentence) ?? [] { out.insert(text) }
+        }
+        return out.sorted()
     }
 
     /// All of them, sorted. Skill names are said whole, even "Making 10": the voice reads the digits as words.

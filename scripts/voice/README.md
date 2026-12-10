@@ -2,15 +2,22 @@
 
 Bee's fixed lines are made ahead of time on a Mac with an open voice model and shipped as AAC clips in
 `Packages/MeadowEngine/Sources/MeadowEngine/Clips`. The app plays a line's clips only when every sentence has one and the recorded voice is live
-(`SpokenClips.recordedVoiceIsLive`, off until numbers and nicknames are recorded); otherwise the phone's own voice reads the whole line. No model, network call or permission enters the app.
+(`SpokenClips.recordedVoiceIsLive`, off until nicknames are recorded too); otherwise the phone's own voice reads the whole line. No model, network call or permission enters the app.
 
 - `lines.txt`: every fixed sentence, one per line. Regenerate it when lines change: a test fails while it is out of date, and the engine
   test `testRenderScriptListMatchesTheFixedLines` prints the expected list.
+- `pieces.txt`: the template pieces, the runs of words between the numbers of a spoken sentence ("plus", "make how many?"). Regenerate with
+  `MEADOW_WRITE_LINES=1 swift test --filter testRenderScriptPieceListMatchesTheTemplatePieces`.
+- Numbers 0 to 999 are recorded twice, as the manifest's `numbers`: `still` (the voice keeps going, a number with more words after it) and `ending` (the last thing in a sentence). `SpeechText.parts` cuts a
+  sentence at its digits, and `SpokenClips` joins a number clip for each number and a piece clip for each run of words, played back to back with a 0.06 s gap (`PIECE_GAP`, `SpokenClips.pieceGap`). A number above 999, a
+  decimal or a number glued to a letter has no clip, so its line is read by the phone voice. Numbers are made at the clone's own pace and checked by their words alone; the manifest keeps each clip's `fall`, a rough count of semitones the pitch falls at its end.
 - `make_reference.py`: cuts the short reference clip (`reference/`) the voice is cloned from, slowed a little because the clone speaks about as fast as its reference.
 - `render.py`: renders each missing line, transcribes it back with Whisper, keeps it only when the words match exactly and its pace is in the band (pace is counted the way the chosen sample was, with the pause Speaker leaves after a sentence; each take is slowed with a pitch-preserving stretch to no less than 0.8 of its speed, and a take whose words differ or whose pace is still outside the band is made again, up to eight takes),
   encodes it, and writes `Clips/manifest.json`. A re-run renders only new or reworded lines and drops clips for lines no longer spoken.
-- `check.py`: transcribes every shipped clip again and compares it to its line, and holds each clip of four or more words to the pace band with the pause Speaker leaves after a sentence (0.45 s after a clip, `SpokenClips.sentencePause`). Both scripts cap the MLX cache at 1 GB.
-- `test_voice.py`: `python3 -m unittest scripts/voice/test_voice.py`, no model needed.
+- `check.py`: transcribes every shipped clip and every number clip again and compares it to its line, and holds each clip of four or more words to the pace band with the pause Speaker leaves after a sentence (0.45 s after a clip, `SpokenClips.sentencePause`). Both scripts cap the MLX cache at 1 GB.
+- `check_joins.py`: says a sample of real sentences the way Speaker does (their clips joined with the gap) and transcribes each, so a wrong number, tone or piece shows. The engine writes the sample:
+  `MEADOW_WRITE_JOINS=/tmp/joins.json swift test --filter testWriteJoinSampleWhenAsked`, then `python scripts/voice/check_joins.py /tmp/joins.json`.
+- `test_voice.py`: `python -m unittest scripts/voice/test_voice.py` in the voice environment (it needs numpy but no model).
 
 Setup: a Python 3.12 environment with `mlx-audio`, `soundfile`, `numpy` on Apple silicon. Run the model steps through the heavy-run line
 (about 2 GB). Models stay on the build Mac.

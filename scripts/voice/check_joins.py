@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Join check: say sentences the way Speaker does (their clips back to back with the piece gap) and transcribe each join.
+
+Usage (inside the voice environment), after the engine writes a sample of the sentences it would join:
+    MEADOW_WRITE_JOINS=/path/joins.json swift test --package-path Packages/MeadowEngine --filter testWriteJoinSampleWhenAsked
+    python scripts/voice/check_joins.py /path/joins.json
+Exits 1 and names each sentence whose joined clips are not heard as that sentence, which is what a wrong number, a wrong tone's clip or a wrong template piece looks like.
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from voice_common import PIECE_GAP, normalise  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
+RATE = 24000
+
+
+def decode(path: Path):
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32)
+
+
+def join(files, clips_dir: Path = CLIPS):
+    """The clips one after another with PIECE_GAP seconds of silence between them, as Speaker plays a joined sentence."""
+    import numpy as np
+    gap = np.zeros(int(RATE * PIECE_GAP), np.float32)
+    out = []
+    for n, f in enumerate(files):
+        if n:
+            out.append(gap)
+        out.append(decode(clips_dir / f))
+    return np.concatenate(out)
+
+
+def main() -> int:
+    sample = json.loads(Path(sys.argv[1]).read_text())
+    import mlx.core as mx
+    import soundfile as sf
+    from mlx_audio.stt import load as load_stt
+    mx.set_cache_limit(1 << 30)
+    stt = load_stt("mlx-community/whisper-large-v3-turbo-asr-fp16")
+    differing = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for item in sample:
+            wav = Path(tmp) / "join.wav"
+            sf.write(wav, join(item["files"]), RATE)
+            heard = stt.generate(str(wav), language="en").text.strip()
+            if normalise(heard) != normalise(item["sentence"]):
+                differing.append(f"differs: wanted {item['sentence']!r}, heard {heard!r}")
+    for line in differing:
+        print(line)
+    print(f"{len(sample)} joined sentences, {len(differing)} differing")
+    return 1 if differing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
