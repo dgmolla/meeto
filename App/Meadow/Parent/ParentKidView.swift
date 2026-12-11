@@ -285,7 +285,7 @@ struct KidReportsGroup: View {
     private var now: Date { AppClock.now }
 
     var body: some View {
-        SettingsGroup(header: "Reports", footer: "On this device only. No account, and nothing leaves this device.", footerID: "onDeviceOnly") {
+        SettingsGroup(header: "Reports", footer: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", footerID: "onDeviceOnly") {
             if WeeklyReport.isReportDay(now) {
                 SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
                 RowDivider()

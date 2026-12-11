@@ -34,10 +34,12 @@ final class ParentLoopUITests: XCTestCase {
 
     func exists(_ id: String) -> Bool { app.staticTexts[id].exists || app.otherElements[id].exists }
 
-    func testSetupThenWaitingBeforeTheDeadlineAndEverythingSaysOnThisDeviceOnly() {
+    func testSetupThenWaitingBeforeTheDeadlineAndTheReportsFooterSaysOnlyWhatAGrownUpSharesLeaves() {
         launch(hour: 10)
         openMayaPage()
-        XCTAssertTrue(app.staticTexts["onDeviceOnly"].exists)
+        // The privacy page's promise: This week has Share the week, so the footer must not say nothing leaves the device.
+        XCTAssertEqual(app.staticTexts["onDeviceOnly"].label,
+                       "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.")
         setUpPlan(reward: "Pick a story")
         XCTAssertTrue(app.staticTexts["loopWaiting"].waitForExistence(timeout: 3))
         XCTAssertFalse(exists("missCardText"), "nothing to do before the deadline")
