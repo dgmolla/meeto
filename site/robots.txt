@@ -21,3 +21,5 @@ Allow: /
 
 User-agent: Google-Extended
 Allow: /
+
+Sitemap: https://meadow-site-zeta.vercel.app/sitemap.xml
