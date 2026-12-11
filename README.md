@@ -112,4 +112,5 @@ Contributors and coding agents: read [AGENTS.md](AGENTS.md) first. It holds the 
 | Doc | What it covers |
 | --- | --- |
 | [Risks](docs/risks.md) | COPPA, the Apple Kids Category, retention, willingness to pay, AI accuracy, and open questions. |
-| [Validation and go-to-market](docs/validation-and-go-to-market.md) | MVP scope, pricing hypotheses, channels, and the 8-week validation plan. |
+| [Validation and go-to-market](docs/validation-and-go-to-market.md) | MVP scope, pricing hypotheses, channels, and the pre-launch validation sketch. |
+| [Learning from families after launch](docs/validation/README.md) | Invite, consent, check-ins, the week 4 interview, pass bars and the weekly routine. |

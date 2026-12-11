@@ -70,7 +70,7 @@ Supporting measures worth tracking from day one:
   Whether parents use the nudge, rest day, move or shrink actions, or ignore the alert.
 
 No targets are set for the supporting measures yet.
-Set them after the concierge pilot produces real numbers.
+Set them after the first families' check-ins produce real numbers ([playbook](../validation/README.md)).
 
 ## What meadow does not optimize
 
