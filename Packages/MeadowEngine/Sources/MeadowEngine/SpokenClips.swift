@@ -22,21 +22,16 @@ public struct SpokenClips: Equatable {
     /// Whole sentences, and the template pieces that sit between the numbers of a sentence ("plus", "make how many?").
     public let clips: [String: Entry]
     public let numbers: Numbers
-    /// "Hi, Maya!" said for each name that has a clip, by `nameKey`. A nickname that is not here is greeted with `FixedLines.greetingFallback`.
-    /// The manifest has none for now (the captain chose no name clips until a better list is made), so every nickname is greeted with "Hi there!".
-    public let names: [String: Entry]
 
-    public init(voice: String, clips: [String: Entry], numbers: Numbers = Numbers(), names: [String: Entry] = [:]) {
-        self.voice = voice; self.clips = clips; self.numbers = numbers; self.names = names
-    }
+    public init(voice: String, clips: [String: Entry], numbers: Numbers = Numbers()) { self.voice = voice; self.clips = clips; self.numbers = numbers }
 
     static let folder = "Clips"
 
     public static func loadBundled() throws -> SpokenClips {
         guard let url = Bundle.module.url(forResource: "manifest", withExtension: "json", subdirectory: folder) else { throw EngineError.missingContent("Clips/manifest.json") }
-        struct File: Codable { let voice: String; let clips: [String: Entry]; let numbers: Numbers?; let names: [String: Entry]? }
+        struct File: Codable { let voice: String; let clips: [String: Entry]; let numbers: Numbers? }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
-        return SpokenClips(voice: file.voice, clips: file.clips, numbers: file.numbers ?? Numbers(), names: file.names ?? [:])
+        return SpokenClips(voice: file.voice, clips: file.clips, numbers: file.numbers ?? Numbers())
     }
 
     /// Empty when the manifest is missing, so a broken bundle degrades to the phone's voice for every line (a test guards the bundle).
@@ -61,20 +56,11 @@ public struct SpokenClips: Equatable {
         return files
     }
 
-    /// How a nickname is looked up: letters only, lower case, accents folded, so "MAYA", " maya " and "Zoë" find the clips for "Maya" and "Zoe".
-    /// A nickname with nothing but marks or digits has an empty key and so no clip.
-    public static func nameKey(_ nickname: String) -> String {
-        String(nickname.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).filter { $0.isLetter && $0.isASCII })
-    }
-
-    /// The clip for a greeting sentence ("Hi, Maya!") that has no clip of its own: the listed name's clip, or "Hi there!" for a nickname that is not listed.
-    /// Nil for any other sentence, so only the hand-off greeting can ever change.
+    /// The clip for a greeting sentence ("Hi, Maya!") that has no clip of its own: every nickname is greeted with "Hi there!". No name clips ship for now,
+    /// and only the hand-off greeting can reach this, so no other sentence is ever changed.
     func greetingFile(for sentence: String) -> String? {
-        guard sentence.hasPrefix(FixedLines.greetingPrefix), sentence.hasSuffix("!") else { return nil }
-        let name = sentence.dropFirst(FixedLines.greetingPrefix.count).dropLast()
-        guard !name.isEmpty else { return nil }
-        let key = Self.nameKey(String(name))
-        return names[key]?.file ?? file(for: FixedLines.greetingFallback)
+        guard sentence.hasPrefix(FixedLines.greetingPrefix), sentence.hasSuffix("!"), sentence.count > FixedLines.greetingPrefix.count + 1 else { return nil }
+        return file(for: FixedLines.greetingFallback)
     }
 
     /// Where the clip file lives in the app bundle. Nil when the sentence has no clip or the file is not in the bundle.
@@ -83,7 +69,7 @@ public struct SpokenClips: Equatable {
     }
 
     /// Whether Bee's recorded voice is what children hear. The captain chose that Bee takes over all at once, once numbers and
-    /// nicknames are recorded too. Numbers and names are now in, so Bee speaks in the recorded voice; a line with any part
+    /// nicknames are recorded too. Numbers are in and every nickname has a greeting, so Bee speaks in the recorded voice; a line with any part
     /// that has no clip is still read whole by the phone voice.
     public static let recordedVoiceIsLive = true
 

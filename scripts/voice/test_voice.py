@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
 import render  # noqa: E402
-from voice_common import name_clip_matches, name_key, name_text, spelling_key, clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
+from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -163,34 +163,6 @@ class Numbers(unittest.TestCase):
         joined = check_joins.join(["a.wav", "b.wav"], Path(self.dir.name))
         self.assertEqual(len(joined), 2400 + 1440 + 2400)  # 0.1 s, the 0.06 s gap, 0.1 s
         self.assertGreater(joined[100], 0.4); self.assertLess(joined[-100], -0.4); self.assertEqual(float(joined[2400 + 100]), 0.0)
-
-    # MDW-109: names are greeted from "Hi, <name>!" clips, judged by the greeting word for word and the name by sound.
-    def test_a_name_is_looked_up_the_way_the_app_does_and_greeted_with_hi(self):
-        self.assertEqual(name_key(" Zo\u00eb-Rose "), "zoerose")
-        self.assertEqual(name_text("Maya"), "Hi, Maya!")
-
-    def test_a_clip_heard_with_another_spelling_of_the_same_name_is_clean_but_another_name_or_greeting_is_not(self):
-        self.assertTrue(name_clip_matches("Hi, Aliyah!", "Aaliyah"))
-        self.assertTrue(name_clip_matches("Hi Jackson.", "Jaxon"))
-        self.assertFalse(name_clip_matches("Hi, Mia!", "Maya"))
-        self.assertFalse(name_clip_matches("Hey, Maya!", "Maya"))
-        self.assertFalse(name_clip_matches("Hi!", "Maya"))
-        self.assertNotEqual(spelling_key("Liam"), spelling_key("Leo"))
-
-    def test_distinct_names_never_share_a_sound_key(self):
-        for a, b in (("Hayden", "Aiden"), ("Jada", "Ada"), ("Jayla", "Ayla"), ("Harry", "Ari"), ("Helen", "Ellen"), ("Hannah", "Anna"), ("Kenji", "Kenny"),
-                     ("Ewan", "Evan"), ("Zara", "Sara"), ("Shay", "Sai"), ("Alisha", "Alyssa"), ("Elisha", "Eliza")):
-            self.assertNotEqual(spelling_key(a), spelling_key(b), f"{a} and {b}")
-
-    def test_name_clips_are_checked_against_the_list_and_a_listed_name_without_a_clip_is_fine(self):
-        (Path(self.dir.name) / "m.m4a").write_bytes(b"x"); (Path(self.dir.name) / "z.m4a").write_bytes(b"x")
-        heard = {"m.m4a": "Hi, Maya!", "z.m4a": "Hi, Zoe!"}
-        names = {"maya": {"file": "m.m4a"}}
-        self.assertEqual(check.compare_names(names, ["Maya", "Zuri"], lambda p: heard[p.name]), [])
-        heard["m.m4a"] = "Hi, Mia!"
-        names["old"] = {"file": "z.m4a"}
-        self.assertEqual(check.compare_names(names, ["Maya", "Zuri"], lambda p: heard[p.name]),
-                         ["name differs: wanted 'Hi, Maya!', heard 'Hi, Mia!'", "no name: old"])
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
 import Foundation
 
 /// Every sentence Bee says that does not depend on a number or a nickname. Each has a recorded clip (SpokenClips);
-/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and the hand-off greeting with a nickname in it is said by `greetingFallback` (names have no clips for now; `scripts/voice/names.txt` is kept for when they do).
+/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and the hand-off greeting with a nickname in it is said by `greetingFallback` (no name has a clip for now).
 public enum FixedLines {
     public static let welcome = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
 
-    /// The start of the hand-off greeting. SpokenClips finds a nickname after it, and says `greetingFallback` when no clip was made for that name.
+    /// The start of the hand-off greeting. SpokenClips says `greetingFallback` for it, whatever the nickname: no name clips ship for now.
     public static let greetingPrefix = "Hi, "
     public static let greetingFallback = "Hi there!"
 

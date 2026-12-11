@@ -2,8 +2,7 @@ import XCTest
 @testable import MeadowEngine
 
 /// Parts 1 to 3 of the human-voice plan: every sentence Bee says that is fixed text has a recorded clip in the app, and a sentence
-/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by a clip for
-/// each listed name or "Hi there!" for a nickname that is not listed.
+/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by "Hi there!" for every nickname.
 final class SpokenClipsTests: XCTestCase {
     private let clips = SpokenClips.bundled
 
@@ -206,28 +205,18 @@ final class SpokenClipsTests: XCTestCase {
         }
     }
 
-    // MARK: Names
+    // MARK: Greeting
 
     private func isClip(_ segment: SpeechSegment) -> String? { if case .clip(_, let f) = segment { return f } else { return nil } }
 
-    private let stand = SpokenClips(voice: "t", clips: ["Hi there!": .init(file: "there.m4a", seconds: 1), "Let's see where you are.": .init(file: "see.m4a", seconds: 1)],
-                                    names: ["maya": .init(file: "maya.m4a", seconds: 1), "zoe": .init(file: "zoe.m4a", seconds: 1)])
+    private let stand = SpokenClips(voice: "t", clips: ["Hi there!": .init(file: "there.m4a", seconds: 1), "Let's see where you are.": .init(file: "see.m4a", seconds: 1)])
 
-    func testANicknameIsLookedUpByItsLettersWithAccentsAndCaseFolded() {
-        XCTAssertEqual(SpokenClips.nameKey("Maya"), "maya")
-        XCTAssertEqual(SpokenClips.nameKey("  MAYA "), "maya")
-        XCTAssertEqual(SpokenClips.nameKey("Zo\u{EB}"), "zoe")
-        XCTAssertEqual(SpokenClips.nameKey("Mary-Ann"), "maryann")
-        XCTAssertEqual(SpokenClips.nameKey("7 \u{2B50}"), "")
-    }
-
-    func testAListedNicknameIsGreetedByItsClipAndAnyOtherNicknameWithHiThere() {
-        XCTAssertEqual(stand.segments(for: "\(FixedLines.greetingPrefix)Maya! Let's see where you are.", recorded: true).compactMap(isClip),
-                       ["maya.m4a", "see.m4a"])
-        XCTAssertEqual(stand.segments(for: "Hi, MAYA!", recorded: true).compactMap(isClip), ["maya.m4a"])
-        XCTAssertEqual(stand.segments(for: "Hi, Zo\u{EB}!", recorded: true).compactMap(isClip), ["zoe.m4a"])
-        XCTAssertEqual(stand.segments(for: "Hi, Xyzzy!", recorded: true).compactMap(isClip), ["there.m4a"])
-        XCTAssertEqual(stand.segments(for: "Hi, 7!", recorded: true).compactMap(isClip), ["there.m4a"])
+    /// MDW-109: the captain chose no name clips for now, so any nickname is greeted with "Hi there!".
+    func testAnyNicknameIsGreetedWithHiThere() {
+        XCTAssertEqual(stand.segments(for: "\(FixedLines.greetingPrefix)Maya! Let's see where you are.", recorded: true).compactMap(isClip), ["there.m4a", "see.m4a"])
+        for nickname in ["Xyzzy", "Zo\u{EB}", "7"] {
+            XCTAssertEqual(stand.segments(for: "Hi, \(nickname)!", recorded: true).compactMap(isClip), ["there.m4a"], nickname)
+        }
     }
 
     /// The greeting rule must not turn another sentence into "Hi there!".
@@ -238,14 +227,11 @@ final class SpokenClipsTests: XCTestCase {
     }
 
     func testAGreetingWithNoHiThereClipSendsTheLineToThePhoneVoice() {
-        let noFallback = SpokenClips(voice: "t", clips: [:], names: ["maya": .init(file: "maya.m4a", seconds: 1)])
-        XCTAssertEqual(noFallback.segments(for: "Hi, Xyzzy!", recorded: true), [.text("Hi, Xyzzy!")])
+        XCTAssertEqual(SpokenClips(voice: "t", clips: [:]).segments(for: "Hi, Xyzzy!", recorded: true), [.text("Hi, Xyzzy!")])
     }
 
-    /// Name clips are not shipped for now, so every nickname is greeted by "Hi there!" and the rest of the hand-off line plays from clips.
-    /// What a listed name would do is covered by the synthetic clip set above.
-    func testNoNameClipsShipSoEveryNicknameIsGreetedWithHiThere() throws {
-        XCTAssertTrue(clips.names.isEmpty)
+    /// The hand-off line of any nickname plays wholly from clips, its greeting by the "Hi there!" clip.
+    func testTheHandoffLinePlaysFromClipsForAnyNickname() throws {
         let hiThere = try XCTUnwrap(clips.clips["Hi there!"]?.file)
         for nickname in ["Maya", "Leo", "Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
             let parts = clips.segments(for: FixedLines.handoff(name: nickname))

@@ -11,8 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from voice_common import (NUMBER_MAX, PACE_BAND, TONES, in_band, name_clip_matches, name_key, name_text, normalise,  # noqa: E402
-                          number_words, pace_wpm, same_sound)  # noqa: E402
+from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, number_words, pace_wpm, same_sound  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -39,22 +38,6 @@ def compare_numbers(numbers, transcribe):
                 if same_sound(heard) != same_sound(number_words(n)):  # a one-word clip such as "Two" is often written "Too"
                     problems.append(f"number differs: wanted {n} {tone}, heard {heard!r}")
         problems += [f"no number: {k} {tone}" for k in have if not (k.isdigit() and int(k) <= NUMBER_MAX)]
-    return problems
-
-
-def compare_names(names, listed, transcribe):
-    """Problems with the name clips: each is heard as "Hi, <name>!", and none is for a name the list no longer holds. A listed name with no clip is fine (it is greeted with "Hi there!")."""
-    problems = []
-    by_key = {name_key(n): n for n in listed}
-    for key, info in names.items():
-        if key not in by_key:
-            problems.append(f"no name: {key}")
-        elif not (CLIPS / info["file"]).exists():
-            problems.append(f"missing file {info['file']}: {key}")
-        else:
-            heard = transcribe(CLIPS / info["file"])
-            if not name_clip_matches(heard, by_key[key]):
-                problems.append(f"name differs: wanted {name_text(by_key[key])!r}, heard {heard!r}")
     return problems
 
 
@@ -92,13 +75,10 @@ def main() -> int:
     def transcribe(path):
         return stt.generate(str(path), language="en").text.strip()
 
-    names_path = Path(args.lines).with_name("names.txt")
-    listed = [l.strip() for l in names_path.read_text().splitlines() if l.strip()] if names_path.exists() else []
-    problems = (compare(lines, clips, transcribe) + compare_numbers(manifest.get("numbers", {}), transcribe)
-                + compare_names(manifest.get("names", {}), listed, transcribe))
+    problems = compare(lines, clips, transcribe) + compare_numbers(manifest.get("numbers", {}), transcribe)
     for p in problems:
         print(p)
-    print(f"{len(clips)} clips and {sum(len(v) for v in manifest.get('numbers', {}).values())} number clips and {len(manifest.get('names', {}))} of {len(listed)} listed name clips, {len(problems)} problems")
+    print(f"{len(clips)} clips and {sum(len(v) for v in manifest.get('numbers', {}).values())} number clips, {len(problems)} problems")
     return 1 if problems else 0
 
 
