@@ -64,7 +64,7 @@ Use this only when the captain submits a build; they own the submission.
 
 > No sign-in required. There are no accounts. All data stays on the device. No analytics, ads, or third-party SDKs.
 
-Add no claim the app does not meet. Kids Category, age rating and privacy answers are the captain's decisions and stay open until they decide.
+Add no claim the app does not meet. The captain chose the Kids Category (ages 6 to 8); the age rating and privacy answers are drafted in `docs/release/app-store/listing.md` for the captain to enter.
 
 ## Rollback: expire a bad TestFlight build
 

@@ -1,0 +1,142 @@
+# App Store listing and answers
+
+Everything the captain pastes into App Store Connect for Meadow's first release, in one place.
+Nothing here is submitted. Only the captain submits a build for App Review or presses Release.
+
+Each text field below is in its own code block, headed by its limit, so `scripts/app-store/check-listing.sh` can count it.
+
+## Decisions already made
+
+- Kids Category, age band 6 to 8. Apple locks the band once a version is approved, so changing it later means a new review.
+- Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
+- No landing-page direction is chosen here. The page is not part of this listing.
+
+## Text fields
+
+### App name (30 characters)
+
+```text name
+Meadow: Daily Math for Kids
+```
+
+### Subtitle (30 characters)
+
+```text subtitle
+Patient help, 10 minutes a day
+```
+
+### Promotional text (170 characters)
+
+```text promo
+A patient math guide for ages 6 to 8. A short daily session, help instead of red marks, and a plain weekly note for you. No ads, no accounts, works offline.
+```
+
+### Keywords (100 characters, comma-separated, no spaces after commas)
+
+```text keywords
+math,kids,addition,subtraction,tutor,practice,homework,counting,daily,first grade,second grade
+```
+
+### Description (4000 characters)
+
+```text description
+Meadow is a patient math guide for children aged 6 to 8. One short session a day, about 10 minutes, with a clear end. When it is done, it is done.
+
+Meadow starts where your child is, not where their school year says they should be. It begins with a few friendly questions to find the right level, then goes one small step at a time: counting, adding and subtracting, and making 10. A new step opens only when your child can do the last one on their own.
+
+FOR KIDS
+- A bee guide reads everything aloud, so your child does not need to read to follow along.
+- A wrong answer gets a warm hint and another try, never a red mark.
+- Pictures for every number: dots, ten-frames and counting frames.
+- Finishing the day grows a meadow of flowers and stickers. There are no coins, no ranking and no countdown clocks.
+
+FOR GROWN-UPS
+- You set the plan: a daily time and quiet hours.
+- A gentle reminder for your child, and one note for you if a day is missed.
+- A plain-words view of each day, and a weekly note you can share as text.
+- A grown-up area behind a question a young child is unlikely to answer.
+
+PRIVATE BY DESIGN
+- No ads, no accounts, no sign-in and no tracking.
+- Works without an internet connection.
+- Your child's nickname and progress stay on your iPhone or iPad. Meadow sends nothing anywhere.
+- Reminders are planned on the device itself.
+
+Meadow is made for families who want steady, patient practice at home without the cost of a tutoring centre. It works best as a daily habit: short, kind and finishable.
+
+Questions or feedback? Use "Send feedback" in the grown-up area.
+```
+
+### What's new, first version (4000 characters)
+
+```text whatsnew
+First release of Meadow. Welcome!
+```
+
+## Fixed fields
+
+| Field | Value |
+| --- | --- |
+| Primary category | Education |
+| Secondary category | Leave empty unless the captain picks one. |
+| Kids Category | Yes, age band 6 to 8 |
+| Price | The captain decides (issue #43). Nothing in the app sells anything, so the first version can be free. |
+| Platforms | iPhone and iPad, iOS 16 or later |
+| Support URL | The support page in `site/` (`/support`), on the Vercel host. Fill in the live address once the project exists. |
+| Privacy policy URL | The privacy page in `site/` (`/privacy`), same host. Required before App Review. |
+| Marketing URL | Leave empty. No landing page yet. |
+| Copyright | The captain's name or company, with the year. |
+| Export compliance | Not using non-exempt encryption. The app already sets `ITSAppUsesNonExemptEncryption` to NO. |
+| Sign-in for review | None. There are no accounts. |
+
+## Age rating answers
+
+Answer the questionnaire from what the app does. Every content question is None or No: no violence, no mature or suggestive themes, no horror, no gambling or contests, no unrestricted web access, no user-generated content, no chat, no in-app purchases, no medical content.
+
+The Kids Category choice sets the age band to 6 to 8.
+
+## Privacy answers
+
+Answer from Apple's own view of what the app does, and nothing more.
+
+| Question in App Store Connect | Answer | Where it comes from |
+| --- | --- | --- |
+| Do you or your third-party partners collect data from this app? | No. The label reads "Data Not Collected". | Meadow sends no data off the device. `NSPrivacyCollectedDataTypes` in `App/Meadow/PrivacyInfo.xcprivacy` is empty. |
+| Tracking | No. | `NSPrivacyTracking` is false and there are no tracking domains. |
+| Third-party SDKs | None. | The app has no package dependencies beyond `MeadowEngine`, which is in this repository. |
+| Required-reason APIs | UserDefaults, reason CA92.1 (the app's own saved settings). | Declared in the privacy manifest. |
+| Permission prompts | One: notifications. | Local reminders only. No camera, microphone, location, contacts or photos. |
+
+Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage. The share sheet sends text only when a grown-up taps Share the week or Send feedback and picks a destination; Meadow does not see where it goes.
+
+Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The two share buttons are behind the grown-up question.
+
+Apple's own crash and usage reports come from Apple's systems, not from Meadow, and need no answer in the label.
+
+If a later version adds anything that leaves the device, this table and `site/privacy.html` change in the same pull request, before the build ships.
+
+## Screenshots plan
+
+The set is already made and lives in this folder. See [README.md](README.md) for the frames, the capture steps and the compose script.
+
+| Device | Files | Size |
+| --- | --- | --- |
+| iPhone 6.9 inch | `iphone-1.png` to `iphone-8.png` | 1320 x 2868 |
+| iPad 13 inch | `ipad-1.png` to `ipad-8.png` | 2064 x 2752 |
+
+Upload order is frame 1 to 8, in the order in README.md. The first three frames are the ones shown in search, so they carry the main promises: a patient guide, help instead of red marks, and no ads or accounts.
+
+Before upload, the captain checks that the build on screen matches the frames (the frames show the redesigned app). Remake them with the README steps if the look has changed.
+
+No app preview video in the first version.
+
+## Words to avoid
+
+Kid-facing text and the listing never say test, exam, score or grade as something done to a child, and carry no price, award, research claim or other app's name. "First grade" and "second grade" appear only in the keywords, because parents search for them.
+
+## Before the captain submits
+
+1. The privacy and support pages are live on a host, and both URLs are filled in above.
+2. An Internal TestFlight build has been tried on a real device.
+3. The Kids Category choice is made knowingly: Apple locks it once a version is approved.
+4. The captain, and no agent, creates the App Store version, attaches a build and presses Submit.
