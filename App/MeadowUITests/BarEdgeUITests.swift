@@ -21,34 +21,74 @@ final class BarEdgeUITests: XCTestCase {
         let note = app.staticTexts["kidsFooter"]
         XCTAssertTrue(note.exists, "the Kids footer is on the Family tab")
 
+        fadesAtTheBarEdge(scroll: scroll, note: note, picture: "family-bar-edge")
+    }
+
+    /// The first-run Add a kid form, whose Back bar sits over its scroll view.
+    func testAtTheLargestTextSizeTheFirstRunFormFadesBeforeTheBackBar() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"] + GateLayoutUITests.largestTextSize
+        app.launch()
+        XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 5))
+        app.buttons["welcomeStart"].tap()
+        FirstRun.passGate(app)
+        XCTAssertTrue(app.staticTexts["formTitle"].waitForExistence(timeout: 5))
+        let scroll = app.scrollViews.containing(.staticText, identifier: "formTitle").firstMatch
+        fadesAtTheBarEdge(scroll: scroll, note: app.staticTexts["formTitle"], picture: "first-run-form-bar-edge",
+                       above: app.buttons["formSave"], aim: 0.75, showsBelow: 15)
+    }
+
+    /// The gate scrolls only where it does not fit, so this runs on a small phone and skips on one that shows it whole.
+    func testAtTheLargestTextSizeTheGateFadesBeforeTheCancelBarWhereItScrolls() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"] + GateLayoutUITests.largestTextSize
+        app.launch()
+        app.buttons["homeGrownUps"].tap()
+        XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))
+        let scroll = app.scrollViews.containing(.staticText, identifier: "gateTitle").firstMatch
+        try XCTSkipUnless(scroll.exists, "the gate fits this screen whole, so it does not scroll")
+        fadesAtTheBarEdge(scroll: scroll, note: app.staticTexts["gateTitle"], picture: "gate-bar-edge")
+    }
+
+    /// Scrolls `note` up until its middle sits at the scroll view's top edge, under the bar, and expects it to have faded.
+    ///
+    /// `aim` is how far down the note, from 0 at its top to 1 at its bottom, the edge falls: a note of several lines has gaps
+    /// between them, so a title is aimed at its last line's middle. `showsBelow` is how much of the note must still show under
+    /// the band. `above` is a control that rides over the bottom of the page (the form's Save): a drag that starts on it never scrolls.
+    private func fadesAtTheBarEdge(scroll: XCUIElement, note: XCUIElement, picture: String, above: XCUIElement? = nil,
+                                   aim: CGFloat = 0.5, showsBelow: CGFloat = 40) {
         // The scroll view runs on under the tab bar, and on iOS 17 a drag that starts on that opaque bar never scrolls the
         // page, so every drag starts above the bar.
         let tabBar = app.tabBars.firstMatch
-        let bottom = tabBar.exists ? min(scroll.frame.maxY, tabBar.frame.minY) : scroll.frame.maxY
+        var bottom = tabBar.exists ? min(scroll.frame.maxY, tabBar.frame.minY) : scroll.frame.maxY
+        if let above, above.exists { bottom = min(bottom, above.frame.minY) }
         // Slow drags that hold before letting go stop without a flick, so the note's middle lands on the bar's edge.
         func drag(by distance: CGFloat) {
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: bottom - 20))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.5)
         }
         let reach = bottom - scroll.frame.minY - 40
-        for _ in 0..<15 where note.frame.midY - scroll.frame.minY > reach { drag(by: reach) }
-        drag(by: note.frame.midY - scroll.frame.minY)
+        func aimed() -> CGFloat { note.frame.minY + note.frame.height * aim - scroll.frame.minY }
+        for _ in 0..<15 where aimed() > reach { drag(by: reach) }
+        drag(by: aimed())
 
         // The band is the top of what the page shows, under the bar. 14 pt is more than the gap between two lines of the
         // note at this size, so a line cut at the edge always puts its letters in the band.
         let edge = scroll.frame.minY, band: CGFloat = 14
         XCTAssertLessThan(note.frame.minY, edge, "the note reaches up under the bar")
-        XCTAssertGreaterThan(note.frame.maxY, edge + band + 40, "the note still shows below the band")
+        XCTAssertGreaterThan(note.frame.maxY, edge + band + showsBelow, "the note still shows below the band")
 
         let shot = app.screenshot()
-        XCTContext.runActivity(named: "Kids footer at the Done bar's edge") { activity in
+        XCTContext.runActivity(named: "\(picture) at the bar's edge") { activity in
             let attachment = XCTAttachment(screenshot: shot)
             attachment.lifetime = .keepAlways
             activity.add(attachment)
         }
         if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/family-bar-edge.png"))
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(picture).png"))
         }
         guard let pixels = ScreenPixels(shot, pointsWide: app.frame.width) else { return XCTFail("the screenshot has no pixels") }
         let below = CGRect(x: note.frame.minX, y: edge + band + 4, width: note.frame.width, height: note.frame.maxY - edge - band - 8)
@@ -57,7 +97,7 @@ final class BarEdgeUITests: XCTestCase {
         // Every pixel in the band is nearer the page than the note's own ink: what reaches the bar has faded.
         let darkestAtEdge = pixels.darkest(in: CGRect(x: note.frame.minX, y: edge + 1, width: note.frame.width, height: band))
         XCTAssertGreaterThan(Int(darkestAtEdge), (Int(ink) + Int(page)) / 2,
-                             "the note fades before the Done bar instead of being cut there (ink \(ink), page \(page), at the edge \(darkestAtEdge))")
+                             "the note fades before the bar instead of being cut there (ink \(ink), page \(page), at the edge \(darkestAtEdge))")
     }
 }
 
