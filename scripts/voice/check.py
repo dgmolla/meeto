@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, number_words, pace_wpm  # noqa: E402
+from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, number_words, pace_wpm, same_sound  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -23,7 +23,7 @@ def seconds(path) -> float:
 
 
 def compare_numbers(numbers, transcribe):
-    """Problems with the number clips: all 0 to NUMBER_MAX in both tones, each heard as its own words."""
+    """Problems with the number clips: all 0 to NUMBER_MAX in both tones, each heard as its own words (spellings of one sound, such as "Too" for "Two", count as the same)."""
     problems = []
     for tone in TONES:
         have = numbers.get(tone, {})
@@ -35,7 +35,7 @@ def compare_numbers(numbers, transcribe):
                 problems.append(f"missing file {info['file']}: {n} {tone}")
             else:
                 heard = transcribe(CLIPS / info["file"])
-                if normalise(heard) != normalise(number_words(n)):
+                if same_sound(heard) != same_sound(number_words(n)):  # a one-word clip such as "Two" is often written "Too"
                     problems.append(f"number differs: wanted {n} {tone}, heard {heard!r}")
         problems += [f"no number: {k} {tone}" for k in have if not (k.isdigit() and int(k) <= NUMBER_MAX)]
     return problems

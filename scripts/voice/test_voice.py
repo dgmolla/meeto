@@ -116,6 +116,14 @@ class Numbers(unittest.TestCase):
         problems = check.compare_numbers(numbers, lambda p: names[p.name])
         self.assertEqual(problems, ["no number clip: 999 still", "number differs: wanted 15 ending, heard 'fifty.'"])
 
+    def test_a_number_written_with_another_spelling_of_its_sound_is_clean_but_another_number_is_not(self):
+        numbers, names = self.heard_all()
+        names["still2.m4a"] = "Too."
+        names["still4.m4a"] = "For,"
+        self.assertEqual(check.compare_numbers(numbers, lambda p: names[p.name]), [])
+        names["ending2.m4a"] = "Four."
+        self.assertEqual(len(check.compare_numbers(numbers, lambda p: names[p.name])), 1)
+
     def test_a_join_heard_as_two_sentences_is_a_break_but_the_written_colon_is_not(self):
         self.assertEqual(sentence_breaks("Forty-two plus thirteen."), 0)
         self.assertEqual(sentence_breaks("How many tens are in? Three hundred sixty-nine."), 1)
