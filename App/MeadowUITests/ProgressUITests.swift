@@ -67,14 +67,7 @@ final class ProgressUITests: XCTestCase {
     func testShareTheWeekOpensTheShareSheet() {
         launch(["-uitest-report"])
         app.buttons["openWeekly"].tap()
-        let share = app.buttons["shareWeek"]
-        XCTAssertTrue(share.waitForExistence(timeout: 5))
-        for _ in 0..<6 where !share.isHittable { app.swipeUp() }
-        XCTAssertTrue(share.isHittable)
-        XCTAssertGreaterThanOrEqual(share.frame.height, 44)
-        share.tap()
-        let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 8) || app.buttons["Copy"].waitForExistence(timeout: 3), "the share sheet opens")
+        TapTarget.assertFullTarget(app.buttons["shareWeek"], in: app) { UITestShareSheet.opens(app) }
     }
 
     func testTheWeeklyReportDrawsTheSameBars() {
@@ -158,5 +151,12 @@ final class ProgressUITests: XCTestCase {
             XCTAssertGreaterThan(below.frame.minY, above.frame.minY, "rows stack: \(above.label) then \(below.label)")
         }
         XCTAssertLessThanOrEqual(list.frame.maxX, app.frame.maxX)
+    }
+}
+
+/// The system share sheet, which the app only opens; where it goes next is the grown-up's choice.
+enum UITestShareSheet {
+    static func opens(_ app: XCUIApplication) -> Bool {
+        app.otherElements["ActivityListView"].waitForExistence(timeout: 8) || app.buttons["Copy"].waitForExistence(timeout: 3)
     }
 }

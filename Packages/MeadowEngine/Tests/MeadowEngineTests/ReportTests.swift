@@ -49,6 +49,17 @@ final class ReportTests: XCTestCase {
             """)
     }
 
+    func testTheSharedWeekCarriesTheRecheckGainOnceThereIsOne() throws {
+        let g = try graph()
+        var p = profile()
+        p.placement = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(-30))
+        XCTAssertFalse(WeeklyReport(profile: p, graph: g, now: day(0)).shareText.contains("Re-check"))
+        p.recheck = PlacementResult(shown: ["count20", "parts5", "make10"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(0))
+        let text = WeeklyReport(profile: p, graph: g, now: day(0)).shareText
+        XCTAssertTrue(text.contains("Re-check: 2 more skills on their own than at the start."), text)
+        XCTAssertFalse(text.contains("Maya"))
+    }
+
     func testTheWeeklyReportOnlyLooksAtTheLastSevenDays() throws {
         var p = profile(); p.sessionLog.append(entry(-9, "add10", minutes: 30, passed: true)); _ = p.rewards.finishSession(on: day(-9))
         let r = WeeklyReport(profile: p, graph: try graph(), now: day(0))

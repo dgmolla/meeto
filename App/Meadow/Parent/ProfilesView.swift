@@ -1,7 +1,7 @@
 import SwiftUI
 import MeadowEngine
 
-/// Kids on this device, then the voice and privacy notes. Adding a kid happens here; a row opens that kid's page.
+/// Kids on this device, then the voice, feedback and privacy notes. Adding a kid happens here; a row opens that kid's page.
 struct FamilyTab: View {
     @Binding var book: ProfileBook
     var done: BarItem

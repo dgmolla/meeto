@@ -29,9 +29,12 @@ public struct WeeklyReport: Equatable {
     public let next: String
     /// One specific, effort-based thing for the parent to say. Never about a wrong answer.
     public let praise: String
+    /// Skills done alone at the re-check beyond the first check; nil until a re-check has been done.
+    public let recheckGain: Int?
 
     public init(profile: ChildProfile, graph: SkillGraph, now: Date) {
         name = profile.nickname
+        if let first = profile.placement?.shown.count, let again = profile.recheck?.shown.count { recheckGain = again - first } else { recheckGain = nil }
         week = profile.rewards.week(today: now)
         dayMinutes = DayMinutes.week(profile: profile, now: now)
         let keys = Set(Self.lastSevenDayKeys(now))
@@ -76,6 +79,7 @@ public struct WeeklyReport: Equatable {
         if !practiced.isEmpty { lines.append("Practiced: " + practiced.joined(separator: ", ") + ".") }
         if !passedAlone.isEmpty { lines.append("Done on their own: " + passedAlone.joined(separator: ", ") + ".") }
         if !shaky.isEmpty { lines.append("Needs more practice: " + shaky.joined(separator: ", ") + ".") }
+        if let gain = recheckGain, gain > 0 { lines.append("Re-check: \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start.") }
         lines.append(next)
         return lines.joined(separator: "\n")
     }
