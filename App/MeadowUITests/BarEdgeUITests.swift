@@ -18,7 +18,7 @@ final class BarEdgeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["manageTitle"].waitForExistence(timeout: 5))
         let scroll = app.scrollViews.containing(.staticText, identifier: "manageTitle").firstMatch
         // The Kids footer: several lines at this size, with more of the page below it, so it can be scrolled to the edge.
-        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Only a nickname and an age guess are kept")).firstMatch
+        let note = app.staticTexts["kidsFooter"]
         XCTAssertTrue(note.exists, "the Kids footer is on the Family tab")
 
         // Slow drags that hold before letting go stop without a flick, so the note's middle lands on the bar's edge.
