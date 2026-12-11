@@ -10,7 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple locks the band once a version is approved, so changing it later means a new review.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
-- The word "cheap" stays out of the listing copy; the captain said it is not a good word for selling. The copy leads with patient, daily and kind instead, and can be tried in other words later.
+- Price-led wording stays out of the listing copy, because the captain said it does not sell the app. The copy leads with patient, daily and kind instead, and can be tried in other words later.
 
 ## Text fields
 
