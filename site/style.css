@@ -8,7 +8,8 @@ a { color:var(--accent); }
 h1 { line-height:1.2; } h2 { margin-top:2rem; }
 footer { color:var(--muted); font-size:.9rem; border-top:1px solid var(--line); margin-top:3rem; }
 
-main.wide { max-width:60rem; }
+body.landing header, body.landing footer, main.wide { max-width:60rem; }
+main.wide > section:not(.hero):not(.promises) { max-width:42rem; }
 .hero { display:grid; gap:1.5rem; align-items:center; grid-template-columns:1fr; padding:1rem 0; }
 .hero img { width:100%; max-width:15rem; height:auto; justify-self:center; border-radius:1.25rem; border:1px solid var(--line); }
 @media (min-width:44rem) { .hero { grid-template-columns:1.3fr 1fr; } .hero h1 { font-size:2.6rem; } }
