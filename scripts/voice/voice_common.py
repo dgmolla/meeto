@@ -6,6 +6,14 @@ import re
 VOICE_NAME = "bright-friend"
 SETTINGS_VERSION = 4
 
+# Numbers 0 to 999 are made twice: with the voice still going (a number in the middle of a sentence, so more words follow)
+# and with it falling (the last thing in a sentence). Speaker joins them to the template pieces with a short gap (SpokenClips.pieceGap).
+NUMBER_MAX = 999
+TONES = ("still", "ending")
+NUMBER_BITRATE = "48k"
+# The silence Speaker leaves between the clips of one joined sentence (SpokenClips.pieceGap); keep the two the same.
+PIECE_GAP = 0.06
+
 # Bee speaks at a child's pace: the plan's target is 130 to 145 words a minute, counted the way the chosen sample was: with the pause
 # between sentences. A clip of PACE_MIN_WORDS words or more must land inside PACE_BAND; one to three words are too brief to judge.
 # render.py slows each clip toward PACE_TARGET to no less than MIN_TEMPO of its speed (a deeper stretch smears speech) and check.py rejects one outside the band.
@@ -33,13 +41,15 @@ def number_words(n: int) -> str:
 
 def normalise(text: str) -> str:
     """Lower case, digits as words, no punctuation: what a listener would write down."""
-    text = text.lower().replace("\u2019", "'")
+    text = text.lower().replace("\u2019", "'").replace("-", " ")
     # "10's" and "10s" are how the recogniser writes "tens"; apostrophes go so "ten's" and "tens" agree.
     text = re.sub(r"(\d+)'?s\b", lambda m: " " + number_words(int(m.group(1))) + "s ", text)
     text = re.sub(r"\d+", lambda m: " " + number_words(int(m.group())) + " ", text)
     text = re.sub(r"[^a-z ]", "", text.replace("'", ""))
     # The recogniser writes "a hundred" as 100, which reads back as "one hundred".
-    return re.sub(r"\b(a|one) hundred\b", "hundred", " ".join(text.split()))
+    text = re.sub(r"\b(a|one) hundred\b", "hundred", " ".join(text.split()))
+    # The recogniser writes "take away" as one word.
+    return re.sub(r"\btakeaway\b", "take away", text)
 
 
 def clip_id(text: str) -> str:
@@ -64,3 +74,59 @@ def tempo_for(text: str, raw_seconds: float) -> float:
 
 def in_band(text: str, wpm: float) -> bool:
     return word_count(text) < PACE_MIN_WORDS or PACE_BAND[0] <= wpm <= PACE_BAND[1]
+
+
+def number_text(n: int, tone: str) -> str:
+    """What the voice is asked to say for a number: its words, then the mark that sets the tone ("forty seven," keeps going, "forty seven." ends)."""
+    return number_words(n) + ("," if tone == "still" else ".")
+
+
+def number_clip_name(n: int, tone: str) -> str:
+    return clip_id(f"number {tone} {n}")
+
+
+def ends_lower(samples, sr: int) -> float:
+    """Semitones the pitch falls between the middle and the last part of a clip (positive is falling). Rough: a sanity check on the tone, not a judge."""
+    import numpy as np
+
+    def f0(x):
+        x = x - x.mean()
+        if len(x) < 400 or np.abs(x).max() < 1e-3:
+            return None
+        ac = np.correlate(x, x, "full")[len(x) - 1:]
+        lo, hi = int(sr / 400), int(sr / 70)
+        lag = lo + int(np.argmax(ac[lo:hi]))
+        return sr / lag if ac[lag] > 0.3 * ac[0] else None
+
+    idx = np.where(np.abs(samples) > 0.01)[0]
+    if not len(idx):
+        return 0.0
+    voiced = samples[idx[0]: idx[-1]]
+    third = max(len(voiced) // 3, 1)
+    mid = [f0(voiced[a: a + int(sr * 0.04)]) for a in range(third, 2 * third, int(sr * 0.02))]
+    end = [f0(voiced[a: a + int(sr * 0.04)]) for a in range(2 * third, len(voiced) - int(sr * 0.04), int(sr * 0.02))]
+    mid, end = [v for v in mid if v], [v for v in end if v]
+    if not mid or not end:
+        return 0.0
+    return float(12 * np.log2(np.median(mid) / np.median(end)))
+
+
+def sentence_breaks(text: str) -> int:
+    """Marks that end a sentence before the text's own last character, plus colons and semicolons: where a listener heard it pause and stop."""
+    body = text.strip()[:-1]
+    return sum(body.count(c) for c in ".?!:;")
+
+
+def piece_text(text: str) -> str:
+    """What the voice is asked to say for a template piece. A piece that has a number after it (no mark closing it) ends in a comma, so the voice keeps going into the number,
+    as number_text does for a number with more words after it; one that closes a sentence keeps its own mark."""
+    return text if text[-1] in ".?!:," else text + ","
+
+
+# Words a recogniser may spell another way for the same sound. Each spelling on the left is replaced by the word on the right, on both sides of a comparison.
+SAME_SOUND = {"for": "four", "to": "two", "too": "two", "once": "ones", "ate": "eight", "won": "one"}
+
+
+def same_sound(text: str) -> str:
+    """normalise(text) with same-sound spellings folded, so "ones" heard as "once" or "four" as "for" match while "hundredths" for "hundreds" does not."""
+    return " ".join(SAME_SOUND.get(w, w) for w in normalise(text).split())

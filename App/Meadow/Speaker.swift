@@ -64,6 +64,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Bumped by every new line, so a clip or utterance that ends after being cut off cannot move the line that replaced it.
     private var generation = 0
     private var currentUtterance: AVSpeechUtterance?
+    /// The rest of the clips of a joined sentence (numbers and template pieces), played one after another before the sentence counts as done.
+    private var pendingPieces: [AVAudioPlayer] = []
+    /// The words of the joined sentence being played, for the phone voice to read whole if a later clip will not start.
+    private var joinedSentence = ""
 
     /// One sentence at a time with a pause after each (longer after a clip, as the clips' pace assumes) so a line breathes instead of running on. Clips play only when the
     /// recorded voice is on and every sentence has one; otherwise the phone's voice reads the whole line.
@@ -78,6 +82,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         player?.stop(); player = nil
         synth.stopSpeaking(at: .immediate)
         currentUtterance = nil
+        pendingPieces = []
         generation += 1
         segments = parts; next = 0
         advance(generation)
@@ -99,6 +104,14 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
             }
             // A clip that will not play must not leave Bee silent.
             speakWithPhoneVoice(sentence, gen)
+        case .joined(let sentence, let files):
+            // Open every clip first: a sentence with one clip unreadable is read whole by the phone voice, never with a hole in it or a wrong number.
+            let players = files.compactMap { clips.url(forFile: $0) }.compactMap { try? AVAudioPlayer(contentsOf: $0) }
+            guard players.count == files.count, let first = players.first else { speakWithPhoneVoice(sentence, gen); return }
+            // Prepared before the first one plays, so no clip adds start-up delay to the gap between two of them.
+            players.forEach { $0.delegate = self; $0.prepareToPlay() }
+            pendingPieces = Array(players.dropFirst()); joinedSentence = sentence
+            if first.play() { player = first } else { pendingPieces = []; speakWithPhoneVoice(sentence, gen) }
         case .text(let sentence):
             speakWithPhoneVoice(sentence, gen)
         }
@@ -119,13 +132,30 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         let gen = generation
         let more = next < segments.count
         var pause = 0.0
-        if more { if case .clip = segments[next - 1] { pause = SpokenClips.sentencePause } else { pause = 0.2 } }
+        if more {
+            switch segments[next - 1] {
+            case .clip, .joined: pause = SpokenClips.sentencePause
+            case .text: pause = 0.2
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + pause) { [weak self] in self?.advance(gen) }
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         guard player === self.player else { return }
         self.player = nil
+        if !pendingPieces.isEmpty {
+            let gen = generation
+            DispatchQueue.main.asyncAfter(deadline: .now() + SpokenClips.pieceGap) { [weak self] in
+                guard let self, gen == self.generation, !self.pendingPieces.isEmpty else { return }
+                let next = self.pendingPieces.removeFirst()
+                if next.play() { self.player = next } else {
+                    // Part of the sentence was already said, so the phone voice says all of it rather than leave a hole where a number was.
+                    self.pendingPieces = []; self.speakWithPhoneVoice(self.joinedSentence, gen)
+                }
+            }
+            return
+        }
         finishedSegment()
     }
 

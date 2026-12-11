@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from voice_common import PACE_BAND, in_band, normalise, pace_wpm  # noqa: E402
+from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, number_words, pace_wpm, same_sound  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -20,6 +20,25 @@ CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 def seconds(path) -> float:
     out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
     return float(out.stdout)
+
+
+def compare_numbers(numbers, transcribe):
+    """Problems with the number clips: all 0 to NUMBER_MAX in both tones, each heard as its own words (spellings of one sound, such as "Too" for "Two", count as the same)."""
+    problems = []
+    for tone in TONES:
+        have = numbers.get(tone, {})
+        for n in range(NUMBER_MAX + 1):
+            info = have.get(str(n))
+            if info is None:
+                problems.append(f"no number clip: {n} {tone}")
+            elif not (CLIPS / info["file"]).exists():
+                problems.append(f"missing file {info['file']}: {n} {tone}")
+            else:
+                heard = transcribe(CLIPS / info["file"])
+                if same_sound(heard) != same_sound(number_words(n)):  # a one-word clip such as "Two" is often written "Too"
+                    problems.append(f"number differs: wanted {n} {tone}, heard {heard!r}")
+        problems += [f"no number: {k} {tone}" for k in have if not (k.isdigit() and int(k) <= NUMBER_MAX)]
+    return problems
 
 
 def compare(lines, clips, transcribe, seconds=seconds):
@@ -49,15 +68,17 @@ def main() -> int:
     from mlx_audio.stt import load as load_stt
     mx.set_cache_limit(1 << 30)
     stt = load_stt("mlx-community/whisper-large-v3-turbo-asr-fp16")
-    lines = [l.strip() for l in Path(args.lines).read_text().splitlines() if l.strip()]
-    clips = json.loads(Path(args.manifest).read_text())["clips"]
+    ap_pieces = Path(args.lines).with_name("pieces.txt")
+    lines = [l.strip() for l in (Path(args.lines).read_text() + ap_pieces.read_text()).splitlines() if l.strip()]
+    manifest = json.loads(Path(args.manifest).read_text())
+    clips = manifest["clips"]
     def transcribe(path):
         return stt.generate(str(path), language="en").text.strip()
 
-    problems = compare(lines, clips, transcribe)
+    problems = compare(lines, clips, transcribe) + compare_numbers(manifest.get("numbers", {}), transcribe)
     for p in problems:
         print(p)
-    print(f"{len(clips)} clips, {len(problems)} problems")
+    print(f"{len(clips)} clips and {sum(len(v) for v in manifest.get('numbers', {}).values())} number clips, {len(problems)} problems")
     return 1 if problems else 0
 
 
