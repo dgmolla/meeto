@@ -215,9 +215,7 @@ final class ProfilesTests: XCTestCase {
         for step in 0..<4 {
             let row = app.descendants(matching: .any)["planStep-\(step)"]
             XCTAssertTrue(row.waitForExistence(timeout: 3))
-            var swipes = 0
-            while row.frame.maxY > app.tabBars.firstMatch.frame.minY - 8 && swipes < 12 { app.swipeUp(velocity: .slow); swipes += 1 }
-            XCTAssertGreaterThan(row.frame.minY, 60, "the row is on screen, below the status bar")
+            scrollOnScreen(row)
             let lines = ScreenText.lines(in: row, of: app)
             XCTAssertTrue(lines.contains { $0.range(of: #"^\W*\d{1,2}:\d\d\s?[AP]M$"#, options: .regularExpression) != nil }, "a time on its own whole line: \(lines)")
         }
@@ -317,7 +315,7 @@ final class ProfilesTests: XCTestCase {
         openTab("Today")
         for name in ["Maya", "Maria Guadalupe"] {
             let open = app.buttons["open-\(name)"]
-            scrollOnScreen([open])
+            scrollOnScreen(open)
             let words = ScreenText.lines(in: open, of: app).joined(separator: " ")
             XCTAssertTrue(words.contains(name), "the whole nickname shows: \(words)")
             XCTAssertGreaterThanOrEqual(open.frame.width, 44 - 0.001, open.identifier)
@@ -325,17 +323,29 @@ final class ProfilesTests: XCTestCase {
         }
     }
 
-    /// Drags the page until every element is wholly inside the scrolling area.
-    func scrollOnScreen(_ elements: [XCUIElement]) {
-        let visible = app.scrollViews.firstMatch.frame
-        func shown() -> Bool { elements.allSatisfy { visible.contains($0.frame) } }
-        for _ in 0..<12 where !shown() {
-            let below = elements.contains { $0.frame.maxY > visible.maxY }
-            let (from, to) = below ? (0.7, 0.45) : (0.45, 0.7)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+    /// Drags the page until `element` is wholly inside what the screen shows of it: its scroll view below the bar, cut at
+    /// the tab bar, which floats over the page's end. Each drag holds before letting go, so it stops without a flick, and is
+    /// as long as the distance that centres the element: one slow swipe carried a Plan row's top 110 to 130 pt above the
+    /// screen on an iPhone SE.
+    func scrollOnScreen(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+        let tabBar = app.tabBars.firstMatch
+        func shown() -> CGRect {
+            let area = scroll.frame.intersection(app.windows.firstMatch.frame)
+            guard tabBar.exists else { return area }
+            return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, tabBar.frame.minY) - area.minY)
         }
-        XCTAssertTrue(shown(), "the row fits inside the scrolling area")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<6 where !shown().contains(element.frame) {
+            let area = shown()
+            // Positive drags the page up. Capped so both ends of the drag stay inside the area, away from both bars.
+            let distance = max(-area.height * 0.6, min(area.height * 0.6, element.frame.midY - area.midY))
+            origin.withOffset(CGVector(dx: area.midX, dy: area.midY + distance / 2))
+                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: area.midX, dy: area.midY - distance / 2)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        XCTAssertTrue(shown().contains(element.frame), "\(element.identifier) fits inside the page the screen shows: \(element.frame) in \(shown())",
+                      file: file, line: line)
     }
 
     func testThreeWrongGateAnswersLockTheGateForAMoment() {
