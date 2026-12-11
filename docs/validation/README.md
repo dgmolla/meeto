@@ -1,7 +1,7 @@
 # Learning from families after launch
 
 Meadow launches first and learns from the families who use it.
-This playbook is how: who to invite, what to ask them, what counts as a sign of fit, and the weekly routine that turns what we hear into one change.
+This playbook is how: who to invite, what to ask them, what counts as a sign of fit, and the fast loop that turns what we hear into quick changes.
 
 Everything here is a hypothesis to test, not a result.
 It is not legal advice; a lawyer should read the consent text before it goes to a family you do not know.
@@ -35,7 +35,7 @@ Judge each bar once a family reaches that bar's week.
 
 | Sign | Bar | Where it comes from |
 | --- | --- | --- |
-| Daily habit | 5 or more days a week per kid, in week 3 | A family's shared weekly report, or the day 7 and 21 check-ins |
+| Daily habit | 5 or more days a week per kid, in week 3 | A family's shared weekly report, or the day 7 and 21 calls |
 | Works without an adult | 6 of 8 kids finish a session with no adult helping | The watch tally and later self-report |
 | Still going at week 4 | 40% of started kids | Shared weekly reports |
 | Would miss it | 40% of grown-ups answer "very disappointed" | The fit survey in [Check-ins and interview](check-ins-and-interview.md) |
@@ -47,23 +47,24 @@ Fewer than 10 answers is a direction, not a number: say so when you report it.
 
 If a bar is missed, read the calls before changing the product: the cause is often a setup step, not the math.
 
-## Weekly routine
+## Fast feedback loop
 
-One change a week, from what we heard.
-Block about two hours.
+The captain talks to each family directly, one to one: no helper, no survey tool in between.
+Speed matters more than polish, so learn from every family as they go, not at the end of a week.
 
-1. **Measure.** Read App Store Connect usage and retention, TestFlight crashes and notes, and the weekly reports families shared.
-2. **Listen.** Hold or finish three family calls (about 10 minutes each), and read reviews and feedback mail.
-3. **Tally.** In the private sheet, add each stuck moment, wish and complaint as one line with the family's nickname and what it touches (placement, a session, hints, Bee's voice, the plan, the weekly report or reminders).
-4. **Pick one change.** Choose where most kids stop, or what most grown-ups ask for.
+1. **Talk soon.** Call or video-chat each family on day 2, day 7 and day 21, and hold the week 4 interview.
+   Ten minutes each; the questions are in [Check-ins and interview](check-ins-and-interview.md).
+2. **Write it down the same day.** Add each stuck moment, wish and complaint to the private sheet as one line with the child's nickname and what it touches (placement, a session, hints, Bee's voice, the plan, the weekly report or reminders).
+3. **Fix the first thing you hear twice.** When two families hit the same thing, make that one small change, even mid-week.
    Break ties toward kid safety, then toward the behind kids.
-   Write the pick and why in one sentence.
-5. **Ship it.** Build it as an ordinary small change, to TestFlight families first, then the App Store.
-6. **Close the loop.** Tell the families who asked what changed.
+   A single family's setup problem is fixed for them on the spot, not built into the product.
+4. **Ship it quickly.** Build it as an ordinary small change and send it to TestFlight families first, then the App Store.
+5. **Close the loop.** Tell the families who asked what changed, ideally on the next call, and ask whether it helped.
 
+Once a week, spend about 30 minutes reading App Store Connect usage and retention, TestFlight crashes and the weekly reports families shared, and check them against the bars.
 Review the bars monthly; a bar that has held for a month needs no more work.
 
 ## Files
 
 - [Invite and consent](invite-and-consent.md): the message, what a family agrees to, and the consent form.
-- [Check-ins and interview](check-ins-and-interview.md): the day 3, 7 and 21 messages, the optional watch session, and the week 4 interview with the fit survey.
+- [Check-ins and interview](check-ins-and-interview.md): the day 2, 7 and 21 calls, the optional watch session, and the week 4 interview with the fit survey.
