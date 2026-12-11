@@ -74,7 +74,7 @@ The whole design is aimed at it:
 - Annual plans.
 
 The pilot target of 40%+ week-4 kid retention is an estimate, not a benchmark.
-If families who use Meadow after launch do not reach 5 days a week by week 3 (see [learning from families](validation/README.md)), the app will not do better.
+If families who use Meadow after launch do not reach 5 days a week by week 3 (see [learning from families](validation/README.md)), that is the signal to rework the habit loop before building more.
 
 ## Willingness to pay
 

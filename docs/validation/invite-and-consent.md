@@ -13,7 +13,7 @@ Replace the bracketed parts; keep the wording plain.
 > What it takes: about 10 to 15 minutes a day for your child, for a month, and four short chats with you.
 > You can stop any time and nothing changes between us.
 >
-> Meadow keeps everything on your phone or iPad, and the app itself sends nothing to us. Apple shares crash reports with us, and anonymous usage counts if your device allows it. Beyond that we learn only what you choose to tell us.
+> Meadow keeps everything on your phone or iPad, and the app itself sends nothing to us. Apple shares crash reports with us, and anonymous usage counts if your device allows it. If you test through Apple's TestFlight, Apple also shows us your name, email, device and how often the app was opened. Beyond that we learn only what you choose to tell us.
 >
 > If you are up for it, reply and I will send the details and the form.
 
@@ -26,7 +26,7 @@ Say these aloud or in writing, in this order.
 
 1. What Meadow is, and that it is still being made.
 2. What we ask: daily sessions, four chats, and optionally sharing the weekly summary.
-3. What we keep: your first name, how to reach you, your child's nickname and age, your answers, and our notes. Nothing else. The app itself sends us nothing; Apple shares crash reports and, if your device allows it, anonymous usage counts.
+3. What we keep: your first name, how to reach you, your child's nickname and age, your answers, and our notes. Nothing else. The app itself sends us nothing; Apple shares crash reports and, if your device allows it, anonymous usage counts. Through TestFlight, Apple also shows us your name, email, device and how often the app was opened.
 4. Where it lives: one private sheet, seen only by the people building Meadow, not by anyone else.
 5. How long: until the study ends, then deleted within [30] days unless you ask us to delete sooner.
 6. Your choices: skip any question, share or not share a weekly summary, stop, or ask us to delete everything, at any time and for any reason.

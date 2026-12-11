@@ -26,7 +26,7 @@ Send these as a text, about a minute to answer.
 
 **Day 3**
 
-> How is Meadow going? How did setup go? Anything that confused you or [nickname]?
+> How is Meadow going? How did setup go? What, if anything, confused you or [nickname]?
 
 **Day 7**
 
@@ -48,7 +48,7 @@ Explain you want honest answers, and that criticism helps most.
 2. And a day it did not.
 3. What did [nickname] say about Meadow, in their words?
 4. Who decides when practice happens? What happens when it is missed?
-5. Does [nickname] share a device? Whose is it?
+5. Which device does [nickname] use, and who else uses it?
 6. What do you pay for math help now, if anything? What made you stop anything before?
 7. What would you tell another parent about it?
 8. What is the one thing you would change?
