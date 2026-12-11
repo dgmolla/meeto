@@ -10,7 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple locks the band once a version is approved, so changing it later means a new review.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
-- Price-led wording stays out of the listing copy, because the captain said it does not sell the app. The copy leads with patient, daily and kind instead, and can be tried in other words later.
+- The captain's direction: keep price-led wording out of marketing copy. Use wording like affordable, and try copy variations (see Copy to try). The copy leads with patient, daily and kind instead, and can be tried in other words later.
 
 ## Text fields
 
@@ -63,7 +63,7 @@ PRIVATE BY DESIGN
 - Your child's nickname and progress stay on your iPhone or iPad. Meadow sends nothing anywhere.
 - Reminders are planned on the device itself.
 
-Meadow is made for families who want steady, patient practice at home without the cost of a tutoring centre. It works best as a daily habit: short, kind and finishable.
+Meadow is made for families who want steady, patient practice at home at an affordable price, without the cost of a tutoring centre. It works best as a daily habit: short, kind and finishable.
 
 Questions or feedback? Use "Send feedback" in the grown-up area.
 ```
@@ -72,6 +72,26 @@ Questions or feedback? Use "Send feedback" in the grown-up area.
 
 ```text whatsnew
 First release of Meadow. Welcome!
+```
+
+## Copy to try
+
+Alternates for the two short fields that search shows. Each is counted by the same script. The captain picks one, or the first release uses the fields above and a later version swaps one in.
+
+```text variant-subtitle-a
+Affordable math help at home
+```
+
+```text variant-subtitle-b
+A kind daily math habit
+```
+
+```text variant-promo-a
+Affordable, patient math help at home for ages 6 to 8. A short daily session, help instead of red marks, and a plain weekly note. No ads, no accounts.
+```
+
+```text variant-promo-b
+Ten kind minutes of math a day for ages 6 to 8. The guide meets your child where they are and tells you in plain words how it went. Works offline.
 ```
 
 ## Fixed fields
