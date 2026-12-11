@@ -7,7 +7,7 @@ The repository is `dgmolla/meeto`; the app is called Meadow. Do not rename eithe
 
 - `App/Meadow.xcodeproj`, scheme `Meadow`: the app (`App/Meadow`) and its UI tests (`App/MeadowUITests`). The project uses synchronized folders, so new files under `App/Meadow` need no project edits.
 - `Packages/MeadowEngine`: the portable session engine (problem generators, tutor policy, rewards). Logic that does not need UIKit or SwiftUI belongs here, with tests.
-- `site/`: plain-HTML landing, privacy and support pages, plus `robots.txt`, `sitemap.xml` and `llms.txt`, for Vercel. The Vercel project's root directory must be `site/`, so `vercel.json` applies and the rest of this private repository is never served.
+- `site/`: plain-HTML landing, privacy and support pages, plus `robots.txt`, `sitemap.xml` and `llms.txt`, for Vercel; a new address or domain changes `sitemap.xml` and `robots.txt` together. The Vercel project's root directory must be `site/`, so `vercel.json` applies and the rest of this private repository is never served.
 - `docs/`: research and product decisions. Read `docs/product/engagement-vs-rigor.md` before changing anything a kid sees.
 - `.claude/skills/`: `apple-design` (Apple HIG review, MIT licence) `screenshots`, and `meadow-release`. Read `apple-design` before UI work, and `meadow-release` before any upload, TestFlight or release question.
 
