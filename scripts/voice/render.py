@@ -22,6 +22,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hearing import Hearing  # noqa: E402
 from voice_common import (NUMBER_BITRATE, NUMBER_MAX, SETTINGS_VERSION, TONES, VOICE_NAME, clip_id, ends_lower, in_band, normalise,  # noqa: E402
                           number_clip_name, number_text, pace_wpm, piece_text, tempo_for)
 
@@ -30,7 +31,6 @@ CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
 BATCH = 50  # clips cloned before the voice model is freed and they are listened to
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
-WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo-asr-fp16"
 def stretch(src: Path, dst: Path, tempo: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"rubberband=tempo={tempo:.4f}:formant=preserved",
                     "-ar", "24000", "-ac", "1", str(dst)], check=True)
@@ -77,7 +77,6 @@ def main() -> int:
     import mlx.core as mx
     mx.set_cache_limit(1 << 30)  # do not let MLX's cache grow past 1 GB on top of a model
     mx.set_memory_limit(7 << 30)  # the voice model alone peaks near 6.4 GiB and Whisper near 2 GiB; a shared Mac has about 7 GiB free
-    from mlx_audio.stt import load as load_stt
     from mlx_audio.tts.utils import load_model
 
     def read_list(path: str) -> list:
@@ -111,6 +110,7 @@ def main() -> int:
     # The voice model and Whisper together peaked at 7.5 to 9 GB of GPU memory, more than a shared Mac has free, so they are never loaded together:
     # each batch is cloned with the voice model, which is then freed, and only then listened to with Whisper.
     sr = 24000
+    hearing = Hearing()
 
     def free() -> None:
         gc.collect(); mx.clear_cache()
@@ -151,7 +151,6 @@ def main() -> int:
 
     def judge(batch: list, t: int) -> list:
         """Listen to each job's encoded take; keep the clean ones and return the jobs that need another take."""
-        stt = load_stt(WHISPER_MODEL)
         again = []
         for j in batch:
             text, name = j["spoken"], j["name"]; raw = work / f"{j['take']}.wav"; m4a = CLIPS / f"{name}.m4a"
@@ -164,7 +163,7 @@ def main() -> int:
             else:
                 tight = work / f"{j['take']}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
             # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
-            r = stt.generate(str(m4a), language="en"); heard = r.text
+            heard = hearing.hear(m4a)
             same = normalise(heard) == normalise(text)
             seconds = duration(m4a)
             if j["kind"] == "line":
@@ -180,7 +179,7 @@ def main() -> int:
                     print(f"ok   {j['key']}", flush=True); continue
                 print(f"  take {t} heard {heard!r}: {j['key']}", flush=True)
             m4a.unlink(missing_ok=True); raw.unlink(); again.append(j)
-        del stt; free()
+        hearing.save(); hearing.release(); free()
         print(f"  Whisper peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
         return again
 

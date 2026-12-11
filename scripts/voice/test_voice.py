@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
+import hearing as hearing_module  # noqa: E402
 import render  # noqa: E402
 from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
 
@@ -163,6 +164,126 @@ class Numbers(unittest.TestCase):
         joined = check_joins.join(["a.wav", "b.wav"], Path(self.dir.name))
         self.assertEqual(len(joined), 2400 + 1440 + 2400)  # 0.1 s, the 0.06 s gap, 0.1 s
         self.assertGreater(joined[100], 0.4); self.assertLess(joined[-100], -0.4); self.assertEqual(float(joined[2400 + 100]), 0.0)
+
+
+class FakeWhisper:
+    """Stands in for the model: says what the file's bytes say, and keeps the settings and files it was asked for."""
+    def __init__(self):
+        self.calls = []
+
+    def generate(self, path, **settings):
+        self.calls.append((Path(path).name, settings))
+        return type("R", (), {"text": " " + Path(path).read_bytes().decode() + " "})()
+
+
+class FirstFiles:
+    """Draws the first files in the list, so a draw that includes a given file is not left to luck."""
+    sample = staticmethod(lambda xs, k: xs[:k])
+
+
+class HearingRecord(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.model = FakeWhisper()
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def hearing(self, **kw):
+        return hearing_module.Hearing(self.root / "hearing.json", loader=lambda: self.model, **kw)
+
+    def clip(self, name, words):
+        (self.root / name).write_bytes(words.encode())
+        return self.root / name
+
+    def test_a_file_is_heard_greedily_once_and_its_words_come_from_the_record_after(self):
+        a = self.clip("a.m4a", "Count the dots.")
+        h = self.hearing()
+        self.assertEqual(h.hear(a), "Count the dots."); h.save()
+        again = self.hearing()
+        self.assertEqual(again.hear(a), "Count the dots.")
+        self.assertEqual(len(self.model.calls), 1)
+        self.assertEqual(self.model.calls[0][1], {"language": "en", "temperature": 0.0})  # one temperature: no random fallback
+
+    def test_a_changed_file_is_heard_again_even_under_the_same_name(self):
+        a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
+        self.clip("a.m4a", "Count the stars.")
+        again = self.hearing()
+        self.assertEqual(again.hear(a), "Count the stars.")
+        self.assertEqual(len(self.model.calls), 2)
+
+    def test_a_record_made_by_another_recogniser_or_settings_is_not_used(self):
+        a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
+        self.hearing(settings={"language": "en", "temperature": 0.2}).hear(a)
+        self.hearing(recogniser="other/model").hear(a)
+        self.assertEqual(len(self.model.calls), 3)
+
+    def test_a_join_is_heard_once_per_clip_hashes_and_gap_and_its_audio_is_made_only_then(self):
+        a, b = self.clip("a.m4a", "plus"), self.clip("b.m4a", "ten")
+        ha, hb = hearing_module.file_sha256(a), hearing_module.file_sha256(b)
+        key = hearing_module.join_key([ha, hb], 0.06, 24000)
+        made = []
+        h = self.hearing()
+        wav = lambda: made.append(1) or self.clip("join.wav", "plus ten")
+        self.assertEqual(h.hear_join(key, wav), "plus ten"); h.save()
+        self.assertEqual(self.hearing().hear_join(key, wav), "plus ten")
+        self.assertEqual(len(made), 1)
+        self.assertNotEqual(key, hearing_module.join_key([ha, hearing_module.file_sha256(self.clip("b.m4a", "nine"))], 0.06, 24000))
+        self.assertNotEqual(key, hearing_module.join_key([ha, hb], 0.1, 24000))
+        self.assertNotEqual(key, hearing_module.join_key([ha, hb], 0.06, 16000))
+
+    def test_the_check_hears_new_files_and_only_the_spot_count_of_old_ones(self):
+        old = [self.clip(f"o{i}.m4a", f"old {i}") for i in range(10)]
+        h = self.hearing()
+        for p in old:
+            h.hear(p)
+        h.save(); self.model.calls.clear()
+        h = self.hearing()
+        new = self.clip("n.m4a", "new one")
+        self.assertEqual(h.hear(new), "new one")
+        problems = check.spot_check(h, [new] + old, 4, FirstFiles)
+        self.assertEqual(problems, [])
+        heard = [c[0] for c in self.model.calls]
+        self.assertEqual(len(heard), 1 + 4)  # the new file and four of the ten old ones; the new file is not drawn again
+        self.assertEqual(heard.count("n.m4a"), 1)
+        self.assertEqual(len(set(heard)), 5)
+
+    def test_a_spot_check_that_hears_other_words_than_the_record_is_reported(self):
+        a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
+        a.write_bytes(b"Count the dots.")
+        h = self.hearing()
+        h.files[hearing_module.file_sha256(a)] = "Count the stars."  # a record that no longer matches what the file sounds like
+        problems = check.spot_check(h, [a], 100, FirstFiles)
+        self.assertEqual(len(problems), 1); self.assertIn("recorded as 'Count the stars.'", problems[0])
+
+    def test_a_sample_of_joins_reads_the_record_and_reports_a_wrong_word(self):
+        import numpy as np
+        import soundfile as sf
+        for name in ("a.wav", "b.wav"):
+            sf.write(self.root / name, np.full(2400, 0.3, np.float32), 24000)
+        sample = [{"sentence": "Plus ten.", "files": ["a.wav", "b.wav"]}]
+        key = hearing_module.join_key([hearing_module.file_sha256(self.root / n) for n in ("a.wav", "b.wav")], check_joins.PIECE_GAP, check_joins.RATE)
+        h = self.hearing(); h.joins[key] = "Plus nine."
+        differing, broken = check_joins.check_sample(sample, h, self.root, self.root)
+        self.assertEqual(len(differing), 1); self.assertEqual(broken, []); self.assertEqual(self.model.calls, [])
+
+    def test_the_check_holds_mlx_to_its_declared_memory(self):
+        class Mx:
+            def __init__(self): self.set = {}
+            def set_cache_limit(self, n): self.set["cache"] = n
+            def set_memory_limit(self, n): self.set["memory"] = n
+        mx = Mx(); hearing_module.limit_memory(mx)
+        self.assertEqual(mx.set, {"cache": 1 << 30, "memory": 3584 * 2**20})  # 3.5 GiB, the memory README tells a check to declare
+
+
+class LargeNumbers(unittest.TestCase):
+    def test_a_heard_number_of_two_thousand_or_more_is_a_word_difference_not_an_error(self):
+        self.assertEqual(normalise("The year 2024."), "the year two zero two four")
+        self.assertNotEqual(normalise("The year 2024."), normalise("The year twenty twenty four."))
+        self.assertEqual(normalise("Count 1,000 dots"), "count one zero dots")
+        self.assertEqual(normalise("the 3000s"), "the three zero zero zeros")
+        self.assertEqual(normalise("Making 999"), "making nine hundred ninety nine")
 
 
 if __name__ == "__main__":
