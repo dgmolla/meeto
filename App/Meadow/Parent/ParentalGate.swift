@@ -32,7 +32,7 @@ struct ParentalGate: View {
             .padding(.horizontal, 18).padding(.top, 4).readableWidth()
             ViewThatFits(in: .vertical) {
                 gate
-                ScrollView { gate }
+                FadingScrollView { gate }
             }
         }
         .foregroundColor(Theme.ink)
