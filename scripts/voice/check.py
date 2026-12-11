@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Word-for-word check: transcribe every shipped clip and compare it to the line the manifest says it speaks.
+"""Word-for-word check: read the words in every shipped clip from the hearing record and compare them to the line the manifest says it speaks.
 
 Usage (inside the voice environment): python scripts/voice/check.py [--lines scripts/voice/lines.txt] [--manifest PATH] [--spot 100]
-A file is heard only when its bytes are not in the hearing record (hearing.py), plus a random spot check of --spot files the record already holds, heard again
+A file is heard only when its bytes are not in the hearing record (hearing.py, which also holds each clip's length), plus a random spot check of --spot files the record already holds, heard again
 to see that the record still stands. Declare CHECK_MEMORY_MIB (3.5 GB) in the heavy-run line.
 Exits 1 and names each clip whose words differ or whose pace is outside the band, each line with no clip and each clip with no line.
 """
@@ -69,7 +69,7 @@ def spot_check(hearing, paths, count, rng=random):
     problems = []
     for path in rng.sample(held, min(count, len(held))):
         recorded, now = hearing.hear(path), hearing.listen(path)
-        if same_sound(recorded) != same_sound(now):
+        if normalise(recorded) != normalise(now):  # as compare() judges a line, so a hearing that would change a verdict is reported
             problems.append(f"spot check: {path.name} was recorded as {recorded!r} and is now heard as {now!r}")
     return problems
 
@@ -91,19 +91,22 @@ def main() -> int:
 
     def transcribe(path):
         text = hearing.hear(path)
-        hearing.save()  # a stopped run keeps what it heard
+        hearing.save()  # a stopped run keeps what it heard; writes only after a file was heard
         return text
 
-    problems = compare(lines, clips, transcribe) + compare_numbers(numbers, transcribe)
+    problems = compare(lines, clips, transcribe, hearing.seconds) + compare_numbers(numbers, transcribe)
     paths = [CLIPS / v["file"] for v in clips.values()] + [CLIPS / v["file"] for t in numbers.values() for v in t.values()]
     paths = [p for p in paths if p.exists()]
-    problems += spot_check(hearing, paths, args.spot)
+    new = len(hearing.new)
+    spot = spot_check(hearing, paths, args.spot)
+    problems += spot
     if not problems:  # a record kept while clips fail is not pruned, so a fix and a re-run does not hear the rest again
         hearing.prune({file_sha256(p) for p in paths})
     hearing.save()
     for p in problems:
         print(p)
-    print(f"{len(clips)} clips and {sum(len(v) for v in numbers.values())} number clips, {len(hearing.fresh)} heard now, {len(problems)} problems")
+    print(f"{len(clips)} clips and {sum(len(v) for v in numbers.values())} number clips: {len(paths) - new} read from the record, "
+          f"{new} heard new, {len(hearing.fresh) - new} heard again as a spot check, {len(problems)} problems")
     return 1 if problems else 0
 
 

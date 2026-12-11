@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Join check: say sentences the way Speaker does (their clips back to back with the piece gap) and transcribe each join.
+"""Join check: say sentences the way Speaker does (their clips back to back with the piece gap) and read the words of each join from the hearing record, hearing only a join the record lacks (a new set of clip hashes or gap).
 
 Usage (inside the voice environment), after the engine writes a sample of the sentences it would join:
     MEADOW_WRITE_JOINS=/path/joins.json swift test --package-path Packages/MeadowEngine --filter testWriteJoinSampleWhenAsked
@@ -66,12 +66,13 @@ def main() -> int:
     import mlx.core as mx
     limit_memory(mx, CHECK_MEMORY_MIB)
     hearing = Hearing()
+    held = len(hearing.joins)
     with tempfile.TemporaryDirectory() as tmp:
         differing, broken = check_sample(sample, hearing, tmp=Path(tmp))
     hearing.save()
     for line in differing + broken:
         print(line)
-    print(f"{len(sample)} joined sentences, {len(differing)} word differences, {len(broken)} heard with a break")
+    print(f"{len(sample)} joined sentences, {len(differing)} word differences, {len(broken)} heard with a break; {len(hearing.joins) - held} joins heard new, the rest read from the record")
     return 1 if differing else 0
 
 

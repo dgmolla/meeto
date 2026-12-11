@@ -1,6 +1,6 @@
 """The one place a voice clip is heard: Whisper with greedy decoding, and a committed record of what each file sounded like.
 
-The record (hearing.json) maps a file's SHA-256 to the words Whisper heard in it, under one recogniser and its settings. A file with the same bytes
+The record (hearing.json) maps a file's SHA-256 to the words Whisper heard in it and the file's length in seconds, under one recogniser and its settings. A file with the same bytes
 is never heard again by render.py, check.py or check_joins.py; a changed file has a new hash and is heard once. The record stores the words,
 never a pass or fail, so a change to normalise() or the pace band needs no new hearing. A record made by another recogniser or other settings
 is ignored whole, because its words may differ.
@@ -8,6 +8,7 @@ is ignored whole, because its words may differ.
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 
 RECORD = Path(__file__).resolve().parent / "hearing.json"
@@ -31,6 +32,11 @@ def file_sha256(path) -> str:
     return h.hexdigest()
 
 
+def audio_seconds(path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
+    return float(out.stdout)
+
+
 def join_key(hashes, gap: float, rate: int) -> str:
     """A joined sentence is its clips' hashes in order, the silence between them and the sample rate they are joined at."""
     return hashlib.sha256(f"{gap}|{rate}|{','.join(hashes)}".encode()).hexdigest()
@@ -48,50 +54,66 @@ def load_whisper():
 
 
 class Hearing:
-    def __init__(self, path=RECORD, loader=load_whisper, recogniser: str = RECOGNISER, settings: dict = SETTINGS):
+    def __init__(self, path=RECORD, loader=load_whisper, recogniser: str = RECOGNISER, settings: dict = SETTINGS, measure=audio_seconds):
+        self.measure = measure
         self.path, self.loader, self.recogniser, self.settings = Path(path), loader, recogniser, settings
         self.key = recogniser_key(recogniser, settings)
         self.files, self.joins = {}, {}
-        self.fresh = set()  # hashes the model heard during this run
+        self.fresh = set()  # hashes the model heard during this run, new or as a spot check
+        self.new = set()  # hashes the record lacked, heard and recorded during this run
+        self.dirty = False  # the record holds something the file does not
         self._model = None
         if self.path.exists():
             data = json.loads(self.path.read_text())
             if data.get("recogniser", {}).get("key") == self.key:
                 self.files, self.joins = data.get("files", {}), data.get("joins", {})
 
-    def listen(self, path) -> str:
-        """Hear a file with the model, whatever the record holds."""
+    def _transcribe(self, path) -> str:
         if self._model is None:
             self._model = self.loader()
-        text = self._model.generate(str(path), **self.settings).text.strip()
+        return self._model.generate(str(path), **self.settings).text.strip()
+
+    def listen(self, path) -> str:
+        """Hear a file with the model, whatever the record holds."""
+        text = self._transcribe(path)
         self.fresh.add(file_sha256(path))
         return text
 
-    def hear(self, path) -> str:
-        """The words in a file: from the record when its bytes were heard before, else heard now and recorded."""
+    def entry(self, path) -> dict:
+        """The record's words and length for a file: from the record when its bytes were heard before, else heard and measured now and recorded."""
         sha = file_sha256(path)
         if sha not in self.files:
-            self.files[sha] = self.listen(path)
+            self.files[sha] = {"words": self._transcribe(path), "seconds": round(self.measure(path), 3)}
+            self.fresh.add(sha); self.new.add(sha); self.dirty = True
         return self.files[sha]
+
+    def hear(self, path) -> str:
+        return self.entry(path)["words"]
+
+    def seconds(self, path) -> float:
+        return self.entry(path)["seconds"]
 
     def hear_join(self, key: str, make_wav) -> str:
         """The words in a joined sentence; `make_wav()` returns the path of its audio and is called only when the record has no hearing for the key."""
         if key not in self.joins:
-            if self._model is None:
-                self._model = self.loader()
-            self.joins[key] = self._model.generate(str(make_wav()), **self.settings).text.strip()
+            self.joins[key] = self._transcribe(make_wav())
+            self.dirty = True
         return self.joins[key]
 
     def prune(self, keep_files) -> None:
         """Forget files that no clip has the bytes of any more."""
-        self.files = {k: v for k, v in self.files.items() if k in keep_files}
+        kept = {k: v for k, v in self.files.items() if k in keep_files}
+        self.dirty = self.dirty or len(kept) != len(self.files)
+        self.files = kept
 
     def release(self) -> None:
         self._model = None
 
     def save(self) -> None:
+        if not self.dirty:
+            return
         body = {"recogniser": {"model": self.recogniser, "settings": self.settings, "key": self.key},
                 "files": dict(sorted(self.files.items())), "joins": dict(sorted(self.joins.items()))}
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(body, indent=0, ensure_ascii=False) + "\n")
-        os.replace(tmp, self.path)  # a run stopped mid-write keeps the last whole record
+        os.replace(tmp, self.path); self.dirty = False  # a run stopped mid-write keeps the last whole record

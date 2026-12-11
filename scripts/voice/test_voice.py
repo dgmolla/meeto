@@ -191,7 +191,7 @@ class HearingRecord(unittest.TestCase):
         self.dir.cleanup()
 
     def hearing(self, **kw):
-        return hearing_module.Hearing(self.root / "hearing.json", loader=lambda: self.model, **kw)
+        return hearing_module.Hearing(self.root / "hearing.json", loader=lambda: self.model, measure=lambda p: 1.5, **kw)
 
     def clip(self, name, words):
         (self.root / name).write_bytes(words.encode())
@@ -251,9 +251,8 @@ class HearingRecord(unittest.TestCase):
 
     def test_a_spot_check_that_hears_other_words_than_the_record_is_reported(self):
         a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
-        a.write_bytes(b"Count the dots.")
         h = self.hearing()
-        h.files[hearing_module.file_sha256(a)] = "Count the stars."  # a record that no longer matches what the file sounds like
+        h.files[hearing_module.file_sha256(a)]["words"] = "Count the stars."  # a record that no longer matches what the file sounds like
         problems = check.spot_check(h, [a], 100, FirstFiles)
         self.assertEqual(len(problems), 1); self.assertIn("recorded as 'Count the stars.'", problems[0])
 
@@ -264,9 +263,30 @@ class HearingRecord(unittest.TestCase):
             sf.write(self.root / name, np.full(2400, 0.3, np.float32), 24000)
         sample = [{"sentence": "Plus ten.", "files": ["a.wav", "b.wav"]}]
         key = hearing_module.join_key([hearing_module.file_sha256(self.root / n) for n in ("a.wav", "b.wav")], check_joins.PIECE_GAP, check_joins.RATE)
-        h = self.hearing(); h.joins[key] = "Plus nine."
+        h = self.hearing(); h.joins[key] = "Plus nine."; h.dirty = False
         differing, broken = check_joins.check_sample(sample, h, self.root, self.root)
         self.assertEqual(len(differing), 1); self.assertEqual(broken, []); self.assertEqual(self.model.calls, [])
+
+    def test_a_spot_check_compares_as_a_line_is_judged_so_for_and_four_are_different(self):
+        a = self.clip("a.m4a", "Four."); h = self.hearing(); h.hear(a); h.save()
+        h = self.hearing()
+        h.files[hearing_module.file_sha256(a)]["words"] = "For."  # same_sound would fold these; normalise (and so compare) keeps them apart
+        self.assertEqual(len(check.spot_check(h, [a], 100, FirstFiles)), 1)
+
+    def test_the_record_keeps_each_files_length_so_a_run_measures_only_new_files(self):
+        a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
+        measured = []
+        again = hearing_module.Hearing(self.root / "hearing.json", loader=lambda: self.model, measure=lambda p: measured.append(p) or 9.0)
+        self.assertEqual(again.seconds(a), 1.5); self.assertEqual(measured, [])
+        self.assertEqual(again.new, set())
+
+    def test_the_record_is_written_only_after_something_was_heard(self):
+        a = self.clip("a.m4a", "Count the dots."); h = self.hearing(); h.hear(a); h.save()
+        stamp = (self.root / "hearing.json").stat().st_mtime_ns
+        again = self.hearing(); again.hear(a); again.save()
+        self.assertEqual((self.root / "hearing.json").stat().st_mtime_ns, stamp)
+        again.hear(self.clip("b.m4a", "More dots.")); again.save()
+        self.assertGreater((self.root / "hearing.json").stat().st_mtime_ns, stamp)
 
     def test_the_check_holds_mlx_to_its_declared_memory(self):
         class Mx:
