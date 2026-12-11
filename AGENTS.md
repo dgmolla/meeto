@@ -7,7 +7,7 @@ The repository is `dgmolla/meeto`; the app is called Meadow. Do not rename eithe
 
 - `App/Meadow.xcodeproj`, scheme `Meadow`: the app (`App/Meadow`) and its UI tests (`App/MeadowUITests`). The project uses synchronized folders, so new files under `App/Meadow` need no project edits.
 - `Packages/MeadowEngine`: the portable session engine (problem generators, tutor policy, rewards). Logic that does not need UIKit or SwiftUI belongs here, with tests.
-- `site/`: plain-HTML privacy and support pages for Vercel. The Vercel project's root directory must be `site/`, so `vercel.json` applies and the rest of this private repository is never served.
+- `site/`: plain-HTML landing, privacy and support pages, plus `robots.txt`, `sitemap.xml` and `llms.txt`, for Vercel; a new address or domain changes `sitemap.xml` and `robots.txt` together. The Vercel project's root directory must be `site/`, so `vercel.json` applies and the rest of this private repository is never served.
 - `docs/`: research and product decisions. Read `docs/product/engagement-vs-rigor.md` before changing anything a kid sees.
 - `.claude/skills/`: `apple-design` (Apple HIG review, MIT licence) `screenshots`, and `meadow-release`. Read `apple-design` before UI work, and `meadow-release` before any upload, TestFlight or release question.
 
@@ -33,7 +33,7 @@ These come from the captain and the product docs. They win over generic design a
 - A scroll view keeps its position when its content changes: key the scroll view by the item (`.id(item.id)` with `.transition(.identity)`) so each new question opens at its top.
 - A repeating animation started while a sheet or transition is still moving its view pulls parts of it away from the rest (the bee's wings floated off its body): start a loop only after the view has arrived (`Motion.arrivalWait`).
 - An `.onChange` on a view that the same update rebuilds (a layout swap, a view keyed by the item) never fires, because the rebuilt view starts with the new value: hang state hooks on a view that survives, such as `ItemScreen`'s outer view, and set the state the rebuilt views animate from a main-queue turn later (`DispatchQueue.main.async`), as the Help tap and the honey and hop do: a value set in the same update as the rebuild is already there when the rebuilt view appears, so it snaps.
-- A change to what the app stores, schedules or sends updates `site/privacy.html` in the same change, so the public page stays true.
+- A change to what the app stores, schedules or sends updates `site/privacy.html` in the same change, and `site/index.html` and `site/llms.txt` where they repeat it (no account, no network, data stays on the device), so the public pages stay true. A price decision (#43) updates those two as well.
 - Local and offline only: no network calls, no LLM, no analytics, no third-party SDKs, no new permission prompts. Kids' data stays on the device (COPPA). This holds until the captain decides #39 (backend) and #42 (tutor policy); until then, do not add either.
 - Keep every `accessibilityIdentifier` (for example `homeStart`, `prompt`, `equation`, `streakLabel`) while its element exists. If you must rename one, update the UI tests in the same change and say so.
 
