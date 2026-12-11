@@ -85,6 +85,7 @@ The review-capture tests (`testCapture…ForReview`) skip unless `MEADOW_SCREENS
 - Commit titles read `type(scope): summary` with feat, fix, chore, test, refactor, docs or perf.
 - When a mistake teaches something, add one line to the matching section of this file so the next agent does not repeat it.
 - Name every local notification for a kid in `Reminders.IDs` (MeadowEngine): removing a kid cancels only the names listed there, and launch re-plans only kids still in the book, so a removed kid's stray reminder fired for days.
+- Keep the kid book in `ProfileStore`'s file (MeadowEngine), never in UserDefaults: UserDefaults puts a write on disk only later, and an app reinstalled in that window opened with a removed kid back.
 
 ## Review points
 
