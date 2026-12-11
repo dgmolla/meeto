@@ -92,6 +92,10 @@ def main() -> int:
     clips = manifest.get("clips", {}) if current else {}
     numbers = {t: dict(manifest.get("numbers", {}).get(t, {})) for t in TONES} if current else {t: {} for t in TONES}
     names = dict(manifest.get("names", {})) if current else {}
+    if not current and manifest.get("names") and args.names == "none":
+        # A settings change drops every clip, name clips too; saving now would write an empty names map and leave the name files unused.
+        print("the voice settings changed, so every clip is made again, name clips too: pass --names scripts/voice/names.txt", file=sys.stderr)
+        return 1
     first, _, last = args.numbers.partition("-")
     if args.redo_joins:
         for text in set(read_list(args.pieces)):
