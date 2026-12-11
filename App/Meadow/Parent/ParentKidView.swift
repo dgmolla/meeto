@@ -167,11 +167,7 @@ struct OpenDayControls: View {
 
     private func missButton(_ action: MissAction) -> some View {
         Button(label(action)) {
-            apply { p in
-                if let reminder = p.applyMissAction(action, now: now) {
-                    notifier.schedule(id: "nudge-\(p.id)", at: reminder.fireAt, title: "meadow", body: reminder.text)
-                }
-            }
+            apply { Reminders.applyMissAction(action, to: &$0, notifier: notifier, now: now) }
         }
         .buttonStyle(FlatActionStyle(primary: action == .nudge))
         .roundedFont(17, .heavy).accessibilityIdentifier(id("miss-\(action.rawValue)"))

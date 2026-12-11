@@ -111,7 +111,7 @@ struct GrownUpShell: View {
     /// One removal for the kid's page and Family. A page for this kid may be open in any tab; none may be left showing nothing.
     private func remove(_ removed: ChildProfile) {
         paths = paths.mapValues { $0.filter { $0.kidID != removed.id } }
-        try? book.remove(id: removed.id); onSave()
+        try? Reminders.removeKid(removed.id, from: &book, notifier: notifier); onSave()
     }
 
     private func kid(_ id: String) -> ChildProfile? { book.profiles.first { $0.id == id } }
