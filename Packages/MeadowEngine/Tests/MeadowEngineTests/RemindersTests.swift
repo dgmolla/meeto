@@ -78,9 +78,11 @@ final class RemindersTests: XCTestCase {
     }
 
     func fire(_ id: String) -> Date? { notifier.scheduled[id] }
-    func body(_ kid: ChildProfile, _ day: Int, now: Date) -> String { kid.parentAlertText(now: now, daysAhead: day) }
+    func alertID(_ kid: ChildProfile, _ day: Int) -> String { day == 0 ? "parent-alert-\(kid.id)" : "parent-alert-\(kid.id)-\(day)" }
+    let notDone = "Maya hasn't done today's session yet. Open Grown-ups for what you can do."
+    let twoMisses = "Maya has missed two days in a row. Open Grown-ups for a gentler plan."
 
-    /// MDW-132 piece 4: nobody opens the app, so a week of kid reminders and one alert a day are planned, at the plan's
+    /// Nobody opens the app, so a week of kid reminders and one alert a day are planned, at the plan's
     /// own times, and the second miss uses the gentler wording instead of a third "not done".
     func testAWeekAheadWithOneAlertADayAndTwoMissesWording() throws {
         Reminders.sync(maya, notifier: notifier, now: at(0, 12))
@@ -89,17 +91,19 @@ final class RemindersTests: XCTestCase {
             XCTAssertEqual(fire(d == 0 ? "parent-alert-\(maya.id)" : "parent-alert-\(maya.id)-\(d)"), at(d, 19), "grown-up alert on day \(d)")
         }
         XCTAssertEqual(notifier.scheduled.keys.filter { $0.hasPrefix("parent-alert-\(maya.id)") }.count, 7, "one alert a day")
-        XCTAssertEqual(body(maya, 0, now: at(0, 12)), "Maya hasn't done today's session yet. Open Grown-ups for what you can do.")
-        XCTAssertEqual(body(maya, 1, now: at(0, 12)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
-        XCTAssertEqual(body(maya, 6, now: at(0, 12)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
+        XCTAssertEqual(notifier.bodies[alertID(maya, 0)], notDone)
+        XCTAssertEqual(notifier.bodies[alertID(maya, 1)], twoMisses)
+        XCTAssertEqual(notifier.bodies[alertID(maya, 6)], twoMisses)
     }
 
     /// A finished day is not a miss, so tomorrow's alert is the first "not done" again and the second is the gentle one.
     func testFinishingTodayRestartsTheCountForTheDaysAhead() throws {
         var m = maya!
         _ = m.rewards.finishSession(on: at(0, 16))
-        XCTAssertEqual(body(m, 1, now: at(0, 17)), "Maya hasn't done today's session yet. Open Grown-ups for what you can do.")
-        XCTAssertEqual(body(m, 2, now: at(0, 17)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
+        Reminders.sync(m, notifier: notifier, now: at(0, 17))
+        XCTAssertNil(notifier.bodies[alertID(m, 0)], "today is done, so no alert")
+        XCTAssertEqual(notifier.bodies[alertID(m, 1)], notDone)
+        XCTAssertEqual(notifier.bodies[alertID(m, 2)], twoMisses)
     }
 
     /// Past the deadline nothing is left for today, but tomorrow's alert is still planned; quiet hours hold an alert.

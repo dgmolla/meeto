@@ -11,10 +11,11 @@ public protocol LocalNotifier {
 /// UI tests and screenshots: never asks the system for permission and never schedules anything real.
 public final class SilentNotifier: LocalNotifier {
     public private(set) var scheduled: [String: Date] = [:]
+    public private(set) var bodies: [String: String] = [:]
     public init() {}
     public func requestPermission() {}
-    public func schedule(id: String, at date: Date, title: String, body: String) { scheduled[id] = date }
-    public func cancel(ids: [String]) { ids.forEach { scheduled[$0] = nil } }
+    public func schedule(id: String, at date: Date, title: String, body: String) { scheduled[id] = date; bodies[id] = body }
+    public func cancel(ids: [String]) { ids.forEach { scheduled[$0] = nil; bodies[$0] = nil } }
 }
 
 public enum Reminders {
@@ -62,7 +63,8 @@ public enum Reminders {
     }
 
     /// Re-plans the reminders for one kid from the loop's state: the kid's friendly reminder after school
-    /// (never in quiet hours), and the single alert for the grown-up at the deadline if the day is still open.
+    /// (never in quiet hours), and the grown-up's alert at each day's deadline, one a day, up to a week ahead. Today's
+    /// alert is planned only while today is still open.
     public static func sync(_ profile: ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
         let ids = IDs(kid: profile.id)
         notifier.cancel(ids: ids.kidReminders + ids.parentAlerts)
