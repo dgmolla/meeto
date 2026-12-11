@@ -235,10 +235,20 @@ public extension ChildProfile {
         }
     }
 
+    /// Misses in a row before the deadline `daysAhead` days from now, if nobody opens the app until then: every day from
+    /// today on is a miss unless today is already handled, and a handled today ends the run.
+    fileprivate func missesBeforeAlert(now: Date, daysAhead: Int) -> Int {
+        guard daysAhead > 0 else { return missesEndingYesterday(now: now) }
+        let today = key(now)
+        let todayHandled = rewards.finishedDays.contains(today) || rewards.restDays.contains(today)
+            || loop.resolutions[today] == .moveToTomorrow || loop.resolutions[today] == .restDay
+        return todayHandled ? daysAhead - 1 : daysAhead + missesEndingYesterday(now: now)
+    }
+
     /// The words of the one alert for the grown-up. After a second miss in a row it is the gentler adjustment
     /// wording, never a third "not done" that reads like the first two.
-    func parentAlertText(now: Date) -> String {
-        if missesEndingYesterday(now: now) >= 1 { return "\(nickname) has missed two days in a row. Open Grown-ups for a gentler plan." }
+    func parentAlertText(now: Date, daysAhead: Int = 0) -> String {
+        if missesBeforeAlert(now: now, daysAhead: daysAhead) >= 1 { return "\(nickname) has missed two days in a row. Open Grown-ups for a gentler plan." }
         return "\(nickname) hasn't done today's session yet. Open Grown-ups for what you can do."
     }
 

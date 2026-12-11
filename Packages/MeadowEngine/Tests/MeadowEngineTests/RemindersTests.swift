@@ -46,12 +46,15 @@ final class RemindersTests: XCTestCase {
         XCTAssertEqual(book.profiles.map(\.nickname), ["Leo"], file: file, line: line)
     }
 
-    func kidReminders(_ kid: ChildProfile) -> Set<String> { ["kid-reminder-\(kid.id)-0", "kid-reminder-\(kid.id)-1", "kid-reminder-\(kid.id)-2"] }
+    func kidReminders(_ kid: ChildProfile) -> Set<String> { Set((0..<7).map { "kid-reminder-\(kid.id)-\($0)" }) }
+    func parentAlerts(_ kid: ChildProfile, days: Range<Int> = 0..<7) -> Set<String> {
+        Set(days.map { $0 == 0 ? "parent-alert-\(kid.id)" : "parent-alert-\(kid.id)-\($0)" })
+    }
 
-    /// At noon both days are open: each kid has three days of reminders and the grown-up's alert at 7 PM.
+    /// At noon both days are open: each kid has a week of reminders and a week of grown-up alerts.
     func testRemovingAKidBeforeTheDeadlineCancelsTheirRemindersAndTheGrownUpAlert() throws {
         for kid in [maya!, leo!] { try change(kid, now: at(0, 12)) }
-        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(["parent-alert-\(maya.id)"]))
+        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(parentAlerts(maya)))
     }
 
     /// After 7 PM Maya's day is missed and the grown-up presses Nudge.
@@ -60,7 +63,7 @@ final class RemindersTests: XCTestCase {
         var m = maya!
         Reminders.applyMissAction(.nudge, to: &m, notifier: notifier, now: at(0, 19, 30))
         try change(m, now: at(0, 19, 30))
-        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(["nudge-\(maya.id)"]))
+        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(parentAlerts(maya, days: 1..<7)).union(["nudge-\(maya.id)"]))
     }
 
     /// Maya finishes at 9:30 PM, inside quiet hours, so the grown-up's done note waits for the morning.
@@ -71,6 +74,43 @@ final class RemindersTests: XCTestCase {
         m.recordDoneForParent(sentence: "10 of 12, still working on making 10.", now: at(0, 21, 30))
         Reminders.noteDoneIfNeeded(&m, notifier: notifier, now: at(0, 21, 30))
         try change(m, now: at(0, 21, 30))
-        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(["done-note-\(maya.id)"]))
+        try assertRemovingMayaLeavesNothing(before: kidReminders(maya).union(parentAlerts(maya, days: 1..<7)).union(["done-note-\(maya.id)"]))
+    }
+
+    func fire(_ id: String) -> Date? { notifier.scheduled[id] }
+    func body(_ kid: ChildProfile, _ day: Int, now: Date) -> String { kid.parentAlertText(now: now, daysAhead: day) }
+
+    /// MDW-132 piece 4: nobody opens the app, so a week of kid reminders and one alert a day are planned, at the plan's
+    /// own times, and the second miss uses the gentler wording instead of a third "not done".
+    func testAWeekAheadWithOneAlertADayAndTwoMissesWording() throws {
+        Reminders.sync(maya, notifier: notifier, now: at(0, 12))
+        for d in 0..<7 {
+            XCTAssertEqual(fire("kid-reminder-\(maya.id)-\(d)"), at(d, 15, 30), "kid reminder on day \(d)")
+            XCTAssertEqual(fire(d == 0 ? "parent-alert-\(maya.id)" : "parent-alert-\(maya.id)-\(d)"), at(d, 19), "grown-up alert on day \(d)")
+        }
+        XCTAssertEqual(notifier.scheduled.keys.filter { $0.hasPrefix("parent-alert-\(maya.id)") }.count, 7, "one alert a day")
+        XCTAssertEqual(body(maya, 0, now: at(0, 12)), "Maya hasn't done today's session yet. Open Grown-ups for what you can do.")
+        XCTAssertEqual(body(maya, 1, now: at(0, 12)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
+        XCTAssertEqual(body(maya, 6, now: at(0, 12)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
+    }
+
+    /// A finished day is not a miss, so tomorrow's alert is the first "not done" again and the second is the gentle one.
+    func testFinishingTodayRestartsTheCountForTheDaysAhead() throws {
+        var m = maya!
+        _ = m.rewards.finishSession(on: at(0, 16))
+        XCTAssertEqual(body(m, 1, now: at(0, 17)), "Maya hasn't done today's session yet. Open Grown-ups for what you can do.")
+        XCTAssertEqual(body(m, 2, now: at(0, 17)), "Maya has missed two days in a row. Open Grown-ups for a gentler plan.")
+    }
+
+    /// Past the deadline nothing is left for today, but tomorrow's alert is still planned; quiet hours hold an alert.
+    func testDeadlineInsideQuietHoursIsHeldOnEveryDay() throws {
+        var plan = ParentPlan(); plan.deadline = TimeOfDay(22, 0)
+        var k = maya!; k.saveParentPlan(plan, now: at(0, 10))
+        Reminders.sync(k, notifier: notifier, now: at(0, 12))
+        for d in 0..<7 { XCTAssertEqual(fire(d == 0 ? "parent-alert-\(k.id)" : "parent-alert-\(k.id)-\(d)"), at(d + 1, 7), "day \(d)") }
+        let late = SilentNotifier()
+        Reminders.sync(k, notifier: late, now: at(0, 23))
+        XCTAssertNil(late.scheduled["parent-alert-\(k.id)"])
+        XCTAssertEqual(late.scheduled["parent-alert-\(k.id)-1"], at(2, 7))
     }
 }

@@ -22,21 +22,23 @@ public enum Reminders {
     /// kept as they are: requests an earlier build scheduled are still pending under them.
     struct IDs {
         let kidReminders: [String]
-        let parentAlert: String
+        let parentAlerts: [String]
         let nudge: String
         let doneNote: String
-        var all: [String] { kidReminders + [parentAlert, nudge, doneNote] }
+        var all: [String] { kidReminders + parentAlerts + [nudge, doneNote] }
 
         init(kid id: String) {
             kidReminders = (0..<Reminders.daysAhead).map { "kid-reminder-\(id)-\($0)" }
-            parentAlert = "parent-alert-\(id)"
+            // Day 0 keeps the name earlier builds used.
+            parentAlerts = (0..<Reminders.daysAhead).map { $0 == 0 ? "parent-alert-\(id)" : "parent-alert-\(id)-\($0)" }
             nudge = "nudge-\(id)"
             doneNote = "done-note-\(id)"
         }
     }
 
-    /// How many days of kid reminders are planned ahead.
-    public static let daysAhead = 3
+    /// How many days of kid reminders and grown-up alerts are planned ahead. iOS keeps 64 pending requests per app;
+    /// three kids at 7 + 7 + a nudge and a done note each is 48.
+    public static let daysAhead = 7
 
     /// The quiet note when the day is done: local to this device, once a day, never inside quiet hours.
     public static func noteDoneIfNeeded(_ profile: inout ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
@@ -63,11 +65,11 @@ public enum Reminders {
     /// (never in quiet hours), and the single alert for the grown-up at the deadline if the day is still open.
     public static func sync(_ profile: ChildProfile, notifier: LocalNotifier, now: Date = Date()) {
         let ids = IDs(kid: profile.id)
-        notifier.cancel(ids: ids.kidReminders + [ids.parentAlert])
+        notifier.cancel(ids: ids.kidReminders + ids.parentAlerts)
         guard profile.loop.setUp else { return }
-        // Local notifications fire only if scheduled, so the next few days are scheduled at once and re-planned each
-        // time the app opens. If the app is not opened for longer than that, the reminders stop. That is the limit of
-        // doing this on the device; real push needs the backend decision (issue #39).
+        // Local notifications fire only if scheduled, so the next week is scheduled at once and re-planned each time the
+        // app opens. If the app is not opened for longer than that, the reminders stop. That is the limit of doing this
+        // on the device; real push needs the backend decision (issue #39).
         if let first = profile.nextKidReminder(now: now) {
             for offset in 0..<daysAhead {
                 guard let day = Calendar.current.date(byAdding: .day, value: offset, to: first) else { continue }
@@ -75,9 +77,16 @@ public enum Reminders {
                 notifier.schedule(id: ids.kidReminders[offset], at: when, title: "meadow", body: profile.kidReminderText)
             }
         }
-        if case .waiting(let deadline) = profile.loopStatus(now: now) {
+        // One alert a day at most, each worded for the misses that would precede it if the app stays closed.
+        for offset in 0..<daysAhead {
+            guard let day = Calendar.current.date(byAdding: .day, value: offset, to: now) else { continue }
+            let deadline = profile.loop.plan.deadline.on(day)
+            if offset == 0 {
+                guard case .waiting = profile.loopStatus(now: now) else { continue }
+            }
             // A deadline inside quiet hours is held until quiet hours end, never dropped.
-            notifier.schedule(id: ids.parentAlert, at: profile.loop.plan.outOfQuiet(deadline), title: "meadow", body: profile.parentAlertText(now: now))
+            notifier.schedule(id: ids.parentAlerts[offset], at: profile.loop.plan.outOfQuiet(deadline), title: "meadow",
+                              body: profile.parentAlertText(now: now, daysAhead: offset))
         }
     }
 }
