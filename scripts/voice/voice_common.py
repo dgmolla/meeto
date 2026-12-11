@@ -145,14 +145,14 @@ def name_key(name: str) -> str:
 
 
 def spelling_key(name: str) -> str:
-    """A name by its sound, roughly: the recogniser writes "Aliyah" for "Aaliyah" and "Jaxon" for "Jackson" and nobody can say which is right.
-    Doubled letters, h, j and the common spellings of one sound are folded, so two spellings of one name agree. It is
-    a check on the clip's name, not a proof of its pronunciation."""
+    """A name by its sound, roughly: the recogniser writes "Aliyah" for "Aaliyah" and "Jackson" for "Jaxon" and nobody can say which is right.
+    Doubled letters, a final h and the spellings ph, ck and x are folded; nothing else is, so two different names (Hayden and Aiden, Zara and Sara,
+    Kenji and Kenny) never share a key. It is a check on the clip's name, not a proof of its pronunciation."""
     k = name_key(name)
-    for a, b in (("ph", "f"), ("ck", "k"), ("ch", "k"), ("sh", "s"), ("th", "t"), ("c", "k"), ("q", "k"), ("x", "ks"), ("z", "s"), ("w", "v"), ("y", "i")):
+    for a, b in (("ph", "f"), ("ck", "k"), ("x", "ks")):
         k = k.replace(a, b)
     k = re.sub(r"(.)\1+", r"\1", k)
-    return re.sub(r"[hj]", "", k)
+    return k[:-1] if k.endswith("h") and len(k) > 2 else k
 
 
 def name_clip_matches(heard: str, name: str) -> bool:

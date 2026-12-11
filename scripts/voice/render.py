@@ -66,7 +66,7 @@ def main() -> int:
     ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
     ap.add_argument("--work", default=str(ROOT / ".build/voice"))
     ap.add_argument("--pieces", default=str(Path(__file__).resolve().parent / "pieces.txt"))
-    ap.add_argument("--names", default=str(Path(__file__).resolve().parent / "names.txt"), help="the names to greet (\"Hi, Maya!\"), one per line, or none")
+    ap.add_argument("--names", default="none", help="render the names to greet (\"Hi, Maya!\") in this file, such as scripts/voice/names.txt; none (the default) leaves the name clips as they are. Names that failed every take are tried again each time, so ask for names only when the list or the voice settings changed")
     ap.add_argument("--numbers", default=f"0-{NUMBER_MAX}", help="range of numbers to render, such as 0-999, or none")
     ap.add_argument("--redo-joins", action="store_true",
                     help="drop the template pieces and the numbers in --numbers from the manifest so they are encoded again from the kept takes (after a change to tighten() or the bitrate)")
@@ -221,8 +221,9 @@ def main() -> int:
     keep = set(lines)
     for text in [t for t in clips if t not in keep]:
         (CLIPS / clips[text]["file"]).unlink(missing_ok=True); del clips[text]
-    for key in [k for k in names if k not in listed]:
-        (CLIPS / names[key]["file"]).unlink(missing_ok=True); del names[key]
+    if args.names != "none":
+        for key in [k for k in names if k not in listed]:
+            (CLIPS / names[key]["file"]).unlink(missing_ok=True); del names[key]
     save()
     if failures:
         print("clips with no clean take:", *failures, sep="\n  ")

@@ -74,7 +74,7 @@ struct RootView: View {
         }
         .onAppear {
             Speaker.shared.enabled = !options.silent
-            Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive || options.recordedVoice
+            Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
             book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {

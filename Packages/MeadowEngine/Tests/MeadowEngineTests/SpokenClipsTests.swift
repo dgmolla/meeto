@@ -257,19 +257,25 @@ final class SpokenClipsTests: XCTestCase {
     }
 
     /// The hand-off line of any nickname plays wholly from clips: a listed one by its name clip, any other by "Hi there!".
-    func testTheHandoffLinePlaysFromClipsForListedAndUnlistedNicknames() {
-        let listed = clips.names.keys.sorted().prefix(50)
-        XCTAssertFalse(listed.isEmpty)
-        for key in listed + ["Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
+    func testTheHandoffLinePlaysFromClipsForListedAndUnlistedNicknames() throws {
+        let listed = Array(clips.names.keys.sorted().prefix(50))
+        XCTAssertEqual(listed.count, 50)
+        for key in listed {
             let parts = clips.segments(for: FixedLines.handoff(name: key))
             XCTAssertEqual(parts.count, 3, key)
+            XCTAssertEqual(isClip(parts[0]), clips.names[key]!.file, key)
             XCTAssertFalse(parts.contains { isClip($0) == nil }, key)
-            XCTAssertEqual(isClip(parts[0]), clips.names[SpokenClips.nameKey(key)]?.file ?? clips.file(for: FixedLines.greetingFallback), key)
+        }
+        let hiThere = try XCTUnwrap(clips.clips["Hi there!"]?.file)
+        for nickname in ["Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
+            let parts = clips.segments(for: FixedLines.handoff(name: nickname))
+            XCTAssertEqual(parts.count, 3, nickname)
+            XCTAssertEqual(isClip(parts[0]), hiThere, nickname)
+            XCTAssertFalse(parts.contains { isClip($0) == nil }, nickname)
         }
     }
 
-    func testTheRecordedVoiceIsOnNowThatNumbersAndNamesAreRecorded() {
-        XCTAssertTrue(SpokenClips.recordedVoiceIsLive)
+    func testTheWelcomeLinePlaysFromClipsByDefault() {
         XCTAssertFalse(clips.segments(for: FixedLines.welcome).contains { isClip($0) == nil })
     }
 

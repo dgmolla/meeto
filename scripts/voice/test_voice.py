@@ -177,6 +177,11 @@ class Numbers(unittest.TestCase):
         self.assertFalse(name_clip_matches("Hi!", "Maya"))
         self.assertNotEqual(spelling_key("Liam"), spelling_key("Leo"))
 
+    def test_distinct_names_never_share_a_sound_key(self):
+        for a, b in (("Hayden", "Aiden"), ("Jada", "Ada"), ("Jayla", "Ayla"), ("Harry", "Ari"), ("Helen", "Ellen"), ("Hannah", "Anna"), ("Kenji", "Kenny"),
+                     ("Ewan", "Evan"), ("Zara", "Sara"), ("Shay", "Sai"), ("Alisha", "Alyssa"), ("Elisha", "Eliza")):
+            self.assertNotEqual(spelling_key(a), spelling_key(b), f"{a} and {b}")
+
     def test_name_clips_are_checked_against_the_list_and_a_listed_name_without_a_clip_is_fine(self):
         (Path(self.dir.name) / "m.m4a").write_bytes(b"x"); (Path(self.dir.name) / "z.m4a").write_bytes(b"x")
         heard = {"m.m4a": "Hi, Maya!", "z.m4a": "Hi, Zoe!"}
