@@ -79,7 +79,10 @@ public struct WeeklyReport: Equatable {
         if !practiced.isEmpty { lines.append("Practiced: " + practiced.joined(separator: ", ") + ".") }
         if !passedAlone.isEmpty { lines.append("Done on their own: " + passedAlone.joined(separator: ", ") + ".") }
         if !shaky.isEmpty { lines.append("Needs more practice: " + shaky.joined(separator: ", ") + ".") }
-        if let gain = recheckGain, gain > 0 { lines.append("Re-check: \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start.") }
+        if let gain = recheckGain {
+            lines.append(gain > 0 ? "Re-check: \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start."
+                                  : "Re-check: about the same as at the start. Daily practice is still adding up.")
+        }
         lines.append(next)
         return lines.joined(separator: "\n")
     }

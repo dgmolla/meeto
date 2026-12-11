@@ -58,6 +58,9 @@ final class ReportTests: XCTestCase {
         let text = WeeklyReport(profile: p, graph: g, now: day(0)).shareText
         XCTAssertTrue(text.contains("Re-check: 2 more skills on their own than at the start."), text)
         XCTAssertFalse(text.contains("Maya"))
+        p.recheck = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(0))
+        let flat = WeeklyReport(profile: p, graph: g, now: day(0)).shareText
+        XCTAssertTrue(flat.contains("Re-check: about the same as at the start. Daily practice is still adding up."), flat)
     }
 
     func testTheWeeklyReportOnlyLooksAtTheLastSevenDays() throws {
