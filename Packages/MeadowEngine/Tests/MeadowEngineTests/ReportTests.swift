@@ -33,6 +33,36 @@ final class ReportTests: XCTestCase {
         XCTAssertTrue(r.next.hasPrefix("Next: "))
     }
 
+    /// MDW-132 piece 3: Share the week sends plain text without the nickname.
+    func testTheSharedWeekHoldsTheWeekButNeverTheNickname() throws {
+        let g = try graph()
+        let text = WeeklyReport(profile: profile(), graph: g, now: day(0)).shareText
+        XCTAssertFalse(text.contains("Maya"))
+        XCTAssertEqual(text, """
+            My child's week with Meadow
+            Done on 6 days, 1 rest day.
+            About 11 minutes a day.
+            Practiced: \(["count20", "parts5", "make10"].map { g.skill($0)!.parentName }.joined(separator: ", ")).
+            Done on their own: \(g.skill("parts5")!.parentName).
+            Needs more practice: \(g.skill("make10")!.parentName).
+            \(WeeklyReport(profile: profile(), graph: g, now: day(0)).next)
+            """)
+    }
+
+    func testTheSharedWeekCarriesTheRecheckGainOnceThereIsOne() throws {
+        let g = try graph()
+        var p = profile()
+        p.placement = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(-30))
+        XCTAssertFalse(WeeklyReport(profile: p, graph: g, now: day(0)).shareText.contains("Re-check"))
+        p.recheck = PlacementResult(shown: ["count20", "parts5", "make10"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(0))
+        let text = WeeklyReport(profile: p, graph: g, now: day(0)).shareText
+        XCTAssertTrue(text.contains("Re-check: 2 more skills on their own than at the start."), text)
+        XCTAssertFalse(text.contains("Maya"))
+        p.recheck = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: nil, startedBelowAgeGuess: false, ageGuess: 7, date: day(0))
+        let flat = WeeklyReport(profile: p, graph: g, now: day(0)).shareText
+        XCTAssertTrue(flat.contains("Re-check: about the same as at the start. Daily practice is still adding up."), flat)
+    }
+
     func testTheWeeklyReportOnlyLooksAtTheLastSevenDays() throws {
         var p = profile(); p.sessionLog.append(entry(-9, "add10", minutes: 30, passed: true)); _ = p.rewards.finishSession(on: day(-9))
         let r = WeeklyReport(profile: p, graph: try graph(), now: day(0))

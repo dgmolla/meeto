@@ -22,7 +22,11 @@ struct WeeklyReportView: View {
                 section("Needs more practice", r.shaky.isEmpty ? "Nothing needs more practice right now." : r.shaky.joined(separator: ", "), id: "weeklyShaky")
                 section("This week / next", "\(r.thisWeek) \(r.next)", id: "weeklyNext")
                 WarmNote(header: "Something to praise", text: "\"\(r.praise)\"", id: "weeklyPraise")
-                Text("On this device only. Nothing here is shared.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
+                ShareLink(item: r.shareText, subject: Text("My child's week with Meadow")) {
+                    Label("Share the week", systemImage: "square.and.arrow.up").roundedFont(18, .heavy).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(FlatActionStyle(primary: true)).accessibilityIdentifier("shareWeek")
+                Text("On this device unless you share it. What you share is plain words, with no nickname.").roundedFont(13, .medium).foregroundColor(Theme.muted).accessibilityIdentifier("weeklyFooter")
             }
         } else {
             GrownUpPage(title: "This week", titleID: "weeklyTitle", leading: BarItem(label: "Back", id: "weeklyDone", systemImage: "chevron.left", action: onClose), trailing: nil) { EmptyView() }

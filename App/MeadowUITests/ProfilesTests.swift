@@ -143,6 +143,15 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["rest-Leo"].waitForExistence(timeout: 3), "the pick carries over to the Plan tab")
     }
 
+    /// MDW-132 piece 3: Family's Send feedback is a full-size target that opens the share sheet.
+    func testSendFeedbackOpensTheShareSheetFromAFullSizeTarget() {
+        launch(noProfiles: false, extra: ["-uitest-report"])
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        openTab("Family")
+        TapTarget.assertFullTarget(app.buttons["sendFeedback"], in: app) { UITestShareSheet.opens(app) }
+    }
+
     /// MDW-100 part 4: the Plan tab draws the plan as the day in clock order, and a saved edit moves it.
     func testPlanTabDrawsTheDayAsATimelineAndAnEditAppearsInIt() {
         launch(noProfiles: false, extra: ["-uitest-misses"])   // Maya has the default plan: reminder 3:30 PM, finish by 7 PM, quiet 9 PM to 7 AM

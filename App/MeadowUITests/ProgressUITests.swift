@@ -63,6 +63,13 @@ final class ProgressUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["weekStrip"].exists, "the old strip no longer stacks over the bars")
     }
 
+    /// MDW-132 piece 3: Share the week opens the system share sheet; nothing is sent by the app.
+    func testShareTheWeekOpensTheShareSheet() {
+        launch(["-uitest-report"])
+        app.buttons["openWeekly"].tap()
+        TapTarget.assertFullTarget(app.buttons["shareWeek"], in: app) { UITestShareSheet.opens(app) }
+    }
+
     func testTheWeeklyReportDrawsTheSameBars() {
         launch(["-uitest-report"])
         app.buttons["openWeekly"].tap()
@@ -144,5 +151,12 @@ final class ProgressUITests: XCTestCase {
             XCTAssertGreaterThan(below.frame.minY, above.frame.minY, "rows stack: \(above.label) then \(below.label)")
         }
         XCTAssertLessThanOrEqual(list.frame.maxX, app.frame.maxX)
+    }
+}
+
+/// The system share sheet, which the app only opens; where it goes next is the grown-up's choice.
+enum UITestShareSheet {
+    static func opens(_ app: XCUIApplication) -> Bool {
+        app.otherElements["ActivityListView"].waitForExistence(timeout: 8) || app.buttons["Copy"].waitForExistence(timeout: 3)
     }
 }

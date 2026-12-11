@@ -29,9 +29,12 @@ public struct WeeklyReport: Equatable {
     public let next: String
     /// One specific, effort-based thing for the parent to say. Never about a wrong answer.
     public let praise: String
+    /// Skills done alone at the re-check beyond the first check; nil until a re-check has been done.
+    public let recheckGain: Int?
 
     public init(profile: ChildProfile, graph: SkillGraph, now: Date) {
         name = profile.nickname
+        if let first = profile.placement?.shown.count, let again = profile.recheck?.shown.count { recheckGain = again - first } else { recheckGain = nil }
         week = profile.rewards.week(today: now)
         dayMinutes = DayMinutes.week(profile: profile, now: now)
         let keys = Set(Self.lastSevenDayKeys(now))
@@ -65,6 +68,23 @@ public struct WeeklyReport: Equatable {
         } else {
             praise = "A new week is a fresh start. One short session is all it takes."
         }
+    }
+
+    /// The week as plain text a grown-up can send on. It never holds the nickname: the kid is "my child", so a message
+    /// that leaves the device names nobody. Built from this report's own fields, never from the profile.
+    public var shareText: String {
+        var lines = ["My child's week with Meadow"]
+        lines.append("Done on \(daysDone) \(daysDone == 1 ? "day" : "days")" + (restDays > 0 ? ", \(restDays) rest \(restDays == 1 ? "day" : "days")." : "."))
+        if let m = minutesPerDay { lines.append("About \(m) \(m == 1 ? "minute" : "minutes") a day.") }
+        if !practiced.isEmpty { lines.append("Practiced: " + practiced.joined(separator: ", ") + ".") }
+        if !passedAlone.isEmpty { lines.append("Done on their own: " + passedAlone.joined(separator: ", ") + ".") }
+        if !shaky.isEmpty { lines.append("Needs more practice: " + shaky.joined(separator: ", ") + ".") }
+        if let gain = recheckGain {
+            lines.append(gain > 0 ? "Re-check: \(gain) more \(gain == 1 ? "skill" : "skills") on their own than at the start."
+                                  : "Re-check: about the same as at the start. Daily practice is still adding up.")
+        }
+        lines.append(next)
+        return lines.joined(separator: "\n")
     }
 
     static func lastSevenDayKeys(_ now: Date) -> [String] {
