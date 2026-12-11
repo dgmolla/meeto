@@ -35,7 +35,7 @@ A patient math guide for ages 6 to 8. A short daily session, help instead of red
 ### Keywords (100 characters, comma-separated, no spaces after commas)
 
 ```text keywords
-addition,subtraction,tutor,practice,homework,counting,numbers,arithmetic,learn,elementary,early,ten frame
+addition,subtraction,tutor,practice,homework,counting,numbers,arithmetic,learn,elementary,ten frame
 ```
 
 ### Description (4000 characters)
