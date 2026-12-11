@@ -55,18 +55,18 @@ final class BarEdgeUITests: XCTestCase {
         // the scroll view's own frame runs on under the bar.
         let edge = app.buttons["formSave"].frame.minY - 10, band: CGFloat = 14
         // Moves the page by slow held drags that start above Save (a drag that starts on it never scrolls) until the last
-        // note, which runs to several lines at this size, has its first line's middle just above the edge, so the edge cuts it.
+        // note, which runs to several lines at this size, starts a band or two above the edge, so the edge cuts its first line.
+        // The page ignores about the first 10 pt of a drag (touch slop), so each drag is 10 pt longer than the move it wants.
         let note = scroll.staticTexts["Only a nickname and an age are kept, on this device."]
         XCTAssertTrue(note.exists)
         try XCTSkipIf(note.frame.maxY <= edge, "the whole form fits above Save on this screen, so nothing runs on below its edge")
-        for _ in 0..<4 {
-            let move = note.frame.minY + 15 - (edge - band / 2)
-            if abs(move) < 6 { break }
+        for _ in 0..<6 where !(edge - 3 * band <= note.frame.minY && note.frame.minY <= edge - band) {
+            let move = note.frame.minY - (edge - 2 * band)
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: edge - 20))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -move)), withVelocity: .slow, thenHoldForDuration: 0.5)
+            let distance = move + (move > 0 ? 10 : -10)
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.5)
         }
-        // A taller phone's page ends before the note can be scrolled up to the band: nothing is cut there, so nothing to fade.
-        try XCTSkipIf(note.frame.minY > edge - band, "the page ends before the last note reaches the bottom edge's band on this screen")
+        XCTAssertLessThanOrEqual(note.frame.minY, edge - band, "the note starts a band or more above the page's bottom edge")
         XCTAssertGreaterThan(note.frame.maxY, edge + 8, "the edge cuts the note")
         let shot = app.screenshot()
         XCTContext.runActivity(named: "first-run-form-save-edge") { activity in
