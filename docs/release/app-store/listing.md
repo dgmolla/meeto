@@ -10,6 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple locks the band once a version is approved, so changing it later means a new review.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
+- The word "cheap" stays out of the listing copy; the captain said it is not a good word for selling. The copy leads with patient, daily and kind instead, and can be tried in other words later.
 
 ## Text fields
 
@@ -82,8 +83,8 @@ First release of Meadow. Welcome!
 | Kids Category | Yes, age band 6 to 8 |
 | Price | The captain decides (issue #43). Nothing in the app sells anything, so the first version can be free. |
 | Platforms | iPhone and iPad, iOS 16 or later |
-| Support URL | The support page in `site/` (`/support`), on the Vercel host. Fill in the live address once the project exists. |
-| Privacy policy URL | The privacy page in `site/` (`/privacy`), same host. Required before App Review. |
+| Support URL | https://meadow-site-zeta.vercel.app/support (the `site/` support page, live on the captain's Vercel project) |
+| Privacy policy URL | https://meadow-site-zeta.vercel.app/privacy (required before App Review) |
 | Marketing URL | Leave empty. No landing page yet. |
 | Copyright | The captain's name or company, with the year. |
 | Export compliance | Not using non-exempt encryption. The app already sets `ITSAppUsesNonExemptEncryption` to NO. |
@@ -136,7 +137,7 @@ Kid-facing text and the listing never say test, exam, score or grade as somethin
 
 ## Before the captain submits
 
-1. The privacy and support pages are live on a host, and both URLs are filled in above.
+1. The privacy and support pages stay live at the addresses above. If a custom domain replaces the Vercel address, update both URLs here and in App Store Connect.
 2. An Internal TestFlight build has been tried on a real device.
 3. The Kids Category choice is made knowingly: Apple locks it once a version is approved.
 4. The captain, and no agent, creates the App Store version, attaches a build and presses Submit.
