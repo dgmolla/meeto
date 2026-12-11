@@ -79,6 +79,8 @@ Debug builds accept `-uitest-*` launch arguments (see `App/Meadow/LaunchOptions.
 
 The review-capture tests (`testCapture…ForReview`) skip unless `MEADOW_SCREENSHOT_DIR` is set, so the gate and CI never run them: when a change touches a flow one walks, run them with `TEST_RUNNER_MEADOW_SCREENSHOT_DIR` set as well. The placement one stayed broken unseen after first-run onboarding changed what a launch with no kids opens.
 
+On a grown-up tab page, a UI test that must land an element on screen moves the page with held drags no longer than the distance left, as `ProfilesTests.scrollOnScreen` does: one slow swipe flings, and on an iPhone SE it carried a Plan row past the top of the screen. Count what sits under the floating tab bar as off screen. A sheet over a sheet is the exception: there a slow drag moved the sheet instead of its content, so `TapTarget.bringOnScreen` swipes both ways. Run a test that scrolls on the SE as well as a Pro: the gate and CI never run UI tests.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
