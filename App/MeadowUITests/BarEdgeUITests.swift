@@ -21,12 +21,16 @@ final class BarEdgeUITests: XCTestCase {
         let note = app.staticTexts["kidsFooter"]
         XCTAssertTrue(note.exists, "the Kids footer is on the Family tab")
 
+        // The scroll view runs on under the tab bar, and on iOS 17 a drag that starts on that opaque bar never scrolls the
+        // page, so every drag starts above the bar.
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? min(scroll.frame.maxY, tabBar.frame.minY) : scroll.frame.maxY
         // Slow drags that hold before letting go stop without a flick, so the note's middle lands on the bar's edge.
         func drag(by distance: CGFloat) {
-            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: scroll.frame.maxY - 20))
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: bottom - 20))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.5)
         }
-        let reach = scroll.frame.height - 40
+        let reach = bottom - scroll.frame.minY - 40
         for _ in 0..<15 where note.frame.midY - scroll.frame.minY > reach { drag(by: reach) }
         drag(by: note.frame.midY - scroll.frame.minY)
 
