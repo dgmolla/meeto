@@ -83,7 +83,7 @@ That is why it can be short.
 
 The same "let's see where you are" check, run again after 4 weeks, is the proof of progress shown to the parent.
 It is called a re-check or "let's see how far you've come", never a retest.
-"Fluency gain after 4 weeks, measurable on a placement re-check" is one of the pilot metrics in [success metrics](../research/success-metrics.md).
+"Re-check skill gain after 4 weeks" is one of the pilot metrics in [success metrics](../research/success-metrics.md).
 
 ## What the parent sees
 

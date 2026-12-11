@@ -71,4 +71,6 @@ Report the split of answers, how many families answered, and how many were behin
 ## After the interview
 
 Thank the family, tell them what you will change, and ask whether they will keep using Meadow.
+If 28 days have passed since placement, ask the grown-up to tap "Let's see how far you've come" on the monthly page, and to share the next week.
+If the interview comes earlier, text the family on day 28 with the same ask.
 Delete what they asked you to delete, and everything at the end date promised in [Invite and consent](invite-and-consent.md).
