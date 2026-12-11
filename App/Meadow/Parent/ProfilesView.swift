@@ -44,7 +44,7 @@ struct FamilyTab: View {
                               text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
                               rowID: "voiceHint", textID: "voiceSteps")
             }
-            SettingsGroup(header: "Feedback", footer: "Opens the share sheet with a short note to finish and send yourself. Meadow sends nothing. No nickname is in it.") {
+            SettingsGroup(header: "Feedback", footer: "Opens the share sheet with a short note. You choose where it goes. Meadow sends nothing, and no nickname is in it.") {
                 ShareLink(item: FeedbackNote.text, subject: Text("Meadow feedback")) {
                     HStack(spacing: 12) {
                         Text("Send feedback").roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
