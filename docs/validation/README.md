@@ -39,11 +39,17 @@ Judge each bar once a family reaches that bar's week.
 | Works without an adult | 6 of 8 kids finish a session with no adult helping | The watch tally and later self-report |
 | Still going at week 4 | 40% of started kids | Shared weekly reports |
 | Would miss it | 40% of grown-ups answer "very disappointed" | The fit survey in [Check-ins and interview](check-ins-and-interview.md) |
+| Learning | Re-check gain above zero for 6 of 8 kids who take it | The "Re-check" line in the shared weekly report, or the monthly page |
 | Willing to pay | 20% prepay, only if a paid plan exists | A later paid offer; skip while Meadow is free |
 
 The first and third come from the project's own pilot targets, the 6 of 8 bar from the launch plan, and the prepay bar from the project's paid pilot.
 The "very disappointed" bar is the usual product-fit survey threshold.
 Fewer than 10 answers is a direction, not a number: say so when you report it.
+
+The learning bar counts skills a kid does on their own.
+The app offers the re-check once 28 days have passed since placement, and the gain is the skills passed then minus the skills at the start.
+Read it from the "Re-check" line in the week a family shares after taking it, or ask the grown-up to open the monthly page; count only kids who took it, and report how many did.
+It is a coarse count, not a learning rate: it is not timed, a lucky guess can pass a skill, and the 6 of 8 bar is a first guess to tune in the pilot, like the mastery thresholds.
 
 If a bar is missed, read the calls before changing the product: the cause is often a setup step, not the math.
 
