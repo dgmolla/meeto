@@ -358,7 +358,7 @@ class Recipes(unittest.TestCase):
         finally:
             recipes.FINISH_VERSION = old
         self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "current": 0})
-        self.assertEqual(recipes.estimate(todo)["memory_mib"], 3584)  # only Whisper is loaded
+        self.assertEqual(recipes.estimate(todo)["memory_mib"], 8192)  # a re-finished take the judge rejects makes the next take, so the voice model may load
 
     def test_a_new_clone_recipe_or_reference_clones_again(self):
         state = self.made()
@@ -400,6 +400,7 @@ class Recipes(unittest.TestCase):
             del entry["recipe"]; del entry["seed"]
         self.assertEqual(self.todo((clips, numbers))["current"], 3)
         self.assertEqual(recipes.estimate({"clone": 1, "finish": 1, "hear": 1})["memory_mib"], 8192)
+        self.assertEqual(recipes.estimate({"clone": 0, "finish": 0, "hear": 0})["memory_mib"], 512)
         self.assertIn("declare 8192 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
 
     def test_takes_live_in_the_users_library_not_the_build_folder_and_one_variable_moves_them(self):
@@ -414,8 +415,12 @@ class Recipes(unittest.TestCase):
                 os.environ["MEADOW_VOICE_TAKES"] = old
 
     def test_the_render_script_loads_no_model_itself_so_each_model_runs_in_its_own_process(self):
-        out = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import render; print(any(m.split('.')[0] in ('mlx', 'mlx_audio') for m in sys.modules))"
-                              % str(Path(__file__).resolve().parent)], capture_output=True, text=True)
+        stubs = self.root / "stubs"  # packages that import fine and say so, so a model import in render.py is seen rather than failing on a missing package
+        for package in ("mlx", "mlx_audio"):
+            (stubs / package).mkdir(parents=True)
+            (stubs / package / "__init__.py").write_text(""); (stubs / package / "core.py").write_text("")
+        out = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = [%r, %r]; import render; print(any(m.split('.')[0] in ('mlx', 'mlx_audio') for m in sys.modules))"
+                              % (str(stubs), str(Path(__file__).resolve().parent))], capture_output=True, text=True)
         self.assertEqual(out.stdout.strip(), "False", out.stderr)
 
 
@@ -495,6 +500,16 @@ class RenderRun(unittest.TestCase):
         reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
         self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference)}.wav" for t in (self.LINE, self.OTHER)))
         self.assertEqual({e["take"] for e in clips.values()}, {2})
+
+    def test_a_kept_clip_whose_remade_takes_are_all_rejected_is_a_failure_and_the_run_exits_one(self):
+        self.seed_old_clips(take=2)
+        self.heard_by_file[clip_id(self.LINE) + ".m4a"] = "Count the cats."
+        rc, _ = self.render("--only", self.LINE)
+        self.assertEqual(rc, 1)  # takes 2 to 7 are all heard wrong, as on main, where a clip without a clean take fails the run
+
+    def test_a_clip_kept_at_a_take_the_limit_does_not_allow_is_a_failure_not_a_skip(self):
+        self.seed_old_clips(take=2)
+        self.assertEqual(self.render("--only", self.LINE, "--max-takes", "2")[0], 1)
 
     def test_only_with_a_seed_makes_that_clip_again_and_leaves_the_others_on_their_own_seed(self):
         self.seed_old_clips(take=0)

@@ -213,11 +213,13 @@ def main(argv=None) -> int:
         m4a.unlink(missing_ok=True)
         return False
 
-    pending = todo_jobs
+    pending, failures = todo_jobs, []
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         for r in range(args.max_takes):
-            pending = [j for j in pending if j["t0"] + r < args.max_takes]  # a job that starts at a later take has fewer left
+            dropped = [j for j in pending if j["t0"] + r >= args.max_takes]  # a job that starts at a later take has fewer left; with none left it has no clean take
+            failures += dropped
+            pending = [j for j in pending if j not in dropped]
             if not pending:
                 break
             again = []
@@ -237,7 +239,7 @@ def main(argv=None) -> int:
                 save()
                 print(f"[take {r}: {start + len(batch)}/{len(pending)}]", flush=True)
             pending = again
-    failures = [str(j["key"]) for j in pending]
+    failures = [str(j["key"]) for j in failures + pending]
 
     # Drop clips whose line is no longer spoken, so the app does not ship dead audio.
     keep = set(lines)

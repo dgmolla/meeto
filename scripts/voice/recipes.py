@@ -29,9 +29,8 @@ FINISH_VERSION = 1
 SECONDS_PER_CLONE = 4.0
 SECONDS_PER_FINISH = 0.02
 SECONDS_PER_HEAR = 1.0
-# What to declare in the heavy-run line: the voice model's process (capped at 7 GiB) or Whisper's (capped at 3.5 GiB) never share a process, so the run needs the larger one it uses.
+# What to declare in the heavy-run line: the voice model's process (capped at 7 GiB) and Whisper's (capped at 3.5 GiB) never share a process, so a run needs the larger one it may use.
 CLONE_MEMORY_MIB = 8192
-HEAR_MEMORY_MIB = 3584
 FINISH_MEMORY_MIB = 512
 
 
@@ -155,7 +154,8 @@ def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: st
 
 def estimate(todo: dict) -> dict:
     seconds = todo["clone"] * SECONDS_PER_CLONE + todo["finish"] * SECONDS_PER_FINISH + todo["hear"] * SECONDS_PER_HEAR
-    memory = CLONE_MEMORY_MIB if todo["clone"] else HEAR_MEMORY_MIB if todo["hear"] else FINISH_MEMORY_MIB
+    # A finished take the judge rejects makes the run clone the next one, which no plan can count, so any run that finishes declares the voice model's memory.
+    memory = CLONE_MEMORY_MIB if todo["finish"] else FINISH_MEMORY_MIB
     return {"seconds": seconds, "memory_mib": memory}
 
 
