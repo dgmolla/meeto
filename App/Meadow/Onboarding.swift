@@ -79,7 +79,7 @@ private struct FirstKidForm: View {
                 HStack { backButton; Spacer() }
             }
             .padding(.horizontal, 12)
-            FadingScrollView {
+            FadingScrollView(fadesAtBottom: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Who's playing?").roundedFont(32, .heavy).accessibilityIdentifier("formTitle").padding(.bottom, 6)
                     sectionLabel("Nickname")
