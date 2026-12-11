@@ -1,8 +1,9 @@
 import XCTest
 @testable import MeadowEngine
 
-/// Parts 1 and 2 of the human-voice plan: every sentence Bee says that is fixed text has a recorded clip in the app, and a sentence
-/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips.
+/// Parts 1 to 3 of the human-voice plan: every sentence Bee says that is fixed text has a recorded clip in the app, and a sentence
+/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by a clip for
+/// each listed name or "Hi there!" for a nickname that is not listed.
 final class SpokenClipsTests: XCTestCase {
     private let clips = SpokenClips.bundled
 
@@ -203,6 +204,73 @@ final class SpokenClipsTests: XCTestCase {
                 XCTAssertFalse(parts.contains { if case .text = $0 { return true } else { return false } }, "\(skill.kidName) \(count)")
             }
         }
+    }
+
+    // MARK: Names
+
+    private func isClip(_ segment: SpeechSegment) -> String? { if case .clip(_, let f) = segment { return f } else { return nil } }
+
+    private let stand = SpokenClips(voice: "t", clips: ["Hi there!": .init(file: "there.m4a", seconds: 1), "Let's see where you are.": .init(file: "see.m4a", seconds: 1)],
+                                    names: ["maya": .init(file: "maya.m4a", seconds: 1), "zoe": .init(file: "zoe.m4a", seconds: 1)])
+
+    func testANicknameIsLookedUpByItsLettersWithAccentsAndCaseFolded() {
+        XCTAssertEqual(SpokenClips.nameKey("Maya"), "maya")
+        XCTAssertEqual(SpokenClips.nameKey("  MAYA "), "maya")
+        XCTAssertEqual(SpokenClips.nameKey("Zo\u{EB}"), "zoe")
+        XCTAssertEqual(SpokenClips.nameKey("Mary-Ann"), "maryann")
+        XCTAssertEqual(SpokenClips.nameKey("7 \u{2B50}"), "")
+    }
+
+    func testAListedNicknameIsGreetedByItsClipAndAnyOtherNicknameWithHiThere() {
+        XCTAssertEqual(stand.segments(for: "\(FixedLines.greetingPrefix)Maya! Let's see where you are.", recorded: true).compactMap(isClip),
+                       ["maya.m4a", "see.m4a"])
+        XCTAssertEqual(stand.segments(for: "Hi, MAYA!", recorded: true).compactMap(isClip), ["maya.m4a"])
+        XCTAssertEqual(stand.segments(for: "Hi, Zo\u{EB}!", recorded: true).compactMap(isClip), ["zoe.m4a"])
+        XCTAssertEqual(stand.segments(for: "Hi, Xyzzy!", recorded: true).compactMap(isClip), ["there.m4a"])
+        XCTAssertEqual(stand.segments(for: "Hi, 7!", recorded: true).compactMap(isClip), ["there.m4a"])
+    }
+
+    /// The greeting rule must not turn another sentence into "Hi there!".
+    func testOnlyTheGreetingFallsBackToHiThere() {
+        XCTAssertEqual(stand.segments(for: "Look at Maya!", recorded: true), [.text("Look at Maya!")])
+        XCTAssertEqual(stand.segments(for: "Hi, Maya?", recorded: true), [.text("Hi, Maya?")])
+        XCTAssertEqual(stand.segments(for: "Hi, !", recorded: true), [.text("Hi, !")])
+    }
+
+    func testAGreetingWithNoHiThereClipSendsTheLineToThePhoneVoice() {
+        let noFallback = SpokenClips(voice: "t", clips: [:], names: ["maya": .init(file: "maya.m4a", seconds: 1)])
+        XCTAssertEqual(noFallback.segments(for: "Hi, Xyzzy!", recorded: true), [.text("Hi, Xyzzy!")])
+    }
+
+    func testEveryNameClipIsForAListedNameAndItsFileIsNotEmpty() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/voice/names.txt")
+        let listed = try String(contentsOf: url).split(separator: "\n").map(String.init)
+        let keys = listed.map(SpokenClips.nameKey)
+        XCTAssertEqual(Set(keys).count, listed.count, "two listed names share one lookup key")
+        XCTAssertGreaterThanOrEqual(listed.count, 900, "the list of names read far too few")
+        XCTAssertEqual(clips.names.keys.filter { !keys.contains($0) }.sorted(), [], "a name clip for a name no longer listed; re-run render.py")
+        // A few names fail every take (the recogniser never writes them as listed), so most, not all, have a clip.
+        XCTAssertGreaterThanOrEqual(clips.names.count, listed.count * 8 / 10, "most listed names must have a clip; re-run render.py")
+        let empty = clips.names.filter { (try? FileManager.default.attributesOfItem(atPath: clips.url(forFile: $0.value.file)?.path ?? "")[.size] as? Int) ?? 0 == 0 }
+        XCTAssertEqual(empty.keys.sorted(), [])
+    }
+
+    /// The hand-off line of any nickname plays wholly from clips: a listed one by its name clip, any other by "Hi there!".
+    func testTheHandoffLinePlaysFromClipsForListedAndUnlistedNicknames() {
+        let listed = clips.names.keys.sorted().prefix(50)
+        XCTAssertFalse(listed.isEmpty)
+        for key in listed + ["Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
+            let parts = clips.segments(for: FixedLines.handoff(name: key))
+            XCTAssertEqual(parts.count, 3, key)
+            XCTAssertFalse(parts.contains { isClip($0) == nil }, key)
+            XCTAssertEqual(isClip(parts[0]), clips.names[SpokenClips.nameKey(key)]?.file ?? clips.file(for: FixedLines.greetingFallback), key)
+        }
+    }
+
+    func testTheRecordedVoiceIsOnNowThatNumbersAndNamesAreRecorded() {
+        XCTAssertTrue(SpokenClips.recordedVoiceIsLive)
+        XCTAssertFalse(clips.segments(for: FixedLines.welcome).contains { isClip($0) == nil })
     }
 
     /// Writes what the engine would play for a sample of sentences, for scripts/voice/check_joins.py to join and listen to.

@@ -4,7 +4,7 @@ import Foundation
 struct LaunchOptions {
     var resetProfile = false
     var silent = false
-    /// `-uitest-recorded-voice`: play Bee's clips even while `SpokenClips.recordedVoiceIsLive` is off, to see the player work (UI tests and checks only).
+    /// `-uitest-recorded-voice`: play Bee's clips even if `SpokenClips.recordedVoiceIsLive` is turned off (UI tests and checks only).
     var recordedVoice = false
     var seed: UInt64?
     /// `-uitest-noprofiles`: a reset that leaves no profiles, to test adding the first kid.

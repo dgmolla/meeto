@@ -8,6 +8,7 @@ A clip is kept only when Whisper hears exactly the line's words and its pace lan
 The clone speaks faster than a child can follow, so each take is slowed toward PACE_TARGET (counted with the pause Speaker leaves after a
 sentence) with a pitch-preserving time stretch to no less than MIN_TEMPO of its speed (a deeper stretch smears speech). A take whose words differ, or whose pace is still outside the band after that stretch, is made again, up to eight takes.
 Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, except that one with a number after it is said with a comma added (voice_common.piece_text) so the voice keeps going; it is then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
+Names (scripts/voice/names.txt) are rendered as the sentence "Hi, Maya!" and judged by words, with the name by sound (voice_common.name_clip_matches); one that gets no clean take is left out.
 A line whose clip is already in the manifest is skipped, so a re-run renders only new or reworded lines.
 A take already in the work folder is reused (--fresh renders again); takes are named by the words the voice is asked to say, so changing piece_text makes new takes. Models run on this Mac only; the app ships the clips.
 """
@@ -23,7 +24,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from voice_common import (NUMBER_BITRATE, NUMBER_MAX, SETTINGS_VERSION, TONES, VOICE_NAME, clip_id, ends_lower, in_band, normalise,  # noqa: E402
-                          number_clip_name, number_text, pace_wpm, piece_text, tempo_for)
+                          name_clip_matches, name_key, name_text, number_clip_name, number_text, pace_wpm, piece_text, tempo_for)
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -65,6 +66,7 @@ def main() -> int:
     ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
     ap.add_argument("--work", default=str(ROOT / ".build/voice"))
     ap.add_argument("--pieces", default=str(Path(__file__).resolve().parent / "pieces.txt"))
+    ap.add_argument("--names", default=str(Path(__file__).resolve().parent / "names.txt"), help="the names to greet (\"Hi, Maya!\"), one per line, or none")
     ap.add_argument("--numbers", default=f"0-{NUMBER_MAX}", help="range of numbers to render, such as 0-999, or none")
     ap.add_argument("--redo-joins", action="store_true",
                     help="drop the template pieces and the numbers in --numbers from the manifest so they are encoded again from the kept takes (after a change to tighten() or the bitrate)")
@@ -89,6 +91,7 @@ def main() -> int:
     current = manifest.get("settings") == SETTINGS_VERSION
     clips = manifest.get("clips", {}) if current else {}
     numbers = {t: dict(manifest.get("numbers", {}).get(t, {})) for t in TONES} if current else {t: {} for t in TONES}
+    names = dict(manifest.get("names", {})) if current else {}
     first, _, last = args.numbers.partition("-")
     if args.redo_joins:
         for text in set(read_list(args.pieces)):
@@ -121,7 +124,8 @@ def main() -> int:
 
     def save() -> None:
         body = {"voice": VOICE_NAME, "settings": SETTINGS_VERSION, "clips": dict(sorted(clips.items())),
-                "numbers": {t: dict(sorted(numbers[t].items(), key=lambda kv: int(kv[0]))) for t in TONES}}
+                "numbers": {t: dict(sorted(numbers[t].items(), key=lambda kv: int(kv[0]))) for t in TONES},
+                "names": dict(sorted(names.items()))}
         manifest_path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n")
 
     def duration(m4a: Path) -> float:
@@ -133,6 +137,11 @@ def main() -> int:
     pieces = set(read_list(args.pieces))
     jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in pieces else t, "name": clip_id(t), "take": clip_id(piece_text(t) if t in pieces else t), "join": t in pieces} for t in wanted]
     jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "take": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
+    # A name is a short greeting sentence of its own. The recogniser has no single spelling for a name, so it is judged by name_clip_matches, and a name
+    # that gets no clean take is left out of the manifest: the app greets that nickname with "Hi there!" instead.
+    listed = {} if args.names == "none" else {name_key(n): n for n in reversed(read_list(args.names)) if name_key(n)}
+    jobs += [{"kind": "name", "key": k, "spoken": name_text(n), "name": clip_id(name_text(n)), "take": clip_id(name_text(n)), "join": False, "plain": n}
+             for k, n in sorted(listed.items()) if not (k in names and (CLIPS / names[k]["file"]).exists())]
     print(f"{len(jobs)} clips in all", flush=True)
 
     def clone(batch: list, t: int) -> None:
@@ -155,7 +164,7 @@ def main() -> int:
         again = []
         for j in batch:
             text, name = j["spoken"], j["name"]; raw = work / f"{j['take']}.wav"; m4a = CLIPS / f"{name}.m4a"
-            if j["kind"] == "line":
+            if j["kind"] in ("line", "name"):
                 slow = work / f"{j['take']}.slow.wav"; tempo = tempo_for(text, length(raw))
                 stretch(raw, slow, tempo)
                 if j["join"]:
@@ -165,9 +174,14 @@ def main() -> int:
                 tight = work / f"{j['take']}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
             # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
             r = stt.generate(str(m4a), language="en"); heard = r.text
-            same = normalise(heard) == normalise(text)
+            same = name_clip_matches(heard, j["plain"]) if j["kind"] == "name" else normalise(heard) == normalise(text)
             seconds = duration(m4a)
-            if j["kind"] == "line":
+            if j["kind"] == "name":
+                if same:
+                    names[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t}
+                    print(f"ok   {text}  (heard {heard!r})", flush=True); continue
+                print(f"  take {t} heard {heard!r}: {text}", flush=True)
+            elif j["kind"] == "line":
                 wpm = pace_wpm(text, seconds)
                 if same and in_band(text, wpm):
                     clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm)}
@@ -197,12 +211,18 @@ def main() -> int:
             save()
             print(f"[take {t}: {start + len(batch)}/{len(pending)}]", flush=True)
         pending = again
-    failures = [str(j["key"]) for j in pending]
+    # A name with no clean take is not a failure: it is greeted with "Hi there!". It is listed so a person can see which names that is.
+    unclean = sorted(j["key"] for j in pending if j["kind"] == "name")
+    failures = [str(j["key"]) for j in pending if j["kind"] != "name"]
+    if unclean:
+        print(f"{len(unclean)} names with no clean take (greeted with 'Hi there!'):", ", ".join(unclean), flush=True)
 
     # Drop clips whose line is no longer spoken, so the app does not ship dead audio.
     keep = set(lines)
     for text in [t for t in clips if t not in keep]:
         (CLIPS / clips[text]["file"]).unlink(missing_ok=True); del clips[text]
+    for key in [k for k in names if k not in listed]:
+        (CLIPS / names[key]["file"]).unlink(missing_ok=True); del names[key]
     save()
     if failures:
         print("clips with no clean take:", *failures, sep="\n  ")

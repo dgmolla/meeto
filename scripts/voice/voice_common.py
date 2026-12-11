@@ -130,3 +130,32 @@ SAME_SOUND = {"for": "four", "to": "two", "too": "two", "once": "ones", "ate": "
 def same_sound(text: str) -> str:
     """normalise(text) with same-sound spellings folded, so "ones" heard as "once" or "four" as "for" match while "hundredths" for "hundreds" does not."""
     return " ".join(SAME_SOUND.get(w, w) for w in normalise(text).split())
+
+
+def name_text(name: str) -> str:
+    """What the voice is asked to say for a name: the hand-off greeting, as the app shows it (FixedLines.greetingPrefix)."""
+    return f"Hi, {name}!"
+
+
+def name_key(name: str) -> str:
+    """How the app looks a nickname up (SpokenClips.nameKey): ASCII letters only, lower case, accents folded."""
+    import unicodedata
+    folded = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]", "", folded.lower())
+
+
+def spelling_key(name: str) -> str:
+    """A name by its sound, roughly: the recogniser writes "Aliyah" for "Aaliyah" and "Jaxon" for "Jackson" and nobody can say which is right.
+    Doubled letters, h, j and the common spellings of one sound are folded, so two spellings of one name agree. It is
+    a check on the clip's name, not a proof of its pronunciation."""
+    k = name_key(name)
+    for a, b in (("ph", "f"), ("ck", "k"), ("ch", "k"), ("sh", "s"), ("th", "t"), ("c", "k"), ("q", "k"), ("x", "ks"), ("z", "s"), ("w", "v"), ("y", "i")):
+        k = k.replace(a, b)
+    k = re.sub(r"(.)\1+", r"\1", k)
+    return re.sub(r"[hj]", "", k)
+
+
+def name_clip_matches(heard: str, name: str) -> bool:
+    """Whether the recogniser heard "Hi, <name>!": the greeting word for word, the name by its spelling_key (names have no single spelling)."""
+    words = normalise(heard).split()
+    return len(words) >= 2 and words[0] == "hi" and spelling_key("".join(words[1:])) == spelling_key(name)
