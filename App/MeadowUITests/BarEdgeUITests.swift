@@ -1,6 +1,6 @@
 import XCTest
 
-/// At the largest text size, words scrolled up to a grown-up page's Done bar fade into the page before they reach it.
+/// At the largest text size, words scrolled up to a bar (Done, Back or Cancel) over a scroll view fade into the page before they reach it.
 /// Guards a bug fix: on the Family tab a line of a note showed sliced in half right under Done, because the page's scroll
 /// view cut its text at a plain edge there. The pixels are read from the screen, since the accessibility tree reports the
 /// note whole however the screen cuts it.
@@ -52,7 +52,7 @@ final class BarEdgeUITests: XCTestCase {
         fadesAtTheBarEdge(scroll: scroll, note: app.staticTexts["gateTitle"], picture: "gate-bar-edge")
     }
 
-    /// Scrolls `note` up until its middle sits at the scroll view's top edge, under the bar, and expects it to have faded.
+    /// Scrolls the aimed point of `note` up to the scroll view's top edge, under the bar, or as near as the page scrolls, and expects what reaches the edge to have faded.
     ///
     /// `aim` is how far down the note, from 0 at its top to 1 at its bottom, the edge falls: a note of several lines has gaps
     /// between them, so a title is aimed at its last line's middle. `showsBelow` is how much of the note must still show under
@@ -64,7 +64,7 @@ final class BarEdgeUITests: XCTestCase {
         let tabBar = app.tabBars.firstMatch
         var bottom = tabBar.exists ? min(scroll.frame.maxY, tabBar.frame.minY) : scroll.frame.maxY
         if let above, above.exists { bottom = min(bottom, above.frame.minY) }
-        // Slow drags that hold before letting go stop without a flick, so the note's middle lands on the bar's edge.
+        // Slow drags that hold before letting go stop without a flick, so the aimed point lands on the bar's edge, or as near as the page scrolls.
         func drag(by distance: CGFloat) {
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: bottom - 20))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .slow, thenHoldForDuration: 0.5)
@@ -74,8 +74,8 @@ final class BarEdgeUITests: XCTestCase {
         for _ in 0..<15 where aimed() > reach { drag(by: reach) }
         drag(by: aimed())
 
-        // The band is the top of what the page shows, under the bar. 14 pt is more than the gap between two lines of the
-        // note at this size, so a line cut at the edge always puts its letters in the band.
+        // The band is the top of what the page shows, under the bar. A line cut at the edge puts its letters in the band, so
+        // the aimed point must fall inside a line, or the line's top must reach the band, as `aim` is chosen to make it.
         let edge = scroll.frame.minY, band: CGFloat = 14
         XCTAssertLessThan(note.frame.minY, edge, "the note reaches up under the bar")
         XCTAssertGreaterThan(note.frame.maxY, edge + band + showsBelow, "the note still shows below the band")
