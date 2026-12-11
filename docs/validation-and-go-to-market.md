@@ -81,6 +81,8 @@ Ask about it in the interviews.
 
 ## Validation plan, weeks 1-8
 
+Meadow now launches first and learns from families afterwards; see [Learning from families after launch](validation/README.md). The table below is the earlier pre-launch sketch.
+
 | When | Step | What happens | Pass |
 | --- | --- | --- | --- |
 | Weeks 1-2 | 15-20 parent interviews | Spread across the four personas. Ask what they pay for now, what made them quit, and who enforces practice. | n/a |
