@@ -39,6 +39,7 @@ Call or video-chat, about 10 minutes each; if the grown-up cannot talk, send the
 Write down the number of days and "asks" or "reminded".
 Those two lines feed the pass bars.
 Ask for the weekly summary if they ticked sharing it.
+Once 28 days have passed since placement, ask the grown-up to tap "Let's see how far you've come" on the monthly page, and to share the next week.
 
 ## Week 4 interview (15 minutes, grown-up only)
 

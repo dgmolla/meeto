@@ -39,17 +39,20 @@ Judge each bar once a family reaches that bar's week.
 | Works without an adult | 6 of 8 kids finish a session with no adult helping | The watch tally and later self-report |
 | Still going at week 4 | 40% of started kids | Shared weekly reports |
 | Would miss it | 40% of grown-ups answer "very disappointed" | The fit survey in [Check-ins and interview](check-ins-and-interview.md) |
-| Learning | Re-check gain above zero for 6 of 8 kids who take it | The "Re-check" line in the shared weekly report, or the monthly page |
+| Learning | Re-check gain above zero for 3 in 4 of the kids who take it | The "Re-check" line in the shared weekly report, or the monthly page |
 | Willing to pay | 20% prepay, only if a paid plan exists | A later paid offer; skip while Meadow is free |
 
-The first and third come from the project's own pilot targets, the 6 of 8 bar from the launch plan, and the prepay bar from the project's paid pilot.
+The first and third come from the project's own pilot targets, the "works without an adult" bar from the launch plan, and the prepay bar from the project's paid pilot.
 The "very disappointed" bar is the usual product-fit survey threshold.
 Fewer than 10 answers is a direction, not a number: say so when you report it.
 
-The learning bar counts skills a kid does on their own.
+The learning bar counts skills passed at the re-check beyond those passed at placement.
 The app offers the re-check once 28 days have passed since placement, and the gain is the skills passed then minus the skills at the start.
-Read it from the "Re-check" line in the week a family shares after taking it, or ask the grown-up to open the monthly page; count only kids who took it, and report how many did.
-It is a coarse count, not a learning rate: it is not timed, a lucky guess can pass a skill, and the 6 of 8 bar is a first guess to tune in the pilot, like the mastery thresholds.
+Read it from the "Re-check" line in the week a family shares after taking it, or ask the grown-up to open the monthly page and read the "Same check, run again after 4 weeks" card, not the page's other "skills done on their own" figure; count only kids who took it, and report how many did.
+It is a coarse count, not a learning rate: it is not timed, a lucky guess can pass a skill, and the 3 in 4 share is a first guess to tune in the pilot, like the mastery thresholds.
+Each check starts at the skill for the kid's age guess and climbs only until the first miss, so a behind kid who learned skills below that start can read a gain of zero.
+Report behind kids apart, and ask whether the re-check was run more than once, because each run replaces the last.
+The app's gain can under-read learning (follow-up MDW-162).
 
 If a bar is missed, read the calls before changing the product: the cause is often a setup step, not the math.
 

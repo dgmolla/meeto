@@ -121,7 +121,7 @@ Targets are estimates for a first pilot, not industry benchmarks.
 | Sessions per kid per week | Dosage is the product | 5+ |
 | Week-4 kid retention | Habit formed or not | 40%+ |
 | Parent weekly report open rate | Is the accountability loop alive | 60%+ |
-| Fluency gain after 4 weeks | Proof it works | Measurable on a placement re-check |
+| Re-check skill gain after 4 weeks | Proof it works | The re-check's gain in skills passed; the pilot's learning bar in [validation playbook](validation/README.md) |
 | Trial to paid | Willingness to pay | 10%+ |
 
 More in [success metrics](research/success-metrics.md).
