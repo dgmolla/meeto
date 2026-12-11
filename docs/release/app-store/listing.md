@@ -7,7 +7,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 
 ## Decisions already made
 
-- Kids Category, age band 6 to 8. Apple locks the band once a version is approved, so changing it later means a new review.
+- Kids Category, age band 6 to 8. Apple's help says the Made for Kids choice and its age range cannot be changed once App Review approves the app.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
 - The captain's direction: keep price-led wording out of marketing copy. Use wording like affordable, and try copy variations (see Copy to try). The copy leads with patient, daily and kind instead, and can be tried in other words later.
@@ -35,7 +35,7 @@ A patient math guide for ages 6 to 8. A short daily session, help instead of red
 ### Keywords (100 characters, comma-separated, no spaces after commas)
 
 ```text keywords
-math,kids,addition,subtraction,tutor,practice,homework,counting,daily,first grade,second grade
+addition,subtraction,tutor,practice,homework,counting,numbers,arithmetic,learn,elementary,early,ten frame
 ```
 
 ### Description (4000 characters)
@@ -65,13 +65,7 @@ PRIVATE BY DESIGN
 
 Meadow is made for families who want steady, patient practice at home at an affordable price, without the cost of a tutoring centre. It works best as a daily habit: short, kind and finishable.
 
-Questions or feedback? Use "Send feedback" in the grown-up area.
-```
-
-### What's new, first version (4000 characters)
-
-```text whatsnew
-First release of Meadow. Welcome!
+Questions or feedback? Use "Send feedback" in the grown-up area, or the support page.
 ```
 
 ## Copy to try
@@ -114,6 +108,8 @@ Ten kind minutes of math a day for ages 6 to 8. The guide meets your child where
 
 Answer the questionnaire from what the app does. Every content question is None or No: no violence, no mature or suggestive themes, no horror, no gambling or contests, no unrestricted web access, no user-generated content, no chat, no in-app purchases, no medical content.
 
+The questionnaire also asks the In-App Controls questions. Parental Controls: Yes, because the grown-up area shows progress and sets the daily plan and quiet hours behind the grown-up question. Age Assurance: No, because the app checks no one's age.
+
 The Kids Category choice sets the age band to 6 to 8.
 
 ## Privacy answers
@@ -138,7 +134,7 @@ If a later version adds anything that leaves the device, this table and `site/pr
 
 ## Screenshots plan
 
-The set is already made and lives in this folder. See [README.md](README.md) for the frames, the capture steps and the compose script.
+The set is already made and lives in this folder, with one exception: `ipad-5.png` shows the kid page without its Reports card (the open defect MDW-79), so retake iPad frame 5 after that fix and before upload. See [README.md](README.md) for the frames, the capture steps and the compose script.
 
 | Device | Files | Size |
 | --- | --- | --- |
@@ -151,13 +147,20 @@ Before upload, the captain checks that the build on screen matches the frames (t
 
 No app preview video in the first version.
 
+## Notes for App Review
+
+Paste into the review notes field. The captain submits; no agent does.
+
+> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week and Send feedback sit behind it and open the system share sheet with plain text; a grown-up chooses where it goes, and Meadow does not see it. Reminders are local notifications planned on the device. Meadow makes no network requests and has no analytics, ads or third-party SDKs.
+
 ## Words to avoid
 
-Kid-facing text and the listing never say test, exam, score or grade as something done to a child, and carry no price, award, research claim or other app's name. "First grade" and "second grade" appear only in the keywords, because parents search for them.
+Kid-facing text and the listing never say test, exam, score or grade as something done to a child, and carry no price, award, research claim or other app's name. The keywords carry no grade words either.
 
 ## Before the captain submits
 
-1. The privacy and support pages stay live at the addresses above. If a custom domain replaces the Vercel address, update both URLs here and in App Store Connect.
-2. An Internal TestFlight build has been tried on a real device.
-3. The Kids Category choice is made knowingly: Apple locks it once a version is approved.
-4. The captain, and no agent, creates the App Store version, attaches a build and presses Submit.
+1. A contact address is on the support page and Send feedback reaches it, because App Review guideline 1.5 asks for an easy way to reach the developer, and the description points parents to both. The address is the captain's to give (MDW-151).
+2. The privacy and support pages stay live at the addresses above. If a custom domain replaces the Vercel address, update both URLs here and in App Store Connect.
+3. An Internal TestFlight build has been tried on a real device.
+4. The Kids Category choice is made knowingly: Apple locks it once a version is approved. One open question sits behind it: whether a Kids Category app can also use Family Controls, which the screen-time lock and #40 depend on (see `docs/risks.md`).
+5. The captain, and no agent, creates the App Store version, attaches a build and presses Submit.

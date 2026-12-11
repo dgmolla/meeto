@@ -62,7 +62,7 @@ If App Store Connect answers `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`:
 
 Use this only when the captain submits a build; they own the submission.
 
-> No sign-in required. There are no accounts. All data stays on the device. No analytics, ads, or third-party SDKs.
+The notes live in `docs/release/app-store/listing.md` under Notes for App Review; paste them from there, so there is one copy.
 
 Add no claim the app does not meet. The captain chose the Kids Category (ages 6 to 8); the age rating and privacy answers are drafted in `docs/release/app-store/listing.md` for the captain to enter.
 

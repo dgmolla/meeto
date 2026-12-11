@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 python3 -I - <<'PY'
 import re, sys
 text = open("docs/release/app-store/listing.md", encoding="utf-8").read()
-limits = {"name": 30, "subtitle": 30, "promo": 170, "keywords": 100, "description": 4000, "whatsnew": 4000}
+limits = {"name": 30, "subtitle": 30, "promo": 170, "keywords": 100, "description": 4000}
 bad = 0
 fields = {k: l for k, l in limits.items()}
 for key in re.findall(r"```text (variant-[a-z]+-[a-z0-9]+)\n", text):
