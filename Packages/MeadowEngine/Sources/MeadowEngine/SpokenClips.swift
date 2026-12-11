@@ -56,15 +56,22 @@ public struct SpokenClips: Equatable {
         return files
     }
 
+    /// The clip for a greeting sentence ("Hi, Maya!") that has no clip of its own: every nickname is greeted with "Hi there!". No name clips ship for now,
+    /// and only the hand-off greeting can reach this, so no other sentence is ever changed.
+    func greetingFile(for sentence: String) -> String? {
+        guard sentence.hasPrefix(FixedLines.greetingPrefix), sentence.hasSuffix("!"), sentence.count > FixedLines.greetingPrefix.count + 1 else { return nil }
+        return file(for: FixedLines.greetingFallback)
+    }
+
     /// Where the clip file lives in the app bundle. Nil when the sentence has no clip or the file is not in the bundle.
     public func url(forFile file: String) -> URL? {
         Bundle.module.url(forResource: (file as NSString).deletingPathExtension, withExtension: (file as NSString).pathExtension, subdirectory: Self.folder)
     }
 
     /// Whether Bee's recorded voice is what children hear. The captain chose that Bee takes over all at once, once numbers and
-    /// nicknames are recorded too, so until the parts that add them are in, the clips ship but the phone voice still speaks.
-    /// The part that completes the numbers and names switches this on.
-    public static let recordedVoiceIsLive = false
+    /// nicknames are recorded too. Numbers are in and every nickname has a greeting, so Bee speaks in the recorded voice; a line with any part
+    /// that has no clip is still read whole by the phone voice.
+    public static let recordedVoiceIsLive = true
 
     /// Seconds of silence Speaker leaves after a recorded sentence. The clips' pace is judged with it (SENTENCE_PAUSE in scripts/voice/voice_common.py), so change both together.
     public static let sentencePause = 0.45
@@ -79,6 +86,7 @@ public struct SpokenClips: Equatable {
         let made: [SpeechSegment?] = sentences.map { sentence in
             if let f = file(for: sentence) { return .clip(sentence: sentence, file: f) }
             if let files = pieceFiles(for: sentence) { return .joined(sentence: sentence, files: files) }
+            if let f = greetingFile(for: sentence) { return .clip(sentence: sentence, file: f) }
             return nil
         }
         guard recorded, !made.isEmpty, !made.contains(where: { $0 == nil }) else { return sentences.map(SpeechSegment.text) }

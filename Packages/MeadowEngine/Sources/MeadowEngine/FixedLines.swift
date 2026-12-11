@@ -1,12 +1,19 @@
 import Foundation
 
 /// Every sentence Bee says that does not depend on a number or a nickname. Each has a recorded clip (SpokenClips);
-/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and one with a nickname waits for the names.
+/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and the hand-off greeting with a nickname in it is said by `greetingFallback` (no name has a clip for now).
 public enum FixedLines {
     public static let welcome = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
 
+    /// The start of the hand-off greeting. SpokenClips says `greetingFallback` for it, whatever the nickname: no name clips ship for now.
+    public static let greetingPrefix = "Hi, "
+    public static let greetingFallback = "Hi there!"
+
     /// Said when the phone is handed to the child. The nickname is the only part that changes.
-    public static func handoff(name: String) -> String { "Hi, \(name)! Let's see where you are. There is no wrong way to do it." }
+    public static func handoff(name: String) -> String { "\(greetingPrefix)\(name)! Let's see where you are. There is no wrong way to do it." }
+
+    /// The hand-off screen's title. It stays on screen and is not spoken: Bee speaks only `handoff(name:)`, so every word comes from a clip.
+    public static func handoffTitle(name: String) -> String { "Pass the phone to \(name)" }
 
     /// Said when a day's session opens.
     public static func sessionIntro(skill: String, count: Int) -> String {
@@ -98,6 +105,7 @@ public enum FixedLines {
         var out = Set<String>()
         out.formUnion(fixedSentences(in: welcome))
         out.formUnion(SpeechText.sentences(handoff(name: "@")).filter { !$0.contains("@") })
+        out.insert(greetingFallback)
         out.formUnion(graph.skills.flatMap { fixedSentences(in: sessionIntro(skill: $0.kidName, count: 0)) }.filter { !$0.hasPrefix("0") })
         out.formUnion(graph.skills.map(\.kidName))
         out.formUnion(fixedSentences(in: ScriptedFallbackPolicy.workedExampleLine))
