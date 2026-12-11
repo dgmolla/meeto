@@ -4,7 +4,7 @@
 Usage (inside the voice environment), after the engine writes a sample of the sentences it would join:
     MEADOW_WRITE_JOINS=/path/joins.json swift test --package-path Packages/MeadowEngine --filter testWriteJoinSampleWhenAsked
     python scripts/voice/check_joins.py /path/joins.json
-Exits 1 and names each sentence whose joined clips are not heard as that sentence, which is what a wrong number or a wrong template piece looks like, and each sentence-ending mark heard inside a sentence, which is a join long enough to be heard as a break.
+Exits 1 and names each sentence whose joined clips are not heard as that sentence (a spelling of the same sound, such as "for" for "four", is not a difference), which is what a wrong number or a wrong template piece looks like, and each sentence-ending mark heard inside a sentence, which is a join long enough to be heard as a break.
 The tone of a clip is not heard here: the engine sweep checks which tone each join uses.
 """
 import json
@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from voice_common import PIECE_GAP, normalise, sentence_breaks  # noqa: E402
+from voice_common import PIECE_GAP, same_sound, sentence_breaks  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -53,7 +53,7 @@ def main() -> int:
             wav = Path(tmp) / "join.wav"
             sf.write(wav, join(item["files"]), RATE)
             heard = stt.generate(str(wav), language="en").text.strip()
-            if normalise(heard) != normalise(item["sentence"]):
+            if same_sound(heard) != same_sound(item["sentence"]):
                 differing.append(f"differs: wanted {item['sentence']!r}, heard {heard!r}")
             elif sentence_breaks(heard) > sentence_breaks(item["sentence"]):
                 differing.append(f"broken: {item['sentence']!r} was heard as {heard!r}")

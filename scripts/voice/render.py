@@ -7,9 +7,9 @@ Usage (from the repository root, inside the voice environment; see scripts/voice
 A clip is kept only when Whisper hears exactly the line's words and its pace lands in the band (voice_common.PACE_BAND).
 The clone speaks faster than a child can follow, so each take is slowed toward PACE_TARGET (counted with the pause Speaker leaves after a
 sentence) with a pitch-preserving time stretch to no less than MIN_TEMPO of its speed (a deeper stretch smears speech). A take whose words differ, or whose pace is still outside the band after that stretch, is made again, up to eight takes.
-Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
+Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, except that one with a number after it is said with a comma added (voice_common.piece_text) so the voice keeps going; it is then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
 A line whose clip is already in the manifest is skipped, so a re-run renders only new or reworded lines.
-A take already in the work folder is reused (--fresh renders again). Models run on this Mac only; the app ships the clips.
+A take already in the work folder is reused (--fresh renders again); takes are named by the words the voice is asked to say, so changing piece_text makes new takes. Models run on this Mac only; the app ships the clips.
 """
 import argparse
 import gc
@@ -130,21 +130,21 @@ def main() -> int:
     # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
     # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
     pieces = set(read_list(args.pieces))
-    jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in pieces else t, "name": clip_id(t), "join": t in pieces} for t in wanted]
-    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
+    jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in pieces else t, "name": clip_id(t), "take": clip_id(piece_text(t) if t in pieces else t), "join": t in pieces} for t in wanted]
+    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "take": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
     print(f"{len(jobs)} clips in all", flush=True)
 
     def clone(batch: list, t: int) -> None:
         """One take, number `t`, for each job in the batch that has none yet; reuses take 0 from the work folder unless --fresh."""
         nonlocal sr
-        todo = [j for j in batch if args.fresh or t > 0 or not (work / f"{j['name']}.wav").exists()]
+        todo = [j for j in batch if args.fresh or t > 0 or not (work / f"{j['take']}.wav").exists()]
         if not todo:
             return
         tts = load_model(CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
         for j in todo:
             mx.random.seed(100 + t)
             res = tts.generate(text=j["spoken"], ref_audio=str(ref_audio), ref_text=ref_text, language="English")
-            sf.write(work / f"{j['name']}.wav", trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
+            sf.write(work / f"{j['take']}.wav", trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
         del tts; free()
         print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
 
@@ -153,15 +153,15 @@ def main() -> int:
         stt = load_stt(WHISPER_MODEL)
         again = []
         for j in batch:
-            text, name = j["spoken"], j["name"]; raw = work / f"{name}.wav"; m4a = CLIPS / f"{name}.m4a"
+            text, name = j["spoken"], j["name"]; raw = work / f"{j['take']}.wav"; m4a = CLIPS / f"{name}.m4a"
             if j["kind"] == "line":
-                slow = work / f"{name}.slow.wav"; tempo = tempo_for(text, length(raw))
+                slow = work / f"{j['take']}.slow.wav"; tempo = tempo_for(text, length(raw))
                 stretch(raw, slow, tempo)
                 if j["join"]:
                     tighten(slow, slow)
                 encode(slow, m4a)
             else:
-                tight = work / f"{name}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
+                tight = work / f"{j['take']}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
             # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
             r = stt.generate(str(m4a), language="en"); heard = r.text
             same = normalise(heard) == normalise(text)

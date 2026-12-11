@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
 import render  # noqa: E402
-from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, sentence_breaks, tempo_for  # noqa: E402
+from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -121,6 +121,13 @@ class Numbers(unittest.TestCase):
         self.assertEqual(sentence_breaks("How many tens are in? Three hundred sixty-nine."), 1)
         self.assertEqual(sentence_breaks("Put the places together. One hundred twenty-four is left."), 1)
         self.assertEqual(sentence_breaks("Put the places together: 124 is left."), 1)  # the written line has its own, so a heard one is not more
+
+    def test_spellings_of_one_sound_match_but_another_word_does_not(self):
+        self.assertEqual(same_sound("Once. Ten. Take away. Seven."), same_sound("Ones: 10 take away 7"))
+        self.assertEqual(same_sound("700 for!"), same_sound("704."))
+        self.assertEqual(same_sound("Fill it up too."), same_sound("fill it up to"))
+        self.assertNotEqual(same_sound("How many hundredths are in 41?"), same_sound("How many hundreds are in 41?"))
+        self.assertNotEqual(same_sound("Forty two"), same_sound("Forty four"))
 
     def test_a_piece_before_a_number_keeps_the_voice_going_and_one_that_closes_a_sentence_does_not(self):
         self.assertEqual(piece_text("How many tens are in"), "How many tens are in,")

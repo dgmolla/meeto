@@ -121,3 +121,12 @@ def piece_text(text: str) -> str:
     """What the voice is asked to say for a template piece. A piece that has a number after it (no mark closing it) ends in a comma, so the voice keeps going into the number,
     as number_text does for a number with more words after it; one that closes a sentence keeps its own mark."""
     return text if text[-1] in ".?!:," else text + ","
+
+
+# Words a recogniser may spell another way for the same sound; both sides of a comparison are folded to the first spelling.
+SAME_SOUND = {"for": "four", "to": "two", "too": "two", "once": "ones", "ate": "eight", "won": "one"}
+
+
+def same_sound(text: str) -> str:
+    """normalise(text) with same-sound spellings folded, so "ones" heard as "once" or "four" as "for" match while "hundredths" for "hundreds" does not."""
+    return " ".join(SAME_SOUND.get(w, w) for w in normalise(text).split())
