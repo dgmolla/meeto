@@ -158,17 +158,21 @@ public extension ChildProfile {
         if !loop.setUp { loop.setUp = true; loop.lastReconciledDay = key(addDays(-1, now)) }
     }
 
+    /// A day that is not a miss: a session finished, a rest day, or the plan moved to tomorrow.
+    private func isHandled(_ dayKey: String) -> Bool {
+        rewards.finishedDays.contains(dayKey) || rewards.restDays.contains(dayKey)
+            || loop.resolutions[dayKey] == .moveToTomorrow || loop.resolutions[dayKey] == .restDay
+    }
+
     /// Records yesterday's and earlier days: a day with no session, no rest day and no move is a miss.
     mutating func reconcileLoop(now: Date) {
         guard loop.setUp, let last = loop.lastReconciledDay, let lastDate = Rewards.date(fromDayKey: last) else { return }
-        let finished = Set(rewards.finishedDays), rest = Set(rewards.restDays)
         var day = addDays(1, lastDate)
         let today = key(now)
         var guardCount = 0
         while key(day) != today, day < now, guardCount < 400 {
             let k = key(day)
-            let handled = finished.contains(k) || rest.contains(k) || loop.resolutions[k] == .moveToTomorrow || loop.resolutions[k] == .restDay
-            if !handled, !loop.missedDays.contains(k) { loop.missedDays.append(k) }
+            if !isHandled(k), !loop.missedDays.contains(k) { loop.missedDays.append(k) }
             loop.lastReconciledDay = k
             day = addDays(1, day); guardCount += 1
         }
@@ -235,10 +239,17 @@ public extension ChildProfile {
         }
     }
 
+    /// Misses in a row before the deadline `daysAhead` days from now, if nobody opens the app until then: every day from
+    /// today on is a miss unless today is already handled, and a handled today ends the run.
+    fileprivate func missesBeforeAlert(now: Date, daysAhead: Int) -> Int {
+        guard daysAhead > 0 else { return missesEndingYesterday(now: now) }
+        return isHandled(key(now)) ? daysAhead - 1 : daysAhead + missesEndingYesterday(now: now)
+    }
+
     /// The words of the one alert for the grown-up. After a second miss in a row it is the gentler adjustment
     /// wording, never a third "not done" that reads like the first two.
-    func parentAlertText(now: Date) -> String {
-        if missesEndingYesterday(now: now) >= 1 { return "\(nickname) has missed two days in a row. Open Grown-ups for a gentler plan." }
+    func parentAlertText(now: Date, daysAhead: Int = 0) -> String {
+        if missesBeforeAlert(now: now, daysAhead: daysAhead) >= 1 { return "\(nickname) has missed two days in a row. Open Grown-ups for a gentler plan." }
         return "\(nickname) hasn't done today's session yet. Open Grown-ups for what you can do."
     }
 
@@ -259,8 +270,7 @@ public extension ChildProfile {
     /// otherwise tomorrow, never inside quiet hours. Nil when the loop is not set up.
     func nextKidReminder(now: Date) -> Date? {
         guard loop.setUp else { return nil }
-        let todayOpen = !rewards.finishedDays.contains(key(now)) && !rewards.restDays.contains(key(now))
-            && loop.resolutions[key(now)] != .moveToTomorrow && loop.resolutions[key(now)] != .restDay
+        let todayOpen = !isHandled(key(now))
         var day = now
         if !(todayOpen && loop.plan.reminder.on(now) > now) { day = addDays(1, now) }
         return loop.plan.outOfQuiet(loop.plan.reminder.on(day))
