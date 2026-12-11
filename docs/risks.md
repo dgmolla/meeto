@@ -74,7 +74,7 @@ The whole design is aimed at it:
 - Annual plans.
 
 The pilot target of 40%+ week-4 kid retention is an estimate, not a benchmark.
-If the concierge pilot cannot get kids to 5 days a week for 3 weeks with a human coaching the parents, the app will not do better.
+If families who use Meadow after launch do not reach 5 days a week by week 3 (see [learning from families](validation/README.md)), the app will not do better.
 
 ## Willingness to pay
 
@@ -128,7 +128,7 @@ These follow from the product decisions and are not from the research page.
 | Screen-time lock: ship it or not, and in what form | Apple's answer plus parent interviews. Open. |
 | Kids Category and Family Controls in one app | Ask Apple. |
 | What price budget families will actually pay | Fake-door test, paid pilot. |
-| Whether the parent loop holds without a human coach | Concierge pilot, then TestFlight. |
+| Whether the parent loop holds without a human coach | Post-launch check-ins with TestFlight and App Store families ([playbook](validation/README.md)). |
 | Mastery thresholds (items, accuracy, speed, recall delay) | Tune in the pilot. |
 | Peer or sibling pressure as a driver | Parent interviews. No solid study was found. |
 

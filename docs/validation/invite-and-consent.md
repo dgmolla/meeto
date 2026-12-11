@@ -13,7 +13,7 @@ Replace the bracketed parts; keep the wording plain.
 > What it takes: about 10 to 15 minutes a day for your child, for a month, and four short chats with you.
 > You can stop any time and nothing changes between us.
 >
-> Meadow keeps everything on your phone or iPad. It sends nothing to us. We learn only what you choose to tell us.
+> Meadow keeps everything on your phone or iPad, and the app itself sends nothing to us. Apple shares crash reports with us, and anonymous usage counts if your device allows it. Beyond that we learn only what you choose to tell us.
 >
 > If you are up for it, reply and I will send the details and the form.
 
@@ -26,7 +26,7 @@ Say these aloud or in writing, in this order.
 
 1. What Meadow is, and that it is still being made.
 2. What we ask: daily sessions, four chats, and optionally sharing the weekly summary.
-3. What we keep: your first name, your child's nickname, your answers, and our notes. Nothing else. Meadow itself sends us nothing.
+3. What we keep: your first name, how to reach you, your child's nickname and age, your answers, and our notes. Nothing else. The app itself sends us nothing; Apple shares crash reports and, if your device allows it, anonymous usage counts.
 4. Where it lives: one private sheet, seen only by the people building Meadow, not by anyone else.
 5. How long: until the study ends, then deleted within [30] days unless you ask us to delete sooner.
 6. Your choices: skip any question, share or not share a weekly summary, stop, or ask us to delete everything, at any time and for any reason.
@@ -50,7 +50,7 @@ I am the parent or guardian of: [nickname(s) only] (age [ ]).
 I know I can skip anything, stop at any time, and ask for everything to be
 deleted.
 
-Name: ____________________   Date: ____________
+First name: ____________________   Date: ____________
 Best way to reach me: ____________________
 ```
 
@@ -61,4 +61,4 @@ Record who said yes and which options they ticked before anything else.
 
 - Invite only families in the United States until a lawyer has read the text for other places.
 - Have a lawyer read the consent text before inviting anyone you do not already know.
-- A child under 13 is covered by children's privacy law (COPPA). This study asks nothing of the child and collects nothing from the device, which is why the design above keeps both true.
+- A child under 13 is covered by children's privacy law (COPPA). Keep both true: the child is never asked a question, and nothing is sent from the device by Meadow.

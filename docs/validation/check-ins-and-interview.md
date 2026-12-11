@@ -6,7 +6,7 @@ Write notes in the private sheet, one line per point, using the child's nickname
 ## Watch session (optional, 30 minutes)
 
 Only for families who ticked it. The grown-up sets Meadow up while you time it; the kid does placement and one session.
-Stay quiet. Do not help unless the kid asks the grown-up.
+Stay quiet. The grown-up may help if the kid asks; note when they do.
 
 Tally on a sheet with one row per kid:
 
@@ -26,11 +26,11 @@ Send these as a text, about a minute to answer.
 
 **Day 3**
 
-> How is Meadow going? Did setup go smoothly? Anything that confused you or [nickname]?
+> How is Meadow going? How did setup go? Anything that confused you or [nickname]?
 
 **Day 7**
 
-> Which days did [nickname] do Meadow this week? What did they say about it? Is anything annoying?
+> Which days did [nickname] do Meadow this week? What did they say about it? What, if anything, gets in the way?
 
 **Day 21**
 

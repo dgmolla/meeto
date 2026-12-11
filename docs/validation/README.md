@@ -5,7 +5,7 @@ This playbook is how: who to invite, what to ask them, what counts as a sign of 
 
 Everything here is a hypothesis to test, not a result.
 It is not legal advice; a lawyer should read the consent text before it goes to a family you do not know.
-It replaces the pre-launch kid round that [Validation and go-to-market](../validation-and-go-to-market.md) sketches for weeks 2-4; that page keeps the pricing and channel ideas.
+It replaces the pre-launch validation table in [Validation and go-to-market](../validation-and-go-to-market.md); that page keeps the scope, pricing and channel ideas.
 
 ## The rules this playbook keeps
 
@@ -16,7 +16,7 @@ It replaces the pre-launch kid round that [Validation and go-to-market](../valid
   See [Invite and consent](invite-and-consent.md).
 - Nothing a kid hears or reads says test, exam, score or grade.
   Use "practice" and "check" with kids; the fit survey is for grown-ups only.
-- We keep first names or nicknames only, in one private sheet outside this repository.
+- We keep a grown-up's first name and contact, a child's nickname and age, and notes of what they tell us, in one private sheet outside this repository.
   Never commit a family's details here.
 
 ## Who to invite
@@ -31,7 +31,7 @@ Kids are 6 to 8, matching the App Store listing.
 ## Pass bars
 
 A bar is a sign to act on, not a verdict.
-Judge each at the family level once a family has had three weeks.
+Judge each bar once a family reaches that bar's week.
 
 | Sign | Bar | Where it comes from |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Judge each at the family level once a family has had three weeks.
 | Would miss it | 40% of grown-ups answer "very disappointed" | The fit survey in [Check-ins and interview](check-ins-and-interview.md) |
 | Willing to pay | 20% prepay, only if a paid plan exists | A later paid offer; skip while Meadow is free |
 
-The first three come from the project's own pilot targets.
+The first and third come from the project's own pilot targets, the 6 of 8 bar from the launch plan, and the prepay bar from the project's paid pilot.
 The "very disappointed" bar is the usual product-fit survey threshold.
 Fewer than 10 answers is a direction, not a number: say so when you report it.
 
@@ -61,7 +61,7 @@ Block about two hours.
 5. **Ship it.** Build it as an ordinary small change, to TestFlight families first, then the App Store.
 6. **Close the loop.** Tell the families who asked what changed.
 
-Review the bars monthly, and stop the routine only when a bar holds for a month.
+Review the bars monthly; a bar that has held for a month needs no more work.
 
 ## Files
 
