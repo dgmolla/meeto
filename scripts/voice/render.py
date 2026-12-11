@@ -69,6 +69,7 @@ def main() -> int:
     ap.add_argument("--redo-joins", action="store_true",
                     help="drop the template pieces and the numbers in --numbers from the manifest so they are encoded again from the kept takes (after a change to tighten() or the bitrate)")
     ap.add_argument("--only", nargs="*", help="render just these lines, even when a clip exists")
+    ap.add_argument("--seed", type=int, default=100, help="first random seed of a clip's takes; another one makes another reading of the same words, for a clip heard wrong inside a sentence")
     ap.add_argument("--max-takes", type=int, default=8)
     ap.add_argument("--fresh", action="store_true", help="clone every line again instead of reusing takes in the work folder")
     args = ap.parse_args()
@@ -142,7 +143,7 @@ def main() -> int:
             return
         tts = load_model(CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
         for j in todo:
-            mx.random.seed(100 + t)
+            mx.random.seed(args.seed + t)
             res = tts.generate(text=j["spoken"], ref_audio=str(ref_audio), ref_text=ref_text, language="English")
             sf.write(work / f"{j['take']}.wav", trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
         del tts; free()

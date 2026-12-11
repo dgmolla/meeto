@@ -123,7 +123,7 @@ def piece_text(text: str) -> str:
     return text if text[-1] in ".?!:," else text + ","
 
 
-# Words a recogniser may spell another way for the same sound; both sides of a comparison are folded to the first spelling.
+# Words a recogniser may spell another way for the same sound. Each spelling on the left is replaced by the word on the right, on both sides of a comparison.
 SAME_SOUND = {"for": "four", "to": "two", "too": "two", "once": "ones", "ate": "eight", "won": "one"}
 
 
