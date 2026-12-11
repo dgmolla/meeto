@@ -1,0 +1,149 @@
+{
+"recogniser": {
+"model": "mlx-community/whisper-large-v3-turbo-asr-fp16",
+"settings": {
+"language": "en",
+"temperature": 0.0
+},
+"key": "1ccfe3252ae1bc40"
+},
+"files": {
+"05c780afc72e9219aefc751236ef451312924d6edd04f4f993ccadcbb8f80a31": {
+"words": "Can you count them out loud with me?",
+"seconds": 2.833
+},
+"07953f7711575a04a62be207c3a293a074b8416e50e8c3fedfdd5f23a9429c8e": {
+"words": "Adding to 20",
+"seconds": 1.543
+},
+"0c39d17e538dd86cff9cc278ec2d7190c1cc106c75295bf3e3c4bde3dbfd2f99": {
+"words": "Count only the big flats.",
+"seconds": 2.017
+},
+"13c3e533284ba0f273b4bf27f6b40a9272c53a31dbac6791212343b1b37a3433": {
+"words": "Add the hundreds.",
+"seconds": 1.092
+},
+"14c21b53f2b92becc2adfea1480c24c30c867f9b202cee1e2229299cf236350b": {
+"words": "All counted.",
+"seconds": 1.245
+},
+"1550a0d6d11e4bdc04c92ea824803107415edd10c9a687cf4619443460fd4769": {
+"words": "Are there enough ones to take away?",
+"seconds": 2.55
+},
+"26cbffffd67b1ef285980b7342a914c0178c49b698d94b1972268624b29e7ae7": {
+"words": "Count only the little dots, a dot at a time.",
+"seconds": 3.9
+},
+"2bccc650521206f138f80784bbe340af640715980f593e1042c51b35620f75cf": {
+"words": "Are we adding or taking away?",
+"seconds": 2.254
+},
+"2be036e5872386d937dd43435e5b614a242192a17ead270c20583bed0580ed5a": {
+"words": "Add the tens.",
+"seconds": 1.109
+},
+"2c76fa1ce53e4f6bbd676a68de14030cf57a77620187152858db3b1790651ed5": {
+"words": "Count only the tall sticks a stick at a time.",
+"seconds": 4.1
+},
+"3eb6da502cf733e39e1cf92cccadf0b696e37121159b1aa3b671cae155b2226d": {
+"words": "Count only the dots that are left.",
+"seconds": 2.611
+},
+"3f28033eecf0a061cfff17d895d0d9e22c23a2363084a54a8127a2a448721d7f": {
+"words": "Count only the little dots.",
+"seconds": 2.132
+},
+"40655221ca82c5d132116269078df6752ab8e8fda254915c16e037b5fe848dbf": {
+"words": "Are there enough in each place?",
+"seconds": 2.122
+},
+"436fb191c1469072ef4c2604e1be5736f74aad8e366f6b761dee22b9c6d3cdd2": {
+"words": "Can you count the dots that are left?",
+"seconds": 2.7
+},
+"441b5aec7e40376c9850e4ea502813ec33a4f9ac33e7349b6b641b6562468b0e": {
+"words": "Count each group",
+"seconds": 1.407
+},
+"45d8411a08d8d1d7b7c1d32b3229dc4f57724fad0b2ebee83dbe1ab516980bbb": {
+"words": "Are there enough ones to make a new 10?",
+"seconds": 3.1
+},
+"5207c38b20bb40d4168745bbc8d2be6fc27c511c766b0b040e47c042304eee45": {
+"words": "Adding with a new 10.",
+"seconds": 1.721
+},
+"5530fbcdb817dd2f475cb987e7a2b7673feff04a2d640adda942f8b957f41977": {
+"words": "Count only one place.",
+"seconds": 2.025
+},
+"5f7f146ea4a96c817a35258ada35f8990a21d152d512556f0713abeba139d786": {
+"words": "Count on from?",
+"seconds": 1.097
+},
+"707064dfa1f08d6fdad123c53fe4512e75c9f80e53f8127e824b2f83aa556fe0": {
+"words": "Can you count them all?",
+"seconds": 1.693
+},
+"7977427af89be1060c064e14d7936e5ea99d64fe73c893f1bb4c86690529f2f3": {
+"words": "Are we putting them together or apart?",
+"seconds": 2.674
+},
+"8565b6f329f614129fcc115a0e834e524df407004a07f7f83de4bb45e37dca93": {
+"words": "Are they what is left?",
+"seconds": 1.693
+},
+"8a786bb25a91286d80acee3b1d72d7df406640facbf7de53b09d3a6d77f46f39": {
+"words": "Add the ones.",
+"seconds": 0.935
+},
+"9c10bc70fc7fa85c9ac62b92b99baa23c7fb3fbb5364e2e49bb19ad301d24e79": {
+"words": "Add the dots left over?",
+"seconds": 1.909
+},
+"ab83527751d7ddde1bb05c28e0d64a801b9981ecd4043bbb7a4e39d8d834edf8": {
+"words": "Count only the big flats, a flat at a time!",
+"seconds": 3.9
+},
+"ae3ffb693ef265275c4316e32d968b9368543db9dc5e9c57c9ddd86295c9b412": {
+"words": "Add the ones first.",
+"seconds": 1.513
+},
+"b16073a52a2b016cdd97b86c6592c0e58e065fc6777466db102e38f7c9053b12": {
+"words": "Add",
+"seconds": 0.395
+},
+"b2ec97ded5e8d47261a609a841a940069f628e14191debb97c669a1c0e98d668": {
+"words": "Big adding and taking away.",
+"seconds": 2.132
+},
+"b8936f8fc3e8cd26755c67eff7e186d7604d49741412f1d2d6a3de6a402918eb": {
+"words": "Are we putting together or taking away?",
+"seconds": 2.581
+},
+"bb2dfafe0e8d2611902c3e44c1b172da16b033a893b34a9d0f4afddcdf739dbd": {
+"words": "Can you take the bottom from the top?",
+"seconds": 2.781
+},
+"c1749dfca7e442f610e15c76be076b61684695e5c0a00e1817634698785b3e08": {
+"words": "Can you tap them one at a time?",
+"seconds": 2.833
+},
+"c9937efe3a15a9f2c6f7ec3a004be6852e9e63b94af19c0fb0cc509a3f081c26": {
+"words": "Adding to 10...",
+"seconds": 1.424
+},
+"d2fc802f8a268c214c0005aeb56113007ed89894249031a11e91bc0ee07780ba": {
+"words": "Check the order of your digits.",
+"seconds": 2.122
+},
+"e62ca3141cc1d3152bc4c1706b6a9599c0b4cc060ce96725c3b6c7d8e2e809fb": {
+"words": "adding big numbers",
+"seconds": 1.768
+}
+},
+"joins": {}
+}

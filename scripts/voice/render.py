@@ -124,10 +124,6 @@ def main() -> int:
                 "numbers": {t: dict(sorted(numbers[t].items(), key=lambda kv: int(kv[0]))) for t in TONES}}
         manifest_path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n")
 
-    def duration(m4a: Path) -> float:
-        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(m4a)],
-                                    capture_output=True, text=True, check=True).stdout)
-
     # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
     # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
     pieces = set(read_list(args.pieces))
@@ -165,7 +161,7 @@ def main() -> int:
             # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
             heard = hearing.hear(m4a)
             same = normalise(heard) == normalise(text)
-            seconds = duration(m4a)
+            seconds = hearing.seconds(m4a)
             if j["kind"] == "line":
                 wpm = pace_wpm(text, seconds)
                 if same and in_band(text, wpm):

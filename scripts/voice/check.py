@@ -9,7 +9,6 @@ Exits 1 and names each clip whose words differ or whose pace is outside the band
 import argparse
 import json
 import random
-import subprocess
 import sys
 from pathlib import Path
 
@@ -19,11 +18,6 @@ from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, numbe
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
-
-
-def seconds(path) -> float:
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
-    return float(out.stdout)
 
 
 def compare_numbers(numbers, transcribe):
@@ -45,7 +39,7 @@ def compare_numbers(numbers, transcribe):
     return problems
 
 
-def compare(lines, clips, transcribe, seconds=seconds):
+def compare(lines, clips, transcribe, seconds):
     """Problems found, as strings. `transcribe(path)` returns the text heard in a clip, `seconds(path)` its length."""
     problems = [f"no clip: {t}" for t in lines if t not in clips]
     problems += [f"no line: {t}" for t in clips if t not in set(lines)]
