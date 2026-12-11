@@ -23,7 +23,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from voice_common import (NUMBER_BITRATE, NUMBER_MAX, SETTINGS_VERSION, TONES, VOICE_NAME, clip_id, ends_lower, in_band, normalise,  # noqa: E402
-                          number_clip_name, number_text, pace_wpm, tempo_for)
+                          number_clip_name, number_text, pace_wpm, piece_text, tempo_for)
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
@@ -37,7 +37,7 @@ def stretch(src: Path, dst: Path, tempo: float) -> None:
 
 
 def encode(wav: Path, out: Path, bitrate: str = "48k") -> None:
-    """AAC in an m4a, mono, matched loudness. 48 kbit/s keeps a few hundred sentences, and 24 for the two thousand number clips, well under 20 MB."""
+    """AAC in an m4a, mono, matched loudness. 48 kbit/s keeps a few hundred sentences, and the same for the two thousand number clips, so the voice does not change at a number."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-af", "loudnorm=I=-18:TP=-1.5:LRA=9",
                     "-ar", "24000", "-ac", "1", "-c:a", "aac", "-b:a", bitrate, "-movflags", "+faststart", "-vn", str(out)], check=True)
 
@@ -130,7 +130,7 @@ def main() -> int:
     # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
     # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
     pieces = set(read_list(args.pieces))
-    jobs = [{"kind": "line", "key": t, "spoken": t, "name": clip_id(t), "join": t in pieces} for t in wanted]
+    jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in pieces else t, "name": clip_id(t), "join": t in pieces} for t in wanted]
     jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
     print(f"{len(jobs)} clips in all", flush=True)
 

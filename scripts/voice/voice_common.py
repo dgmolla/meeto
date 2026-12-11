@@ -10,7 +10,7 @@ SETTINGS_VERSION = 4
 # and with it falling (the last thing in a sentence). Speaker joins them to the template pieces with a short gap (SpokenClips.pieceGap).
 NUMBER_MAX = 999
 TONES = ("still", "ending")
-NUMBER_BITRATE = "24k"
+NUMBER_BITRATE = "48k"
 # The silence Speaker leaves between the clips of one joined sentence (SpokenClips.pieceGap); keep the two the same.
 PIECE_GAP = 0.06
 
@@ -115,3 +115,9 @@ def sentence_breaks(text: str) -> int:
     """Marks that end a sentence before the text's own last character, plus colons and semicolons: where a listener heard it pause and stop."""
     body = text.strip()[:-1]
     return sum(body.count(c) for c in ".?!:;")
+
+
+def piece_text(text: str) -> str:
+    """What the voice is asked to say for a template piece. A piece that has a number after it (no mark closing it) ends in a comma, so the voice keeps going into the number,
+    as number_text does for a number with more words after it; one that closes a sentence keeps its own mark."""
+    return text if text[-1] in ".?!:," else text + ","

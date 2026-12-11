@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
 import render  # noqa: E402
-from voice_common import clip_id, normalise, number_clip_name, number_text, sentence_breaks, tempo_for  # noqa: E402
+from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, sentence_breaks, tempo_for  # noqa: E402
 
 
 class Normalise(unittest.TestCase):
@@ -121,6 +121,13 @@ class Numbers(unittest.TestCase):
         self.assertEqual(sentence_breaks("How many tens are in? Three hundred sixty-nine."), 1)
         self.assertEqual(sentence_breaks("Put the places together. One hundred twenty-four is left."), 1)
         self.assertEqual(sentence_breaks("Put the places together: 124 is left."), 1)  # the written line has its own, so a heard one is not more
+
+    def test_a_piece_before_a_number_keeps_the_voice_going_and_one_that_closes_a_sentence_does_not(self):
+        self.assertEqual(piece_text("How many tens are in"), "How many tens are in,")
+        self.assertEqual(piece_text("plus"), "plus,")
+        self.assertEqual(piece_text("Add the ones:"), "Add the ones:")
+        self.assertEqual(piece_text("make how many?"), "make how many?")
+        self.assertEqual(piece_text("are left."), "are left.")
 
     def test_a_clip_for_joining_keeps_a_hair_of_silence_not_the_line_pads(self):
         import numpy as np

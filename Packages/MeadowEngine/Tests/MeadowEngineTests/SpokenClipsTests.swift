@@ -179,6 +179,19 @@ final class SpokenClipsTests: XCTestCase {
         XCTAssertGreaterThan(joined, 50, "the sweep met almost no sentences with numbers")
     }
 
+    /// scripts/voice/voice_common.py piece_text decides a piece's tone from its last character: a piece before a number must not end a sentence, and the last piece must.
+    func testPiecesBeforeANumberDoNotCloseASentenceAndTheLastOneDoes() throws {
+        let graph = try SkillGraph.loadBundled()
+        for sentence in FixedLines.numberSentences(seeds: 0..<150, graph: graph) {
+            let parts = try XCTUnwrap(SpeechText.parts(sentence), sentence)
+            for (i, part) in parts.enumerated() {
+                guard case .words(let text) = part else { continue }
+                let closes = ".?!".contains(text.last!)
+                XCTAssertEqual(closes, i == parts.count - 1, "\(text) in \(sentence)")
+            }
+        }
+    }
+
     func testSeededSweepEveryLineWithNumbersPlaysFromClips() throws { try assertEveryLineIsRecorded(seeds: 0..<150) }
     func testSeededSweepOtherSeedsAlsoPlayFromClips() throws { try assertEveryLineIsRecorded(seeds: 150..<500) }
 
