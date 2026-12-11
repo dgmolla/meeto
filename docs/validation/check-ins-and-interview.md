@@ -39,7 +39,6 @@ Call or video-chat, about 10 minutes each; if the grown-up cannot talk, send the
 Write down the number of days and "asks" or "reminded".
 Those two lines feed the pass bars.
 Ask for the weekly summary if they ticked sharing it.
-Once 28 days have passed since placement, ask the grown-up to tap "Let's see how far you've come" on the monthly page, and to share the next week.
 
 ## Week 4 interview (15 minutes, grown-up only)
 
@@ -72,4 +71,6 @@ Report the split of answers, how many families answered, and how many were behin
 ## After the interview
 
 Thank the family, tell them what you will change, and ask whether they will keep using Meadow.
+If 28 days have passed since placement, ask the grown-up to tap "Let's see how far you've come" on the monthly page, and to share the next week.
+If the interview comes earlier, text the family on day 28 with the same ask.
 Delete what they asked you to delete, and everything at the end date promised in [Invite and consent](invite-and-consent.md).

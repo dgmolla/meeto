@@ -52,7 +52,7 @@ Read it from the "Re-check" line in the week a family shares after taking it, or
 It is a coarse count, not a learning rate: it is not timed, a lucky guess can pass a skill, and the 3 in 4 share is a first guess to tune in the pilot, like the mastery thresholds.
 Each check starts at the skill for the kid's age guess and climbs only until the first miss, so a behind kid who learned skills below that start can read a gain of zero.
 Report behind kids apart, and ask whether the re-check was run more than once, because each run replaces the last.
-The app's gain can under-read learning (follow-up MDW-162).
+Fixing how the app counts the gain for these kids is open work.
 
 If a bar is missed, read the calls before changing the product: the cause is often a setup step, not the math.
 
