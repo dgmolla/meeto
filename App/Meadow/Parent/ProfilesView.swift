@@ -56,7 +56,7 @@ struct FamilyTab: View {
                 .buttonStyle(.plain).accessibilityIdentifier("sendFeedback")
             }
             SettingsGroup(header: "Privacy") {
-                SettingsRow(title: "On this device only", subtitle: "No account. Nothing leaves this device.", id: "privacyNote")
+                SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
             }
         }
         .alert("Remove \(removing?.nickname ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { kid in
