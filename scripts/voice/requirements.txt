@@ -1,6 +1,10 @@
-# The voice environment, pinned: Python 3.12 on Apple silicon. A clone or hear step refuses to run when an installed version differs,
-# because a new mlx-audio or numpy can change how Bee sounds or what Whisper hears, and the take store and hearing record would then mix the two.
-# To move a pin: install the new version, run render.py --plan and check.py, listen to a sample, and change the pin and its recipe (recipes.CLONE_VERSION or hearing.SETTINGS) in the same commit.
+# The voice environment: Python 3.12 on Apple silicon. A clone or hear step refuses to run when an installed version differs from these pins,
+# because a new mlx or mlx-audio can change how Bee sounds or what Whisper hears, and the take store and hearing record would then mix the two.
+# NOTE: no record of the versions that made the shipped clips survives in the repository or in the earlier voice tasks, so these are the newest releases when this file was written,
+# not a copy of the working environment. On the Mac that made the clips, replace them with its `pip freeze` for these four packages before the first real run.
+# To move a pin: install the new version, run render.py --plan and check.py, listen to a sample, and commit the pin with the recipe it affects:
+# a move of mlx or mlx-audio bumps recipes.CLONE_VERSION unless the same 40 numbers sound the same both ways; numpy and soundfile move with no bump.
+mlx==0.32.5
 mlx-audio==0.6.10
 numpy==2.5.5
 soundfile==0.14.0

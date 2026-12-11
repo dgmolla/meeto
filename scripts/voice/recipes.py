@@ -20,6 +20,8 @@ from voice_common import NUMBER_MAX, TONES, clip_id, number_clip_name, number_te
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 # Bump when how a take is cloned changes (model settings, trimming of the raw take), so takes made the old way are not reused.
 CLONE_VERSION = 1
+# The seed a clip's takes start at unless the run is given another; a clip made before the manifest kept its seed was made at this one.
+DEFAULT_SEED = 100
 # Bump when how a take is finished changes (slow-down, cut, loudness, bitrate), so every clip is finished again from its take.
 FINISH_VERSION = 1
 
@@ -90,7 +92,7 @@ def finish_key(job: dict, take_key: str) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
 
 
-def make_jobs(lines, pieces, wanted_lines, numbers) -> list:
+def make_jobs(pieces, wanted_lines, numbers) -> list:
     """Every clip a run may make: a line or template piece (judged by words and pace) and a number in a tone (judged by words alone).
     A piece, and every number, is joined inside a sentence, so it is cut tight."""
     piece_set = set(pieces)
@@ -99,11 +101,6 @@ def make_jobs(lines, pieces, wanted_lines, numbers) -> list:
     jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "join": True}
              for n, tone in numbers]
     return jobs
-
-
-def legacy_take_name(job: dict) -> str:
-    """The file name a raw take had in the build folder before the take store: the words the voice was asked to say."""
-    return job["name"] if job["kind"] == "number" else clip_id(job["spoken"])
 
 
 def number_range(spec: str) -> list:
@@ -120,28 +117,36 @@ def entry_of(job: dict, clips: dict, numbers: dict):
     return numbers.get(tone, {}).get(str(n))
 
 
-def is_current(job: dict, entry, clips_dir: Path, seed: int, reference: str) -> bool:
-    """A clip is up to date when its file exists and its recipe is the one its take and FINISH_VERSION give now.
+def start(entry, seed: int, reseed: bool) -> tuple:
+    """The seed and take a job starts from: its kept clip's own, so a re-finish uses the take that was heard and kept; a new clip, or a run given --seed, starts at take 0 of that seed."""
+    if entry and not reseed:
+        return entry.get("seed", DEFAULT_SEED), entry["take"]
+    return seed, 0
+
+
+def is_current(job: dict, entry, clips_dir: Path, reference: str) -> bool:
+    """A clip is up to date when its file exists and its recipe is the one its own take and FINISH_VERSION give now.
     An entry with no recipe was made by the finish steps in force before recipes: it is current, and the run stamps it."""
     if not entry or not (clips_dir / entry["file"]).exists():
         return False
     if "recipe" not in entry:
         return True
-    return entry["recipe"] == finish_key(job, clone_key(job["spoken"], seed + entry["take"], reference))
+    key = clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference)
+    return entry["recipe"] == finish_key(job, key)
 
 
-def plan(jobs, clips: dict, numbers: dict, clips_dir: Path, store: Path, hearing_files: dict, seed: int, reference: str, force: bool = False) -> dict:
-    """The work a run would do for these jobs, counted without loading a model. `force` (--only) counts every job as needing its finish and hear. A job with no clip is counted at its first take; takes the judge rejects add more."""
-    todo = {"clone": 0, "finish": 0, "hear": 0, "current": 0}
+def todo_jobs(jobs, clips: dict, numbers: dict, clips_dir: Path, reference: str, force: bool) -> list:
+    """The jobs a run makes: every one when forced (--only), else those that are not current."""
+    return [j for j in jobs if force or not is_current(j, entry_of(j, clips, numbers), clips_dir, reference)]
+
+
+def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: str, reseed: bool = False) -> dict:
+    """The work a run would do for the jobs it makes (todo_jobs), counted without loading a model. A job is counted at its first take; takes the judge rejects add more.
+    A finished file's bytes are not known before it is made, so every job is counted as heard."""
+    todo = {"clone": 0, "finish": 0, "hear": 0}
     for job in jobs:
-        entry = entry_of(job, clips, numbers)
-        if not force and is_current(job, entry, clips_dir, seed, reference):
-            todo["current"] += 1
-            if file_sha256(clips_dir / entry["file"]) not in hearing_files:
-                todo["hear"] += 1
-            continue
-        t = entry["take"] if entry else 0
-        if not (store / f"{clone_key(job['spoken'], seed + t, reference)}.wav").exists():
+        job_seed, t = start(entry_of(job, clips, numbers), seed, reseed)
+        if not (store / f"{clone_key(job['spoken'], job_seed + t, reference)}.wav").exists():
             todo["clone"] += 1
         todo["finish"] += 1
         todo["hear"] += 1
@@ -154,11 +159,11 @@ def estimate(todo: dict) -> dict:
     return {"seconds": seconds, "memory_mib": memory}
 
 
-def format_plan(todo: dict, total: int) -> str:
+def format_plan(todo: dict, total: int, current: int) -> str:
     est = estimate(todo)
     minutes = est["seconds"] / 60
     return "\n".join([
-        f"{total} clips: {todo['current']} up to date",
+        f"{total} clips: {current} up to date",
         f"clone  {todo['clone']:5d}  (voice model, about {SECONDS_PER_CLONE:g} s each)",
         f"finish {todo['finish']:5d}  (ffmpeg, about {SECONDS_PER_FINISH:g} s each)",
         f"hear   {todo['hear']:5d}  (Whisper, about {SECONDS_PER_HEAR:g} s each)",

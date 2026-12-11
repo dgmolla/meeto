@@ -316,49 +316,45 @@ class Recipes(unittest.TestCase):
         self.root = Path(self.dir.name)
         self.clips, self.store = self.root / "clips", self.root / "takes"
         self.clips.mkdir(); self.store.mkdir()
-        self.jobs = recipes.make_jobs(["Count the dots.", "Plus"], ["Plus"], ["Count the dots.", "Plus"], [(7, "still")])
+        self.jobs = recipes.make_jobs(["Plus"], ["Count the dots.", "Plus"], [(7, "still")])
 
     def tearDown(self):
         self.dir.cleanup()
 
-    def made(self, reference="r1", seed=100):
+    def made(self, reference="r1", seed=100, take=0):
         """The state after a full run: each job has its take, its finished file and a manifest entry with its recipe."""
-        clips, numbers, files = {}, {"still": {}, "ending": {}}, {}
+        clips, numbers = {}, {"still": {}, "ending": {}}
         for j in self.jobs:
-            key = recipes.clone_key(j["spoken"], seed, reference)
+            key = recipes.clone_key(j["spoken"], seed + take, reference)
             (self.store / f"{key}.wav").write_bytes(b"take")
             (self.clips / f"{j['name']}.m4a").write_bytes(j["name"].encode())
-            entry = {"file": f"{j['name']}.m4a", "take": 0, "recipe": recipes.finish_key(j, key)}
+            entry = {"file": f"{j['name']}.m4a", "take": take, "seed": seed, "recipe": recipes.finish_key(j, key)}
             if j["kind"] == "line":
                 clips[j["key"]] = entry
             else:
                 numbers[j["key"][1]][str(j["key"][0])] = entry
-            files[hearing_module.file_sha256(self.clips / entry["file"])] = {"words": "x", "seconds": 1.0}
-        return clips, numbers, files
+        return clips, numbers
 
-    def plan(self, state, reference="r1", jobs=None):
-        clips, numbers, files = state
-        return recipes.plan(jobs or self.jobs, clips, numbers, self.clips, self.store, files, 100, reference)
+    def todo(self, state, reference="r1", jobs=None, force=False, seed=100, reseed=False):
+        clips, numbers = state
+        run = recipes.todo_jobs(jobs or self.jobs, clips, numbers, self.clips, reference, force)
+        counts = recipes.plan(run, clips, numbers, self.store, seed, reference, reseed)
+        return {**counts, "current": len(jobs or self.jobs) - len(run)}
 
     def test_a_run_with_nothing_changed_has_no_work(self):
-        self.assertEqual(self.plan(self.made()), {"clone": 0, "finish": 0, "hear": 0, "current": 3})
-
-    def test_only_forces_the_finish_and_hear_of_a_current_clip_but_not_a_new_take(self):
-        clips, numbers, files = self.made()
-        todo = recipes.plan(self.jobs[:1], clips, numbers, self.clips, self.store, files, 100, "r1", force=True)
-        self.assertEqual(todo, {"clone": 0, "finish": 1, "hear": 1, "current": 0})
+        self.assertEqual(self.todo(self.made()), {"clone": 0, "finish": 0, "hear": 0, "current": 3})
 
     def test_a_reworded_line_clones_finishes_and_hears_only_itself(self):
         state = self.made()
-        jobs = recipes.make_jobs(["Count the dots.", "Plus"], ["Plus"], ["Count the dots now.", "Plus"], [(7, "still")])
-        self.assertEqual(self.plan(state, jobs=jobs), {"clone": 1, "finish": 1, "hear": 1, "current": 2})
+        jobs = recipes.make_jobs(["Plus"], ["Count the dots now.", "Plus"], [(7, "still")])
+        self.assertEqual(self.todo(state, jobs=jobs), {"clone": 1, "finish": 1, "hear": 1, "current": 2})
 
     def test_a_new_finish_recipe_refinishes_every_clip_from_its_take_without_the_voice_model(self):
         state = self.made()
         old = recipes.FINISH_VERSION
         recipes.FINISH_VERSION = old + 1
         try:
-            todo = self.plan(state)
+            todo = self.todo(state)
         finally:
             recipes.FINISH_VERSION = old
         self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "current": 0})
@@ -366,32 +362,45 @@ class Recipes(unittest.TestCase):
 
     def test_a_new_clone_recipe_or_reference_clones_again(self):
         state = self.made()
-        self.assertEqual(self.plan(state, reference="r2")["clone"], 3)
+        self.assertEqual(self.todo(state, reference="r2")["clone"], 3)
         old = recipes.CLONE_VERSION
         recipes.CLONE_VERSION = old + 1
         try:
-            self.assertEqual(self.plan(state)["clone"], 3)
+            self.assertEqual(self.todo(state)["clone"], 3)
         finally:
             recipes.CLONE_VERSION = old
 
-    def test_a_finished_file_the_record_lacks_is_heard_and_a_take_missing_from_the_store_is_cloned(self):
-        clips, numbers, files = self.made()
-        files.clear()
-        self.assertEqual(self.plan((clips, numbers, files)), {"clone": 0, "finish": 0, "hear": 3, "current": 3})
+    def test_a_kept_clip_is_judged_by_its_own_seed_and_take_not_the_runs_seed(self):
+        state = self.made(seed=100, take=2)
+        self.assertEqual(self.todo(state, seed=300)["current"], 3)  # a run given another seed leaves kept clips as they are
+        old = recipes.FINISH_VERSION
+        recipes.FINISH_VERSION = old + 1
+        try:
+            self.assertEqual(self.todo(state, seed=300)["clone"], 0)  # its take 2 at seed 100 is in the store, so no cloning
+            self.assertEqual(self.todo(state, seed=300, reseed=True)["clone"], 3)  # only --seed asks for another reading
+        finally:
+            recipes.FINISH_VERSION = old
+
+    def test_a_clip_with_no_file_needs_its_take_and_one_that_is_current_does_not(self):
+        state = self.made()
         (self.clips / f"{self.jobs[0]['name']}.m4a").unlink()
-        todo = self.plan((clips, numbers, files))
-        self.assertEqual((todo["clone"], todo["finish"]), (0, 1))  # the take is still in the store: finish it again, no cloning
+        self.assertEqual(self.todo(state)["finish"], 1)  # the take is in the store: finish it again, no cloning
+        self.assertEqual(self.todo(state)["clone"], 0)
         for take in self.store.glob("*.wav"):
             take.unlink()
-        self.assertEqual(self.plan((clips, numbers, files))["clone"], 1)  # clips that are current need their takes no more; the one with no file needs its take
+        self.assertEqual(self.todo(state)["clone"], 1)  # the clips that are current need their takes no more
+
+    def test_only_forces_the_finish_of_a_current_clip_but_not_a_new_take(self):
+        state = self.made()
+        self.assertEqual(self.todo(state, jobs=self.jobs[:1], force=True), {"clone": 0, "finish": 1, "hear": 1, "current": 0})
 
     def test_a_clip_finished_before_recipes_is_current_and_a_plan_that_clones_declares_the_voice_model_memory(self):
-        clips, numbers, files = self.made()
+        clips, numbers = self.made()
         for entry in clips.values():
-            del entry["recipe"]
-        self.assertEqual(self.plan((clips, numbers, files))["current"], 3)
+            del entry["recipe"]; del entry["seed"]
+        self.assertEqual(self.todo((clips, numbers))["current"], 3)
         self.assertEqual(recipes.estimate({"clone": 1, "finish": 1, "hear": 1})["memory_mib"], 8192)
-        self.assertIn("declare 8192 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1, "current": 2}, 3))
+        self.assertIn("declare 8192 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
 
     def test_takes_live_in_the_users_library_not_the_build_folder_and_one_variable_moves_them(self):
         old = os.environ.pop("MEADOW_VOICE_TAKES", None)
@@ -408,6 +417,108 @@ class Recipes(unittest.TestCase):
         out = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import render; print(any(m.split('.')[0] in ('mlx', 'mlx_audio') for m in sys.modules))"
                               % str(Path(__file__).resolve().parent)], capture_output=True, text=True)
         self.assertEqual(out.stdout.strip(), "False", out.stderr)
+
+
+class RenderRun(unittest.TestCase):
+    """render.main end to end with the model steps and ffmpeg stood in for: what it clones, which take it finishes, and what it writes to the manifest."""
+    LINE, OTHER = "Count the dots.", "Tens next."
+
+    def setUp(self):
+        import numpy as np
+        import soundfile as sf
+        self.sf, self.np = sf, np
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.clips, self.store = self.root / "clips", self.root / "takes"
+        self.clips.mkdir(); self.store.mkdir()
+        (self.root / "lines.txt").write_text(f"{self.LINE}\n{self.OTHER}\n")
+        self.heard_by_file = {clip_id(t) + ".m4a": t for t in (self.LINE, self.OTHER)}
+        self.cloned, self.finished_from, self.heard = [], [], []
+        self.saved = {name: getattr(render, name) for name in ("CLIPS", "REFERENCE", "run_stage", "stretch", "tighten", "encode", "Hearing")}
+        render.CLIPS, render.REFERENCE = self.clips, self.root
+        (self.root / "bright-friend.wav").write_bytes(b"ref"); (self.root / "bright-friend.txt").write_text("hi")
+        render.run_stage = self.run_stage
+        render.stretch = lambda src, dst, tempo: self.finished_from.append(Path(src).name) or Path(dst).write_bytes(b"x")
+        render.tighten = lambda src, dst, thr=0.006: Path(dst).write_bytes(b"x")
+        render.encode = lambda wav, out, bitrate="48k": Path(out).write_bytes(Path(out).stem.encode())
+        self.record = self.root / "hearing.json"
+        render.Hearing = lambda: hearing_module.Hearing(self.record, loader=lambda: self, measure=lambda p: 1.0)
+        os.environ["MEADOW_VOICE_TAKES"] = str(self.store)
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(render, name, value)
+        os.environ.pop("MEADOW_VOICE_TAKES", None)
+        self.dir.cleanup()
+
+    def generate(self, path, **settings):  # the Whisper stand-in: it hears what the clip was made to say
+        self.heard.append(Path(path).name)
+        return type("R", (), {"text": self.heard_by_file[Path(path).name]})()
+
+    def run_stage(self, name, payload, tmp):
+        if name == "clone":
+            for j in payload["jobs"]:
+                self.cloned.append((j["spoken"], j["seed"]))
+                self.sf.write(j["out"], self.np.zeros(2400, self.np.float32), 24000)
+        else:
+            hearing = hearing_module.Hearing(self.record, loader=lambda: self, measure=lambda p: 1.0)
+            for path in payload["files"]:
+                hearing.hear(path)
+            hearing.save()
+
+    def render(self, *argv):
+        self.cloned.clear(); self.finished_from.clear()
+        rc = render.main(["--lines", str(self.root / "lines.txt"), "--pieces", str(self.root / "none.txt"), "--numbers", "none", *argv])
+        return rc, json.loads((self.clips / "manifest.json").read_text())["clips"]
+
+    def seed_old_clips(self, take, seed=None):
+        """Clips kept at a later take, as the real manifest has 35 of them, with takes in the store and no recipe yet."""
+        reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        clips = {}
+        for text in (self.LINE, self.OTHER):
+            (self.clips / f"{clip_id(text)}.m4a").write_bytes(clip_id(text).encode())
+            clips[text] = {"file": f"{clip_id(text)}.m4a", "seconds": 1.0, "take": take, "tempo": 1.0, "wpm": 100}
+            self.sf.write(self.store / f"{recipes.clone_key(text, 100 + take, reference)}.wav", self.np.zeros(2400, self.np.float32), 24000)
+        (self.clips / "manifest.json").write_text(json.dumps({"voice": "bright-friend", "clips": clips, "numbers": {}}))
+
+    def test_a_finish_bump_refinishes_the_kept_take_and_clones_nothing(self):
+        self.seed_old_clips(take=2)
+        self.assertEqual(self.render()[0], 0); self.assertEqual(self.cloned, [])  # stamps the old clips as current
+        old = recipes.FINISH_VERSION
+        recipes.FINISH_VERSION = old + 1
+        try:
+            rc, clips = self.render()
+        finally:
+            recipes.FINISH_VERSION = old
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.cloned, [])
+        reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference)}.wav" for t in (self.LINE, self.OTHER)))
+        self.assertEqual({e["take"] for e in clips.values()}, {2})
+
+    def test_only_with_a_seed_makes_that_clip_again_and_leaves_the_others_on_their_own_seed(self):
+        self.seed_old_clips(take=0)
+        rc, clips = self.render("--only", self.LINE, "--seed", "300")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.cloned, [(self.LINE, 300)])
+        self.assertEqual((clips[self.LINE]["seed"], clips[self.OTHER]["seed"]), (300, 100))
+        self.render()
+        self.assertEqual(self.cloned, [])  # the next plain run finds every clip current: no re-cloning, no put-back of the seed-100 reading
+
+    def test_two_writers_of_one_take_use_different_temporary_files_and_leave_one_whole_take(self):
+        names, real = [], tempfile.mkstemp
+        def spy(**kw):
+            fd, path = real(**kw); names.append(path); return fd, path
+        out = self.store / "take.wav"
+        tempfile.mkstemp = spy
+        try:
+            render.write_take(out, self.np.zeros(2400, self.np.float32), 24000)
+            render.write_take(out, self.np.ones(2400, self.np.float32) * 0.1, 24000)
+        finally:
+            tempfile.mkstemp = real
+        self.assertEqual(len(set(names)), 2)
+        self.assertEqual(sorted(p.name for p in self.store.iterdir()), ["take.wav"])
+        self.assertEqual(self.sf.info(out).frames, 2400)
 
 
 class PinnedEnvironment(unittest.TestCase):
