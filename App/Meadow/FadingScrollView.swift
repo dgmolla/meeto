@@ -2,9 +2,10 @@ import SwiftUI
 
 /// A scroll view that sits right under a bar (Done, Back, Cancel). The scroll view cuts what it scrolls at its top edge,
 /// where a large line would otherwise show sliced in half; this fades text into the page before it gets there (HIG, Scroll
-/// views: scroll edge effects). The fade grows in over the first `edgeFade` points of scrolling, so a page at rest is
-/// unchanged. With `fadesAtBottom`, the same fade shows at the bottom edge while more of the page lies below, for a page
-/// that ends over a bar of its own (the first-run form's Save). Drawn by hand rather than with iOS 26's `safeAreaBar`, so every supported iOS looks the same.
+/// views: scroll edge effects). The fade grows in over the first `edgeFade` points of scrolling, so the top of a page at
+/// rest is unchanged. With `fadesAtBottom`, the same fade shows at the bottom edge, at rest too, while more of the page
+/// lies below, for a page that ends over a bar of its own (the first-run form's Save). Drawn by hand rather than with
+/// iOS 26's `safeAreaBar`, so every supported iOS looks the same.
 struct FadingScrollView<Content: View>: View {
     var fadesAtBottom = false
     @ViewBuilder var content: () -> Content

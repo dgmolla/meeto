@@ -51,8 +51,9 @@ final class BarEdgeUITests: XCTestCase {
         FirstRun.passGate(app)
         XCTAssertTrue(app.staticTexts["formTitle"].waitForExistence(timeout: 5))
         let scroll = app.scrollViews.containing(.staticText, identifier: "formTitle").firstMatch
-        // The scroll view's frame runs on under Save, so the page's visible bottom is Save's top edge.
-        let edge = app.buttons["formSave"].frame.minY, band: CGFloat = 14
+        // The page ends at the top of the Save bar, which has 10 pt of padding above the button (Onboarding's safeAreaInset);
+        // the scroll view's own frame runs on under the bar.
+        let edge = app.buttons["formSave"].frame.minY - 10, band: CGFloat = 14
         // Moves the page by slow held drags that start above Save (a drag that starts on it never scrolls) until the last
         // note, which runs to several lines at this size, has its first line's middle just above the edge, so the edge cuts it.
         let note = scroll.staticTexts["Only a nickname and an age are kept, on this device."]
@@ -64,7 +65,7 @@ final class BarEdgeUITests: XCTestCase {
             let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: edge - 20))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -move)), withVelocity: .slow, thenHoldForDuration: 0.5)
         }
-        XCTAssertLessThan(note.frame.minY, edge - 8, "the note reaches down under the page's bottom edge")
+        XCTAssertLessThanOrEqual(note.frame.minY, edge - band, "the note starts a band or more above the page's bottom edge")
         XCTAssertGreaterThan(note.frame.maxY, edge + 8, "the edge cuts the note")
         let shot = app.screenshot()
         XCTContext.runActivity(named: "first-run-form-save-edge") { activity in
@@ -83,6 +84,29 @@ final class BarEdgeUITests: XCTestCase {
         let darkestAtEdge = pixels.darkest(in: CGRect(x: note.frame.minX, y: edge - band, width: note.frame.width, height: band - 1))
         XCTAssertGreaterThan(Int(darkestAtEdge), (Int(ink) + Int(page)) / 2,
                              "the text fades before the Save bar instead of being cut there (ink \(ink), page \(page), at the edge \(darkestAtEdge))")
+    }
+
+    /// With the keyboard up the page above it is short; the bottom fade must not lie over the nickname being typed.
+    func testAtTheLargestTextSizeTheFirstRunFormFieldStaysCrispWhileTyping() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-noprofiles"] + GateLayoutUITests.largestTextSize
+        app.launch()
+        XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 5))
+        app.buttons["welcomeStart"].tap()
+        FirstRun.passGate(app)
+        let field = app.textFields["nicknameField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Leo")
+        let shot = app.screenshot()
+        if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
+            try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/first-run-form-typing.png"))
+        }
+        guard let pixels = ScreenPixels(shot, pointsWide: app.frame.width) else { return XCTFail("the screenshot has no pixels") }
+        let typed = pixels.darkest(in: field.frame.insetBy(dx: 16, dy: 4))
+        XCTAssertLessThan(Int(typed), 90, "the typed nickname is drawn in full ink (darkest \(typed))")
     }
 
     /// The gate scrolls only where it does not fit, so this runs on a small phone and skips on one that shows it whole.
