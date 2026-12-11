@@ -10,6 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple's help says the Made for Kids choice and its age range cannot be changed once App Review approves the app.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
+- The listing leads with convenient, affordable and tailored, as the captain chose. The screenshot frames still lead with the patient guide until they are remade.
 - The captain's direction: never sell Meadow as "cheap". Use wording like "affordable" and try copy variations (see Copy to try).
 
 ## Text fields
@@ -23,13 +24,13 @@ Meadow: Daily Math for Kids
 ### Subtitle (30 characters)
 
 ```text subtitle
-Patient help, 10 minutes a day
+Affordable, tailored math help
 ```
 
 ### Promotional text (170 characters)
 
 ```text promo
-A patient math guide for ages 6 to 8. A short daily session, help instead of red marks, and a plain weekly note for you. No ads, no accounts, works offline.
+Convenient, affordable math help that fits your child, ages 6 to 8. A short daily session at home and a plain weekly note for you. No ads, no accounts.
 ```
 
 ### Keywords (100 characters, comma-separated, no spaces after commas)
@@ -41,7 +42,7 @@ addition,subtraction,tutor,practice,homework,counting,numbers,arithmetic,learn,e
 ### Description (4000 characters)
 
 ```text description
-Meadow is a patient math guide for children aged 6 to 8. One short session a day, about 10 minutes, with a clear end. When it is done, it is done.
+Meadow is convenient, affordable, tailored math help for children aged 6 to 8. One short session a day at home, about 10 minutes, with a clear end. When it is done, it is done.
 
 Meadow starts where your child is, not where their school year says they should be. It begins with a few friendly questions to find the right level, then goes one small step at a time: counting, adding and subtracting, and making 10. A new step opens only when your child can do the last one on their own.
 
@@ -71,6 +72,10 @@ Questions or feedback? Use "Send feedback" in the grown-up area, or the support 
 ## Copy to try
 
 Alternates for the two short fields that search shows. Each is counted by the same script. The captain picks one, or the first release uses the fields above and a later version swaps one in.
+
+```text variant-subtitle-c
+Patient help, 10 minutes a day
+```
 
 ```text variant-subtitle-a
 Affordable math help at home
@@ -141,7 +146,7 @@ The set is already made and lives in this folder, with one exception: `ipad-5.pn
 | iPhone 6.9 inch | `iphone-1.png` to `iphone-8.png` | 1320 x 2868 |
 | iPad 13 inch | `ipad-1.png` to `ipad-8.png` | 2064 x 2752 |
 
-Upload order is frame 1 to 8, in the order in README.md. The first three frames are the ones shown in search, so they carry the main promises: a patient guide, help instead of red marks, and no ads or accounts.
+Upload order is frame 1 to 8, in the order in README.md. The first three frames are the ones shown in search, and today they carry a patient guide, help instead of red marks, and no ads or accounts. The listing text now leads with convenient, affordable and tailored, so new headlines for those frames are a later step; the captain may upload the set as it is.
 
 Before upload, the captain checks that the build on screen matches the frames (the frames show the redesigned app). Remake them with the README steps if the look has changed.
 
