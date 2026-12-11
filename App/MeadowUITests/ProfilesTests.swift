@@ -188,6 +188,7 @@ final class ProfilesTests: XCTestCase {
         voice.tap()
         XCTAssertTrue(app.descendants(matching: .any)["voiceSteps"].waitForNonExistence(timeout: 3), "the steps close again")
         XCTAssertTrue(app.descendants(matching: .any)["privacyNote"].exists)
+        XCTAssertTrue(app.buttons["sendFeedback"].exists, "Family offers Send feedback")
         app.buttons["family-remove-Leo"].tap()
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["family-open-Leo"].exists, "Cancel keeps Leo")

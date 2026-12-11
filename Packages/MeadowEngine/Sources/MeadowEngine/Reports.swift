@@ -67,6 +67,19 @@ public struct WeeklyReport: Equatable {
         }
     }
 
+    /// The week as plain text a grown-up can send on. It never holds the nickname: the kid is "my child", so a message
+    /// that leaves the device names nobody. Built from this report's own fields, never from the profile.
+    public var shareText: String {
+        var lines = ["My child's week with Meadow"]
+        lines.append("Done on \(daysDone) \(daysDone == 1 ? "day" : "days")" + (restDays > 0 ? ", \(restDays) rest \(restDays == 1 ? "day" : "days")." : "."))
+        if let m = minutesPerDay { lines.append("About \(m) \(m == 1 ? "minute" : "minutes") a day.") }
+        if !practiced.isEmpty { lines.append("Practiced: " + practiced.joined(separator: ", ") + ".") }
+        if !passedAlone.isEmpty { lines.append("Done on their own: " + passedAlone.joined(separator: ", ") + ".") }
+        if !shaky.isEmpty { lines.append("Needs more practice: " + shaky.joined(separator: ", ") + ".") }
+        lines.append(next)
+        return lines.joined(separator: "\n")
+    }
+
     static func lastSevenDayKeys(_ now: Date) -> [String] {
         (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: now) }.map(Rewards.dayKey)
     }

@@ -44,6 +44,17 @@ struct FamilyTab: View {
                               text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
                               rowID: "voiceHint", textID: "voiceSteps")
             }
+            SettingsGroup(header: "Feedback", footer: "Opens the share sheet with a short note to finish and send yourself. Meadow sends nothing. No nickname is in it.") {
+                ShareLink(item: FeedbackNote.text, subject: Text("Meadow feedback")) {
+                    HStack(spacing: 12) {
+                        Text("Send feedback").roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
+                        Spacer(minLength: 8)
+                        Image(systemName: "square.and.arrow.up").foregroundColor(Theme.greenEdge).accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("sendFeedback")
+            }
             SettingsGroup(header: "Privacy") {
                 SettingsRow(title: "On this device only", subtitle: "No account. Nothing leaves this device.", id: "privacyNote")
             }
@@ -77,5 +88,23 @@ struct FamilyTab: View {
             nickname = ""; adding = false; error = nil; onSave()
         } catch ProfileBook.BookError.invalidNickname { self.error = "Please type a nickname (1 to 20 letters)." }
         catch { self.error = "That did not save." }
+    }
+}
+
+/// The note Send feedback hands to the share sheet: prompts and the app version, never a name or a kid's data.
+enum FeedbackNote {
+    static var text: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return """
+        Meadow feedback (version \(version), build \(build))
+
+        What worked well:
+
+        What was confusing or got in the way:
+
+        What would make it better for your family:
+        """
     }
 }
