@@ -53,15 +53,16 @@ The captain talks to each family directly, one to one: no helper, no survey tool
 Speed matters more than polish, so learn from every family as they go, not at the end of a week.
 
 1. **Talk soon.** Call or video-chat each family on day 2, day 7 and day 21, and hold the week 4 interview.
-   Ten minutes each; the questions are in [Check-ins and interview](check-ins-and-interview.md).
+   About ten minutes each, fifteen for the week 4 interview; the questions are in [Check-ins and interview](check-ins-and-interview.md).
 2. **Write it down the same day.** Add each stuck moment, wish and complaint to the private sheet as one line with the child's nickname and what it touches (placement, a session, hints, Bee's voice, the plan, the weekly report or reminders).
 3. **Fix the first thing you hear twice.** When two families hit the same thing, make that one small change, even mid-week.
+   A kid-safety problem needs only one family.
    Break ties toward kid safety, then toward the behind kids.
    A single family's setup problem is fixed for them on the spot, not built into the product.
 4. **Ship it quickly.** Build it as an ordinary small change and send it to TestFlight families first, then the App Store.
 5. **Close the loop.** Tell the families who asked what changed, ideally on the next call, and ask whether it helped.
 
-Once a week, spend about 30 minutes reading App Store Connect usage and retention, TestFlight crashes and the weekly reports families shared, and check them against the bars.
+Once a week, spend about 30 minutes reading App Store Connect usage and retention, TestFlight crashes and tester notes, App Store reviews, feedback mail and the weekly reports families shared, and check them against the bars.
 Review the bars monthly; a bar that has held for a month needs no more work.
 
 ## Files
