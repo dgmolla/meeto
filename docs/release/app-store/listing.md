@@ -10,7 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple's help says the Made for Kids choice and its age range cannot be changed once App Review approves the app.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
-- The captain's direction: keep price-led wording out of marketing copy. Use wording like affordable, and try copy variations (see Copy to try). The copy leads with patient, daily and kind instead, and can be tried in other words later.
+- The captain's direction: never sell Meadow as "cheap". Use wording like "affordable" and try copy variations (see Copy to try).
 
 ## Text fields
 
