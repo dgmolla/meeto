@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-"""Word-for-word check: transcribe every shipped clip and compare it to the line the manifest says it speaks.
+"""Word-for-word check: read the words in every shipped clip from the hearing record and compare them to the line the manifest says it speaks.
 
-Usage (inside the voice environment): python scripts/voice/check.py [--lines scripts/voice/lines.txt] [--manifest PATH]
+Usage (inside the voice environment): python scripts/voice/check.py [--lines scripts/voice/lines.txt] [--manifest PATH] [--spot 100]
+A file is heard only when its bytes are not in the hearing record (hearing.py, which also holds each clip's length), plus a random spot check of --spot files the record already holds, heard again
+to see that the record still stands. Declare CHECK_MEMORY_MIB (3.5 GB) in the heavy-run line.
 Exits 1 and names each clip whose words differ or whose pace is outside the band, each line with no clip and each clip with no line.
 """
 import argparse
 import json
-import subprocess
+import random
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hearing import CHECK_MEMORY_MIB, Hearing, file_sha256, limit_memory  # noqa: E402
 from voice_common import NUMBER_MAX, PACE_BAND, TONES, in_band, normalise, number_words, pace_wpm, same_sound  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
-
-
-def seconds(path) -> float:
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
-    return float(out.stdout)
 
 
 def compare_numbers(numbers, transcribe):
@@ -41,7 +39,7 @@ def compare_numbers(numbers, transcribe):
     return problems
 
 
-def compare(lines, clips, transcribe, seconds=seconds):
+def compare(lines, clips, transcribe, seconds):
     """Problems found, as strings. `transcribe(path)` returns the text heard in a clip, `seconds(path)` its length."""
     problems = [f"no clip: {t}" for t in lines if t not in clips]
     problems += [f"no line: {t}" for t in clips if t not in set(lines)]
@@ -59,26 +57,50 @@ def compare(lines, clips, transcribe, seconds=seconds):
     return problems
 
 
+def spot_check(hearing, paths, count, rng=random):
+    """Hear `count` random files the record already held and compare them to the record. Files heard this run are fresh already and are not drawn."""
+    held = [p for p in paths if file_sha256(p) not in hearing.fresh]
+    problems = []
+    for path in rng.sample(held, min(count, len(held))):
+        recorded, now = hearing.hear(path), hearing.listen(path)
+        if normalise(recorded) != normalise(now):  # as compare() judges a line, so a hearing that would change a verdict is reported
+            problems.append(f"spot check: {path.name} was recorded as {recorded!r} and is now heard as {now!r}")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
     ap.add_argument("--manifest", default=str(CLIPS / "manifest.json"))
+    ap.add_argument("--spot", type=int, default=100, help="how many already-heard files to hear again (a number above the clip count hears them all)")
     args = ap.parse_args()
     import mlx.core as mx
-    from mlx_audio.stt import load as load_stt
-    mx.set_cache_limit(1 << 30)
-    stt = load_stt("mlx-community/whisper-large-v3-turbo-asr-fp16")
+    limit_memory(mx, CHECK_MEMORY_MIB)
+    hearing = Hearing()
     ap_pieces = Path(args.lines).with_name("pieces.txt")
     lines = [l.strip() for l in (Path(args.lines).read_text() + ap_pieces.read_text()).splitlines() if l.strip()]
     manifest = json.loads(Path(args.manifest).read_text())
     clips = manifest["clips"]
-    def transcribe(path):
-        return stt.generate(str(path), language="en").text.strip()
+    numbers = manifest.get("numbers", {})
 
-    problems = compare(lines, clips, transcribe) + compare_numbers(manifest.get("numbers", {}), transcribe)
+    def transcribe(path):
+        text = hearing.hear(path)
+        hearing.save()  # a stopped run keeps what it heard; writes only after a file was heard
+        return text
+
+    problems = compare(lines, clips, transcribe, hearing.seconds) + compare_numbers(numbers, transcribe)
+    paths = [CLIPS / v["file"] for v in clips.values()] + [CLIPS / v["file"] for t in numbers.values() for v in t.values()]
+    paths = [p for p in paths if p.exists()]
+    new = len(hearing.new)
+    spot = spot_check(hearing, paths, args.spot)
+    problems += spot
+    if not problems:  # a record kept while clips fail is not pruned, so a fix and a re-run does not hear the rest again
+        hearing.prune({file_sha256(p) for p in paths})
+    hearing.save()
     for p in problems:
         print(p)
-    print(f"{len(clips)} clips and {sum(len(v) for v in manifest.get('numbers', {}).values())} number clips, {len(problems)} problems")
+    print(f"{len(clips)} clips and {sum(len(v) for v in numbers.values())} number clips: {len(paths) - new} read from the record, "
+          f"{new} heard new, {len(hearing.fresh) - new} heard again as a spot check, {len(problems)} problems")
     return 1 if problems else 0
 
 

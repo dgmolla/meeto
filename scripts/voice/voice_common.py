@@ -39,12 +39,17 @@ def number_words(n: int) -> str:
     return _ONES[n // 100] + " hundred" + ("" if n % 100 == 0 else " " + number_words(n % 100))
 
 
+def spoken_number(n: int) -> str:
+    """A number's words when a clip could say it (0 to NUMBER_MAX); a larger one, which no clip says, as its digits one by one, so it differs from any line instead of raising."""
+    return number_words(n) if n <= NUMBER_MAX else " ".join(_ONES[int(d)] for d in str(n))
+
+
 def normalise(text: str) -> str:
     """Lower case, digits as words, no punctuation: what a listener would write down."""
     text = text.lower().replace("\u2019", "'").replace("-", " ")
     # "10's" and "10s" are how the recogniser writes "tens"; apostrophes go so "ten's" and "tens" agree.
-    text = re.sub(r"(\d+)'?s\b", lambda m: " " + number_words(int(m.group(1))) + "s ", text)
-    text = re.sub(r"\d+", lambda m: " " + number_words(int(m.group())) + " ", text)
+    text = re.sub(r"(\d+)'?s\b", lambda m: " " + spoken_number(int(m.group(1))) + "s ", text)
+    text = re.sub(r"\d+", lambda m: " " + spoken_number(int(m.group())) + " ", text)
     text = re.sub(r"[^a-z ]", "", text.replace("'", ""))
     # The recogniser writes "a hundred" as 100, which reads back as "one hundred".
     text = re.sub(r"\b(a|one) hundred\b", "hundred", " ".join(text.split()))
