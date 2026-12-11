@@ -20,6 +20,9 @@ struct GrownUpPage<Content: View>: View {
     var trailing: BarItem?
     @ViewBuilder var content: () -> Content
 
+    /// About one line of body text, so at the largest text size a whole line has faded by the time it meets the bar.
+    @ScaledMetric(relativeTo: .body) private var edgeFade: CGFloat = 20
+
     var body: some View {
         // The bar stays outside the scroll view so the page's top margin sits below the clock, and its buttons never
         // scroll away.
@@ -38,6 +41,21 @@ struct GrownUpPage<Content: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 32)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: ScrolledUnderBar.self, value: -proxy.frame(in: .named(ScrolledUnderBar.space)).minY)
+                })
+            }
+            .coordinateSpace(name: ScrolledUnderBar.space)
+            // A scroll edge effect (HIG, Scroll views). The scroll view cuts what it scrolls at its top edge, right under
+            // the bar, where a large line would otherwise show sliced in half; this fade takes text into the page before
+            // it gets there. It grows in over the first `edgeFade` points of scrolling, so a page at rest is unchanged.
+            // Drawn by hand rather than with iOS 26's `safeAreaBar`, so every supported iOS looks the same.
+            .overlayPreferenceValue(ScrolledUnderBar.self, alignment: .top) { scrolled in
+                LinearGradient(colors: [Theme.cream, Theme.cream.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: edgeFade)
+                    .opacity(min(max((scrolled ?? 0) / edgeFade, 0), 1))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .foregroundColor(Theme.ink)
@@ -56,6 +74,15 @@ struct GrownUpPage<Content: View>: View {
         .roundedFont(17, item.emphasis ? .heavy : .semibold).foregroundColor(Theme.greenEdge)
         .accessibilityIdentifier(item.id)
     }
+}
+
+/// How far, in points, a grown-up page has scrolled its content up under its bar: 0 at rest, below 0 while pulled down.
+private struct ScrolledUnderBar: PreferenceKey {
+    static let space = "grownUpPageScroll"
+    static let defaultValue: CGFloat? = nil
+    // Every view in the page without a reading of its own reports the default, nil here, so the content's one reading
+    // is kept rather than replaced by a sibling's empty value.
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = value ?? nextValue() }
 }
 
 /// One group: a small caps header, rows on paper, a quiet footer.

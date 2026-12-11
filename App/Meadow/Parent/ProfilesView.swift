@@ -18,7 +18,8 @@ struct FamilyTab: View {
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
             SettingsGroup(header: "Kids on this device",
-                          footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.") {
+                          footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
+                          footerID: "kidsFooter") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
                     if index > 0 { RowDivider() }
                     SettingsRow(title: p.nickname, subtitle: p.ageGuess.map { "Age guess \($0)" }, chevron: true, id: "family-open-\(p.nickname)",
