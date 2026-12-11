@@ -86,7 +86,7 @@ final class BarEdgeUITests: XCTestCase {
                              "the text fades before the Save bar instead of being cut there (ink \(ink), page \(page), at the edge \(darkestAtEdge))")
     }
 
-    /// With the keyboard up the page above it is short; the bottom fade must not lie over the nickname being typed.
+    /// With the keyboard up the page above it is short and the field sits at its bottom edge: the typed nickname must not be faded there.
     func testAtTheLargestTextSizeTheFirstRunFormFieldStaysCrispWhileTyping() {
         continueAfterFailure = false
         app = XCUIApplication()
@@ -105,8 +105,10 @@ final class BarEdgeUITests: XCTestCase {
             try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/first-run-form-typing.png"))
         }
         guard let pixels = ScreenPixels(shot, pointsWide: app.frame.width) else { return XCTFail("the screenshot has no pixels") }
-        let typed = pixels.darkest(in: field.frame.insetBy(dx: 16, dy: 4))
-        XCTAssertLessThan(Int(typed), 90, "the typed nickname is drawn in full ink (darkest \(typed))")
+        // The foot of the letters is where a bottom fade shows first: the top of "Leo" stays dark either way.
+        let lower = CGRect(x: field.frame.minX + 16, y: field.frame.minY + field.frame.height * 0.6, width: field.frame.width - 32, height: field.frame.height * 0.25)
+        let typed = pixels.darkest(in: lower)
+        XCTAssertLessThan(Int(typed), 90, "the foot of the typed nickname is drawn in full ink (darkest \(typed))")
     }
 
     /// The gate scrolls only where it does not fit, so this runs on a small phone and skips on one that shows it whole.
