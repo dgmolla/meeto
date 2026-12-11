@@ -79,7 +79,8 @@ private struct FirstKidForm: View {
                 HStack { backButton; Spacer() }
             }
             .padding(.horizontal, 12)
-            FadingScrollView {
+            // With the keyboard up the page above it is short and the nickname field sits in the bottom fade, so the fade waits for the keyboard to go.
+            FadingScrollView(fadesAtBottom: !focused) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Who's playing?").roundedFont(32, .heavy).accessibilityIdentifier("formTitle").padding(.bottom, 6)
                     sectionLabel("Nickname")
