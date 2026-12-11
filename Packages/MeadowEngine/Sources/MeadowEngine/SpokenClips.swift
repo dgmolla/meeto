@@ -22,7 +22,8 @@ public struct SpokenClips: Equatable {
     /// Whole sentences, and the template pieces that sit between the numbers of a sentence ("plus", "make how many?").
     public let clips: [String: Entry]
     public let numbers: Numbers
-    /// "Hi, Maya!" said for each listed name, by `nameKey`. A nickname that is not here is greeted with `FixedLines.greetingFallback`.
+    /// "Hi, Maya!" said for each name that has a clip, by `nameKey`. A nickname that is not here is greeted with `FixedLines.greetingFallback`.
+    /// The manifest has none for now (the captain chose no name clips until a better list is made), so every nickname is greeted with "Hi there!".
     public let names: [String: Entry]
 
     public init(voice: String, clips: [String: Entry], numbers: Numbers = Numbers(), names: [String: Entry] = [:]) {

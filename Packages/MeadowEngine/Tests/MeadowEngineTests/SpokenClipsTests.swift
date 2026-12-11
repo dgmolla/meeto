@@ -242,37 +242,25 @@ final class SpokenClipsTests: XCTestCase {
         XCTAssertEqual(noFallback.segments(for: "Hi, Xyzzy!", recorded: true), [.text("Hi, Xyzzy!")])
     }
 
-    func testEveryNameClipIsForAListedNameAndItsFileIsNotEmpty() throws {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("scripts/voice/names.txt")
-        let listed = try String(contentsOf: url).split(separator: "\n").map(String.init)
-        let keys = listed.map(SpokenClips.nameKey)
-        XCTAssertEqual(Set(keys).count, listed.count, "two listed names share one lookup key")
-        XCTAssertGreaterThanOrEqual(listed.count, 900, "the list of names read far too few")
-        XCTAssertEqual(clips.names.keys.filter { !keys.contains($0) }.sorted(), [], "a name clip for a name no longer listed; re-run render.py")
-        // A few names fail every take (the recogniser never writes them as listed), so most, not all, have a clip.
-        XCTAssertGreaterThanOrEqual(clips.names.count, listed.count * 8 / 10, "most listed names must have a clip; re-run render.py")
-        let empty = clips.names.filter { (try? FileManager.default.attributesOfItem(atPath: clips.url(forFile: $0.value.file)?.path ?? "")[.size] as? Int) ?? 0 == 0 }
-        XCTAssertEqual(empty.keys.sorted(), [])
-    }
-
-    /// The hand-off line of any nickname plays wholly from clips: a listed one by its name clip, any other by "Hi there!".
-    func testTheHandoffLinePlaysFromClipsForListedAndUnlistedNicknames() throws {
-        let listed = Array(clips.names.keys.sorted().prefix(50))
-        XCTAssertEqual(listed.count, 50)
-        for key in listed {
-            let parts = clips.segments(for: FixedLines.handoff(name: key))
-            XCTAssertEqual(parts.count, 3, key)
-            XCTAssertEqual(isClip(parts[0]), clips.names[key]!.file, key)
-            XCTAssertFalse(parts.contains { isClip($0) == nil }, key)
-        }
+    /// Name clips are not shipped for now, so every nickname is greeted by "Hi there!" and the rest of the hand-off line plays from clips.
+    /// What a listed name would do is covered by the synthetic clip set above.
+    func testNoNameClipsShipSoEveryNicknameIsGreetedWithHiThere() throws {
+        XCTAssertTrue(clips.names.isEmpty)
         let hiThere = try XCTUnwrap(clips.clips["Hi there!"]?.file)
-        for nickname in ["Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
+        for nickname in ["Maya", "Leo", "Qwxzv", "Aaliyah-Rose", "7", "\u{1F41D}", "Zo\u{EB} B."] {
             let parts = clips.segments(for: FixedLines.handoff(name: nickname))
             XCTAssertEqual(parts.count, 3, nickname)
             XCTAssertEqual(isClip(parts[0]), hiThere, nickname)
             XCTAssertFalse(parts.contains { isClip($0) == nil }, nickname)
         }
+    }
+
+    /// The hand-off screen speaks `handoff(name:)` alone; its title stays on screen. The title has no clip, so speaking it would send the whole line to the phone voice.
+    func testTheHandoffTitleHasNoClipSoOnlyTheGreetingLineIsSpoken() {
+        let title = FixedLines.handoffTitle(name: "Leo")
+        XCTAssertEqual(title, "Pass the phone to Leo")
+        XCTAssertTrue(clips.segments(for: FixedLines.stageText(title: title, line: FixedLines.handoff(name: "Leo"))).contains { isClip($0) == nil })
+        XCTAssertFalse(clips.segments(for: FixedLines.handoff(name: "Leo")).contains { isClip($0) == nil })
     }
 
     func testTheWelcomeLinePlaysFromClipsByDefault() {

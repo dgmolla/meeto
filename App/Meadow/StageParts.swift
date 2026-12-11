@@ -26,6 +26,8 @@ struct StageScreen<Art: View, Foot: View>: View {
     var lineID: String
     /// Shows the speaker beside the line; it reads the title and then the line.
     var speaks = true
+    /// What the speaker says when that is not the title and then the line (the hand-off speaks only its greeting, which has a recorded clip for every nickname).
+    var spoken: String? = nil
     /// The picture rests on a hill above the card (a mound of soil) instead of floating mid-sky.
     var grounded = false
     @ViewBuilder var art: Art
@@ -64,7 +66,7 @@ struct StageScreen<Art: View, Foot: View>: View {
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier(titleID)
                 HStack(spacing: 12) {
-                    if speaks { SpeakerDot(text: FixedLines.stageText(title: title, line: line)) }
+                    if speaks { SpeakerDot(text: spoken ?? FixedLines.stageText(title: title, line: line)) }
                     Text(line).roundedFont(19, .semibold).foregroundColor(Theme.ink)
                         .multilineTextAlignment(speaks ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: speaks ? .leading : .center)

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Every sentence Bee says that does not depend on a number or a nickname. Each has a recorded clip (SpokenClips);
-/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and the hand-off greeting with a nickname in it has a clip for each listed name (`scripts/voice/names.txt`) and `greetingFallback` for any other.
+/// a sentence with a number in it is built from number clips and template pieces (`templatePieces`), and the hand-off greeting with a nickname in it is said by `greetingFallback` (names have no clips for now; `scripts/voice/names.txt` is kept for when they do).
 public enum FixedLines {
     public static let welcome = "Hi! I'm your guide. Meadow is a quiet place where your math grows, one flower at a time."
 
@@ -11,6 +11,9 @@ public enum FixedLines {
 
     /// Said when the phone is handed to the child. The nickname is the only part that changes.
     public static func handoff(name: String) -> String { "\(greetingPrefix)\(name)! Let's see where you are. There is no wrong way to do it." }
+
+    /// The hand-off screen's title. It stays on screen and is not spoken: Bee speaks only `handoff(name:)`, so every word comes from a clip.
+    public static func handoffTitle(name: String) -> String { "Pass the phone to \(name)" }
 
     /// Said when a day's session opens.
     public static func sessionIntro(skill: String, count: Int) -> String {

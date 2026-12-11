@@ -167,11 +167,11 @@ private struct FirstKidForm: View {
 private struct HandoffStep: View {
     var name: String
     var ready: () -> Void
-    private var title: String { "Pass the phone to \(name)" }
+    private var title: String { FixedLines.handoffTitle(name: name) }
     private var line: String { FixedLines.handoff(name: name) }
 
     var body: some View {
-        StageScreen(title: title, titleID: "handoffTitle", line: line, lineID: "handoffLine") {
+        StageScreen(title: title, titleID: "handoffTitle", line: line, lineID: "handoffLine", spoken: line) {
             GuideView(size: 110)
                 .padding(36).background(Circle().fill(Theme.paper.opacity(0.9)))
         } foot: {
@@ -179,6 +179,6 @@ private struct HandoffStep: View {
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
                 .accessibilityIdentifier("handoffReady")
         }
-        .onAppear { Speaker.shared.say(FixedLines.stageText(title: title, line: line)) }
+        .onAppear { Speaker.shared.say(line) }
     }
 }
