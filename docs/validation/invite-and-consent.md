@@ -10,7 +10,7 @@ Replace the bracketed parts; keep the wording plain.
 > I am building Meadow, a math practice app for kids aged 6 to 8. A short daily session with a friendly bee, and you see what your child did each day.
 > I would love your family's help making it better. It is free.
 >
-> What it takes: about 10 to 15 minutes a day for your child, for a month, and four short chats with you.
+> What it takes: about 10 to 15 minutes a day for your child, for a month, and four short calls with you, about 10 minutes each and 15 for the last.
 > You can stop any time and nothing changes between us.
 >
 > Meadow keeps everything on your phone or iPad, and the app itself sends nothing to us. Apple shares crash reports with us, and anonymous usage counts if your device allows it. If you test through Apple's TestFlight, Apple also shows us your name, email, device and how often the app was opened. Beyond that we learn only what you choose to tell us.
@@ -25,7 +25,7 @@ Do not promise results, and do not offer anything to a family for a good answer.
 Say these aloud or in writing, in this order.
 
 1. What Meadow is, and that it is still being made.
-2. What we ask: daily sessions, four chats, and optionally sharing the weekly summary.
+2. What we ask: daily sessions, four calls (about 10 minutes each, 15 for the last), and optionally sharing the weekly summary.
 3. What we keep: your first name, how to reach you, your child's nickname and age, your answers, and our notes. Nothing else. The app itself sends us nothing; Apple shares crash reports and, if your device allows it, anonymous usage counts. Through TestFlight, Apple also shows us your name, email, device and how often the app was opened.
 4. Where it lives: one private sheet, seen only by the people building Meadow, not by anyone else.
 5. How long: until the study ends, then deleted within [30] days unless you ask us to delete sooner.
@@ -42,7 +42,7 @@ I am the parent or guardian of: [nickname(s) only] (age [ ]).
 
 [ ] I have read what Meadow is, what is asked of us, and what is kept.
 [ ] I agree to take part, and my child may use Meadow for this study.
-[ ] I may be contacted for a short chat on day 3, 7, 21 and in week 4.
+[ ] I may be contacted for a short call on day 2, 7, 21 and in week 4.
 [ ] Optional: I will share the weekly summary Meadow shows grown-ups.
 [ ] Optional: you may watch my child use Meadow once, for about 30 minutes,
     in person or on a video call I am present for. No recording.

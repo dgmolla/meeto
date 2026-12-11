@@ -1,6 +1,6 @@
 # Check-ins and interview
 
-Short, kind, and the same every time, so answers compare across families.
+The captain makes every call one to one, with the grown-up. Short, kind, and the same every time, so answers compare across families.
 Write notes in the private sheet, one line per point, using the child's nickname.
 
 ## Watch session (optional, 30 minutes)
@@ -20,11 +20,11 @@ Tally on a sheet with one row per kid:
 
 Afterwards say to the kid, "Thank you, Bee liked having you." Never mention how many they got right.
 
-## Check-ins by message
+## Check-in calls
 
-Send these as a text, about a minute to answer.
+Call or video-chat, about 10 minutes each; if the grown-up cannot talk, send the question as a text. Write the notes straight after.
 
-**Day 3**
+**Day 2**
 
 > How is Meadow going? How did setup go? What, if anything, confused you or [nickname]?
 
