@@ -184,6 +184,22 @@ def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: st
     return todo
 
 
+def shipped_without_take(jobs, clips: dict, numbers: dict, store: Path, reference: str, clips_dir: Path) -> list:
+    """The shipped clips (an entry whose file is there, made at LEGACY_CLONE_VERSION) whose own take, at its own seed and take number, is not in the store.
+    A take of a later clone version was made in a batch and cannot be made again alone, so it is never listed.
+    Each job comes back with its `seed` (the model's seed for that take), `take` and `version`; save_takes.py remakes these the old way."""
+    missing = []
+    for job in jobs:
+        entry = entry_of(job, clips, numbers)
+        if not is_kept(entry, False, clips_dir):
+            continue
+        job_seed, t = start(entry, DEFAULT_SEED, False)
+        version = take_version(entry)
+        if version == LEGACY_CLONE_VERSION and not (store / f"{clone_key(job['spoken'], job_seed + t, reference, version)}.wav").exists():
+            missing.append({**job, "seed": job_seed + t, "take": t, "version": version})
+    return missing
+
+
 def estimate(todo: dict) -> dict:
     seconds = todo["clone"] * SECONDS_PER_CLONE + todo["finish"] * SECONDS_PER_FINISH + todo["hear"] * SECONDS_PER_HEAR
     # A new take the judge rejects makes the run clone the next one, which no plan can count, so a run with any clone or new clip declares the voice model's memory.

@@ -1,4 +1,6 @@
 """Tests for the pieces of the voice scripts that need no model: python3 -m unittest scripts/voice/test_voice.py"""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -15,6 +17,7 @@ import hearing as hearing_module  # noqa: E402
 import measure_clone  # noqa: E402
 import recipes  # noqa: E402
 import render  # noqa: E402
+import save_takes  # noqa: E402
 from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
 
 
@@ -716,6 +719,151 @@ class CloneGate(unittest.TestCase):
         other = (np.sin(2 * np.pi * 260 * x) + 0.5 * np.sin(2 * np.pi * 1400 * x)).astype("float32")
         self.assertGreater(measure_clone.correlation(voice, shifted), measure_clone.MATCH)
         self.assertLess(measure_clone.correlation(voice, other), measure_clone.MATCH)
+
+
+class SaveShippedTakes(unittest.TestCase):
+    """MDW-199: the take store is filled with each shipped clip's original take, made the old way, and only with a take that is the shipped clip again."""
+    LINE, OTHER = "Count the dots.", "Tens next."
+
+    def setUp(self):
+        import numpy as np
+        self.np = np
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.clips, self.store = self.root / "clips", self.root / "takes"
+        self.clips.mkdir(); self.store.mkdir()
+        (self.root / "lines.txt").write_text(f"{self.LINE}\n{self.OTHER}\n")
+        (self.root / "bright-friend.wav").write_bytes(b"ref"); (self.root / "bright-friend.txt").write_text("hi")
+        self.reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        self.payloads = []
+        self.saved = {name: getattr(render, name) for name in ("CLIPS", "REFERENCE", "run_stage", "finish_take")}
+        render.CLIPS, render.REFERENCE = self.clips, self.root
+        render.run_stage, render.finish_take = self.run_stage, self.finish_take
+        self.saved_decode = save_takes.decode
+        save_takes.decode = lambda path: self.wave(Path(path).read_text())
+        os.environ["MEADOW_VOICE_TAKES"] = str(self.store)
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(render, name, value)
+        save_takes.decode = self.saved_decode
+        os.environ.pop("MEADOW_VOICE_TAKES", None)
+        self.dir.cleanup()
+
+    def wave(self, tag):  # a take's sound is fixed by the seed it was made at: the same seed is the same waveform, another seed is unrelated noise
+        return self.np.random.default_rng(int(tag.split()[-1])).standard_normal(24000).astype(self.np.float32)
+
+    def run_stage(self, name, payload, tmp):
+        self.payloads.append(payload)
+        for j in payload["jobs"]:
+            Path(j["out"]).write_text(f"seed {j['seed']}")
+
+    def finish_take(self, job, raw, tmp):
+        (tmp / f"{job['name']}.m4a").write_text(Path(raw).read_text())
+        return 1.0
+
+    def ship(self, text, take, shipped_seed):
+        """A shipped clip: its file is what the old base code made from `shipped_seed`; its manifest entry has no seed or clone version, as every shipped entry."""
+        name = f"{clip_id(text)}.m4a"
+        (self.clips / name).write_text(f"seed {shipped_seed}")
+        return {"file": name, "seconds": 1.0, "take": take, "tempo": 1.0, "wpm": 100}
+
+    def manifest(self, **entries):
+        (self.clips / "manifest.json").write_text(json.dumps({"voice": "bright-friend", "clips": entries, "numbers": {}}))
+
+    def save(self, *argv):
+        return save_takes.main(["--lines", str(self.root / "lines.txt"), "--pieces", str(self.root / "none.txt"), "--numbers", "none", *argv])
+
+    def key(self, text, seed):
+        return self.store / f"{recipes.clone_key(text, seed, self.reference, recipes.LEGACY_CLONE_VERSION)}.wav"
+
+    def test_a_take_is_made_the_old_way_at_its_own_seed_and_take_and_stored_at_the_shipped_version(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100), self.OTHER: self.ship(self.OTHER, 2, 102)})
+        self.assertEqual(self.save(), 0)
+        sent = self.payloads[0]
+        self.assertEqual((sent["tail"], sent["batch"]), (None, 1))
+        self.assertEqual(sorted((j["spoken"], j["seed"]) for j in sent["jobs"]), sorted([(self.LINE, 100), (self.OTHER, 102)]))
+        self.assertTrue(self.key(self.LINE, 100).exists() and self.key(self.OTHER, 102).exists())
+
+    def test_a_take_that_is_not_the_shipped_clip_again_is_never_stored_and_the_run_names_it(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100), self.OTHER: self.ship(self.OTHER, 2, 555)})
+        self.assertEqual(self.save(), 1)
+        self.assertTrue(self.key(self.LINE, 100).exists())
+        self.assertFalse(self.key(self.OTHER, 102).exists())
+
+    def test_a_run_changes_no_clip_and_not_the_manifest(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100), self.OTHER: self.ship(self.OTHER, 2, 555)})
+        before = {p.name: p.read_bytes() for p in self.clips.iterdir()}
+        self.save()
+        self.assertEqual({p.name: p.read_bytes() for p in self.clips.iterdir()}, before)
+
+    def test_a_rerun_makes_only_the_takes_still_missing(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100), self.OTHER: self.ship(self.OTHER, 2, 555)})
+        self.save(); self.payloads.clear()
+        self.save()
+        self.assertEqual([j["spoken"] for j in self.payloads[0]["jobs"]], [self.OTHER])
+        self.key(self.OTHER, 102).write_text("seed 102"); self.payloads.clear()
+        self.assertEqual(self.save(), 0)
+        self.assertEqual(self.payloads, [])
+
+    def test_the_plan_loads_no_model_and_a_clip_whose_take_is_stored_is_not_listed(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100)})
+        self.assertEqual(self.save("--plan"), 0)
+        self.assertEqual(self.payloads, [])
+        self.key(self.LINE, 100).write_text("seed 100")
+        self.assertEqual(recipes.shipped_without_take(recipes.make_jobs([], [self.LINE], []), json.loads((self.clips / "manifest.json").read_text())["clips"], {}, self.store, self.reference, self.clips), [])
+
+    def test_a_clip_whose_file_is_gone_is_not_a_shipped_clip_to_save(self):
+        entry = self.ship(self.LINE, 0, 100)
+        (self.clips / entry["file"]).unlink()
+        found = recipes.shipped_without_take(recipes.make_jobs([], [self.LINE], []), {self.LINE: entry}, {}, self.store, self.reference, self.clips)
+        self.assertEqual(found, [])
+
+    def test_a_clip_made_at_a_later_clone_version_is_not_listed_because_a_batched_take_cannot_be_made_alone(self):
+        entry = {**self.ship(self.LINE, 1, 101), "seed": 100, "clone": 2}
+        found = recipes.shipped_without_take(recipes.make_jobs([], [self.LINE], []), {self.LINE: entry}, {}, self.store, self.reference, self.clips)
+        self.assertEqual(found, [])
+
+    def test_the_old_way_declares_and_holds_the_model_to_more_memory_than_the_batched_way(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100)})
+        self.save()
+        self.assertGreater(save_takes.SAVE_MEMORY_MIB, recipes.CLONE_MEMORY_MIB)
+        self.assertEqual(self.payloads[0]["cap_mib"], save_takes.MODEL_CAP_MIB)
+        self.assertLess(save_takes.MODEL_CAP_MIB, save_takes.SAVE_MEMORY_MIB)
+        self.assertGreater(save_takes.MODEL_CAP_MIB, render.CLONE_CAP_MIB)
+
+    def test_waveforms_of_one_take_are_the_same_and_another_take_or_a_longer_clip_is_not(self):
+        a = self.wave("seed 1")
+        self.assertTrue(save_takes.sounds_the_same(a, a * 0.9)[0])
+        self.assertFalse(save_takes.sounds_the_same(a, self.wave("seed 2"))[0])
+        self.assertFalse(save_takes.sounds_the_same(a, self.np.concatenate([a, self.np.zeros(2400, self.np.float32)]))[0])
+
+    def test_a_sample_holds_lines_and_both_tones_of_numbers_as_the_real_list_is_ordered(self):
+        jobs = recipes.make_jobs([], [f"line {i}" for i in range(320)], [(n, tone) for n in range(1000) for tone in ("still", "ending")])
+        picked = save_takes.spread(jobs, 40, save_takes.kind_of)
+        kinds = [save_takes.kind_of(j) for j in picked]
+        self.assertEqual(len(picked), 40)
+        self.assertEqual({k: kinds.count(k) for k in ("line", "still", "ending")}, {"line": 13, "still": 13, "ending": 14})
+        self.assertEqual(save_takes.spread([1, 2], 5), [1, 2])
+
+    def test_a_sample_run_saves_a_line_and_a_number_of_each_tone(self):
+        entries = {}
+        for tone in ("still", "ending"):
+            entries[tone] = {}
+            for n in (0, 1):
+                name = number_clip_name(n, tone)
+                (self.clips / name).write_text("seed 100")
+                entries[tone][str(n)] = {"file": name, "seconds": 1.0, "take": 0, "fall": 0.0}
+        (self.clips / "manifest.json").write_text(json.dumps({"voice": "bright-friend", "clips": {self.LINE: self.ship(self.LINE, 0, 100)}, "numbers": entries}))
+        self.save("--numbers", "0-1", "--sample", "3")
+        self.assertEqual(sorted(j["spoken"] for j in self.payloads[0]["jobs"]), sorted([self.LINE, number_text(0, "still"), number_text(0, "ending")]))
+
+    def test_the_plan_declares_the_old_ways_memory_while_a_take_is_missing(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100)})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.save("--plan")
+        self.assertIn(f"declare {save_takes.SAVE_MEMORY_MIB} MiB", out.getvalue())
 
 
 class PinnedEnvironment(unittest.TestCase):
