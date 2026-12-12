@@ -77,6 +77,24 @@ def write_take(out: Path, samples, sr: int) -> None:
     os.replace(part, out)
 
 
+def finish_take(job: dict, raw: Path, tmp: Path) -> float:
+    """Slow, cut, loudness and AAC from a raw take into tmp/<name>.m4a; returns the tempo used."""
+    m4a, tempo, step = tmp / f"{job['name']}.m4a", 1.0, tmp / f"{job['name']}.wav"
+    if job["kind"] == "line":
+        tempo = tempo_for(job["spoken"], sf.info(raw).frames / sf.info(raw).samplerate)
+        stretch(raw, step, tempo)
+        if job["join"]:
+            tighten(step, step)
+        encode(step, m4a)
+    else:
+        tighten(raw, step); encode(step, m4a, NUMBER_BITRATE)
+    return tempo
+
+
+def read_list(path: str) -> list:
+    return [l.strip() for l in Path(path).read_text().splitlines() if l.strip()] if Path(path).exists() else []
+
+
 def clone_stage(job_file: str) -> int:
     """Runs in its own process: say each job's words with the voice model and write the raw take, then exit so the model's memory goes back."""
     recipes.require_environment()
@@ -86,7 +104,8 @@ def clone_stage(job_file: str) -> int:
     from mlx_audio.tts.utils import load_model
     spec = json.loads(Path(job_file).read_text())
     tts = load_model(recipes.CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
-    for j, samples in clone.say(tts, mx, spec["jobs"], spec["ref_audio"], spec["ref_text"]):
+    # save_takes.py asks for the old way (no tail, one job a call) to remake a shipped take; a run of render.py takes the defaults.
+    for j, samples in clone.say(tts, mx, spec["jobs"], spec["ref_audio"], spec["ref_text"], tail=spec.get("tail", clone.TAIL_FRAMES), batch=spec.get("batch", clone.BATCH_SIZE)):
         write_take(Path(j["out"]), trim(samples, sr), sr)
     print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
     return 0
@@ -128,9 +147,6 @@ def main(argv=None) -> int:
         return clone_stage(args.stage_clone)
     if args.stage_hear:
         return hear_stage(args.stage_hear)
-
-    def read_list(path: str) -> list:
-        return [l.strip() for l in Path(path).read_text().splitlines() if l.strip()] if Path(path).exists() else []
 
     pieces = read_list(args.pieces)
     lines = read_list(args.lines) + [p for p in pieces if p not in read_list(args.lines)]
@@ -196,18 +212,7 @@ def main(argv=None) -> int:
         return store / f"{recipes.clone_key(j['spoken'], j['seed'] + t, reference, version(j, t))}.wav"
 
     def finish(j: dict, t: int, tmp: Path) -> float:
-        """Slow, cut, loudness and AAC from the stored take; returns the tempo used."""
-        raw, m4a, tempo = take_path(j, t), tmp / f"{j['name']}.m4a", 1.0
-        step = tmp / f"{j['name']}.wav"
-        if j["kind"] == "line":
-            tempo = tempo_for(j["spoken"], sf.info(raw).frames / sf.info(raw).samplerate)
-            stretch(raw, step, tempo)
-            if j["join"]:
-                tighten(step, step)
-            encode(step, m4a)
-        else:
-            tighten(raw, step); encode(step, m4a, NUMBER_BITRATE)
-        return tempo
+        return finish_take(j, take_path(j, t), tmp)
 
     def judge(j: dict, t: int, tempo: float, tmp: Path) -> bool:
         """Read the finished file's words from the hearing record and keep the clip, moving it into the clips folder, when they and the pace are right."""
