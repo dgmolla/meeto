@@ -9,7 +9,7 @@ recorded. The takes are finished like number clips, heard once by greedy Whisper
 full-reference decode, one job a call) is held to it:
 - the share heard right first time is no lower by more than one clip,
 - the mean clip length (pace) is within 5 percent,
-- decoding only the tail must give the same sound as decoding the whole reference for the very codes a take generated, by spectrogram (a vocoder with less lead-in shifts the waveform's phase a little, so the waveforms themselves differ; checked on all 40 takes in a process of its own, `equal`, so its double decode does not count in any peak or time), and, for the long lines, must score above two different readings of the same words (the shipped and batch takes), which is how the threshold was calibrated: same codes decoded both ways 0.975 or more, other readings 0.87 or less. Short numbers are often read alike twice (0.99), so they are held to the threshold alone. A tail variant with no such check fails.
+- decoding only the tail must give the same sound as decoding the whole reference for the very codes a take generated, by spectrogram (a vocoder with less lead-in shifts the waveform's phase a little, so the waveforms themselves differ; checked on all 40 takes in a process of its own, `equal`, so its double decode does not count in any peak or time), and must be told apart from another reading by the long lines: two different readings of the same lines (the shipped and batch takes) score 0.47 at most, the tail decode 0.98. Short numbers are often read alike twice (up to 0.99), so a numbers way passes only when the lines were compared too. A tail variant with either comparison missing fails.
 The `lines-*` variants say the 8 longest lines the shipped way, in one batch of 8, and are held the same way; their peaks set render.py's memory cap and the declaration.
 A variant that fails is dropped: it is not set in clone.py. Samples to compare by ear are kept in OUT/ear: `equal-X` and `batch8-X` are the same codes decoded from the whole reference and from the tail.
 """
@@ -54,21 +54,26 @@ def the_numbers() -> list:
     return [{"number": 25 * i, "tone": TONES[i % 2]} for i in range(SAMPLE_COUNT)]
 
 
-def verdict(base: dict, var: dict, matches=None, tail: bool = False, other=None) -> list:
-    """Why a variant fails the gate against the shipped one; empty when it passes. A variant that decodes the tail (`tail`) needs `matches`, the least correlation between a take
-    decoded from the tail and from the whole reference, and it must be above `other`, the best correlation of two different readings of the same words: a gate that cannot tell the two apart passes nothing."""
+def verdict(base: dict, var: dict, matches=None, tail: bool = False, other=None, lines_match=None) -> list:
+    """Why a variant fails the gate against the shipped one; empty when it passes. A variant that decodes the tail (`tail`) needs `matches`, the least spectrogram correlation between
+    its takes decoded from the tail and from the whole reference, at `MATCH` or more. That alone cannot tell a tail decode from another reading of the same words (short numbers are often
+    read alike twice, up to 0.99), so it also needs the long lines' comparison: `lines_match`, their least correlation of the same kind, must be above `other`, the best correlation of
+    two different readings of the same lines."""
     why = []
     if var["right"] < base["right"] - MAX_FEWER_RIGHT:
         why.append(f"heard right first time {var['right']} of {var['count']}, shipped {base['right']}")
     ratio = var["seconds"] / base["seconds"]
     if not LENGTH_RATIO[0] <= ratio <= LENGTH_RATIO[1]:
         why.append(f"mean clip length is {ratio:.2f} of the shipped path's")
-    if tail and matches is None:
-        why.append("no comparison of the tail decode with the whole-reference decode was measured")
-    elif tail and matches < MATCH:
-        why.append(f"tail-decoded audio matches the whole-reference decode only to {matches:.3f}")
-    elif tail and other is not None and matches <= other:
-        why.append(f"tail decode ({matches:.3f}) is no closer to the whole decode than another reading of the same words ({other:.3f})")
+    if tail:
+        if matches is None:
+            why.append("no comparison of the tail decode with the whole-reference decode was measured")
+        elif matches < MATCH:
+            why.append(f"tail-decoded audio matches the whole-reference decode only to {matches:.3f}")
+        if lines_match is None or other is None:
+            why.append("the long lines were not compared, and only they tell a tail decode from another reading of the same words")
+        elif lines_match <= other:
+            why.append(f"on the long lines the tail decode ({lines_match:.3f}) is no closer to the whole decode than another reading of the same words ({other:.3f})")
     return why
 
 
@@ -198,8 +203,9 @@ def main() -> int:
         if v == "other_reading" or v in BASES.values() or v in EQUALS or not base:
             continue
         equal = report.get(EQUAL if kind == "numbers" else EQUAL_LINES)
-        other = others.get("lines")["max"] if kind == "lines" and others.get("lines") else None  # numbers are told apart by the threshold alone
-        why = verdict(base, r, equal["match"] if equal else None, tail=VARIANTS[v][0] is not None, other=other)
+        lines_equal = report.get(EQUAL_LINES)
+        why = verdict(base, r, equal["match"] if equal else None, tail=VARIANTS[v][0] is not None,
+                      other=others["lines"]["max"] if "lines" in others else None, lines_match=lines_equal["match"] if lines_equal else None)
         print(f"{v}: {'PASS' if not why else 'DROP'}" + "".join(f"\n   - {w}" for w in why))
     ear = out / "ear"; ear.mkdir(exist_ok=True)
     for v, files in files_of.items():
