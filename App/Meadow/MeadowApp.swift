@@ -53,14 +53,14 @@ struct RootView: View {
                     OnboardingFlow(addKid: { name, age in
                         firstRunOpen = true
                         do { try book.add(nickname: name, ageGuess: age) } catch { firstRunOpen = false; throw error }
-                        keeper.save(&book, notifier: notifier)
+                        keeper.save(&book, notifier: notifier, now: AppClock.now)
                     }, begin: { firstRunOpen = false; startPlacement() })
                 case .home:
                     HomeView(book: book, graph: graph,
                              profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
                              grew: grew,
                              startError: loadError,
-                             select: { id in grew = []; try? book.select(id: id); keeper.save(&book, notifier: notifier) },
+                             select: { id in grew = []; try? book.select(id: id); keeper.save(&book, notifier: notifier, now: AppClock.now) },
                              start: { grew = []; startSession() },
                              startPlacement: { grew = []; startPlacement() },
                              grownUps: { grew = []; screen = .gateForManage })
@@ -68,7 +68,7 @@ struct RootView: View {
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
-                    GrownUpShell(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { keeper.save(&book, notifier: notifier) }, onClose: { screen = .home })
+                    GrownUpShell(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { keeper.save(&book, notifier: notifier, now: AppClock.now) }, onClose: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
@@ -119,7 +119,7 @@ struct RootView: View {
                 try? book.update(maya)
             }
             for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
-            keeper.save(&book, notifier: notifier)
+            keeper.save(&book, notifier: notifier, now: AppClock.now)
             loaded = true
             if options.autostart { startSession(); session?.begin() }
             if options.autoPlacement { startPlacement() }
@@ -136,8 +136,10 @@ struct RootView: View {
         }
         Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)
-        keeper.save(&book, notifier: notifier)
+        // Planned before the save: the save may merge other devices' changes and plan those kids again itself, and a
+        // plan made from this copy afterward would undo that.
         Reminders.sync(profile, notifier: notifier, now: AppClock.now)   // a finished day cancels today's reminder and alert
+        keeper.save(&book, notifier: notifier, now: AppClock.now)
     }
 
     /// "Let's see how far you've come": the same check, run again after four weeks. It measures; it never replaces progress.

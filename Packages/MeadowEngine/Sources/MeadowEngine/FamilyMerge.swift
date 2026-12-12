@@ -10,12 +10,10 @@ public enum FamilyMerge {
         var out = first
         out.editedAt = max(a.editedAt, b.editedAt)
         switch (first.body, second.body) {
-        case let (.kid(x), .kid(y)):
-            out.body = .kid(mergeKid(later: x, other: y))
-        case let (.plan(x), .plan(y)):
-            var z = x
-            z.lastReconciledDay = laterDay(x.lastReconciledDay, y.lastReconciledDay)
-            out.body = .plan(z)
+        case let (.stats(x), .stats(y)):
+            out.body = .stats(mergeStats(x, y))
+        case let (.reconciled(x), .reconciled(y)):
+            out.body = .reconciled(day: laterDay(x, y))
         case let (.progress(skill, x), .progress(_, y)):
             out.body = .progress(skillId: skill, record: mergeSkill(x, y))
         case let (.dayFact(day, x), .dayFact(_, y)):
@@ -28,7 +26,7 @@ public enum FamilyMerge {
         return out
     }
 
-    /// Later edit wins; at the same instant the longer encoding does, so both devices pick the same record.
+    /// Later edit wins; at the same instant the record whose encoded text sorts higher does, so both devices pick the same record.
     private static func isLater(_ a: FamilyRecord, than b: FamilyRecord) -> Bool {
         if a.editedAt != b.editedAt { return a.editedAt > b.editedAt }
         return encoded(a) >= encoded(b)
@@ -57,8 +55,8 @@ public enum FamilyMerge {
         return a.date != b.date ? (a.date > b.date ? a : b) : (encoded(a) >= encoded(b) ? a : b)
     }
 
-    /// Nickname and age guess follow the later edit. A placement or streak the other device never made is never lost.
-    private static func mergeKid(later x: FamilyRecord.KidBody, other y: FamilyRecord.KidBody) -> FamilyRecord.KidBody {
+    /// A placement or streak the other device never made is never lost.
+    private static func mergeStats(_ x: FamilyRecord.StatsBody, _ y: FamilyRecord.StatsBody) -> FamilyRecord.StatsBody {
         var z = x
         z.placement = laterResult(x.placement, y.placement)
         z.recheck = laterResult(x.recheck, y.recheck)
@@ -152,9 +150,10 @@ public enum FamilyMerge {
         let known = Set(profiles.map(\.id))
         for kidId in byKid.keys.filter({ !known.contains($0) }).sorted() {
             let records = byKid[kidId] ?? []
-            if let rebuilt = assemble(kidId: kidId, merged: records, base: nil) {
+            let merged = mergedRecords(local: [], remote: records)
+            if let rebuilt = assemble(kidId: kidId, merged: Array(merged.values), base: nil) {
                 profiles.append(rebuilt); changedKids.append(kidId)
-                for r in records { ledger.records[r.id] = r }
+                for r in merged.values { ledger.records[r.id] = r }
             } else { waiting += records }
         }
         var result = book
@@ -171,8 +170,7 @@ public enum FamilyMerge {
     static func assemble(kidId: String, merged: [FamilyRecord], base: ChildProfile?) -> ChildProfile? {
         guard let kid = merged.compactMap({ r -> FamilyRecord.KidBody? in if case let .kid(b) = r.body { return b } else { return nil } }).first else { return nil }
         var p = base ?? ChildProfile(id: kidId, nickname: kid.nickname)
-        p.nickname = kid.nickname; p.ageGuess = kid.ageGuess; p.placement = kid.placement; p.recheck = kid.recheck
-        p.streak = kid.streak; p.lastStreakDay = kid.lastStreakDay; p.answerSeconds = kid.answerSeconds
+        p.nickname = kid.nickname; p.ageGuess = kid.ageGuess
         p.records = [:]; p.sessionLog = []
         p.rewards.stickers = []
         p.rewards.finishedDays = []; p.rewards.restDays = []
@@ -183,7 +181,10 @@ public enum FamilyMerge {
             switch r.body {
             case let .plan(b):
                 p.loop.plan = b.plan; p.loop.setUp = b.setUp; p.loop.smallerGoalThrough = b.smallerGoalThrough
-                p.loop.lastReconciledDay = b.lastReconciledDay
+            case let .stats(b):
+                p.placement = b.placement; p.recheck = b.recheck; p.streak = b.streak; p.lastStreakDay = b.lastStreakDay
+                p.answerSeconds = b.answerSeconds
+            case let .reconciled(day): p.loop.lastReconciledDay = day
             case let .progress(skill, record): p.records[skill] = record
             case let .session(e): sessions.append((r.id, e))
             case let .sticker(s): stickers.append((r.id, s))

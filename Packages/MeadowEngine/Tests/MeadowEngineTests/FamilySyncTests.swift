@@ -24,13 +24,15 @@ final class FamilySyncTests: XCTestCase {
         let notifier = SilentNotifier()
         var book = ProfileBook()
         let folder: URL
+        let suite: String
         init(_ name: String, hub: Hub) {
             hub.inboxes[name] = []
             folder = FileManager.default.temporaryDirectory.appending(path: "FamilySyncTests-\(UUID().uuidString)")
-            let defaults = UserDefaults(suiteName: "family-sync-tests-\(name)-\(UUID().uuidString)")!
+            suite = "family-sync-tests-\(name)-\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suite)!
             keeper = FamilyBookKeeper(store: ProfileStore(file: folder.appending(path: "profiles.json"), defaults: defaults), sync: MemorySync(name: name, hub: hub))
         }
-        deinit { try? FileManager.default.removeItem(at: folder) }
+        deinit { try? FileManager.default.removeItem(at: folder); UserDefaults.standard.removePersistentDomain(forName: suite) }
         func save(_ now: Date) { keeper.save(&book, notifier: notifier, now: now) }
         func edit(_ id: String, _ change: (inout ChildProfile) -> Void) throws {
             var p = try XCTUnwrap(book.profiles.first { $0.id == id })
@@ -111,9 +113,12 @@ final class FamilySyncTests: XCTestCase {
     }
 
     func testAPassedSkillIsNotLostToAPhoneThatNeverCheckedIt() throws {
-        try a.edit(maya) { $0.records["count20"] = SkillRecord(state: .mastered, lastCheck: day(0)) }
-        try b.edit(maya) { $0.records["count20"] = SkillRecord(state: .current) }
-        exchange(at(10))
+        try a.edit(maya) { $0.records["count20"] = SkillRecord(state: .mastered, lastCheck: day(0)); $0.records["parts5"] = SkillRecord(state: .current) }
+        a.save(at(5))   // a's unchecked parts5 is the earlier edit, b's count20 the later one: each side is the later edit once
+        try b.edit(maya) { $0.records["count20"] = SkillRecord(state: .current); $0.records["parts5"] = SkillRecord(state: .passedAlone, lastCheck: day(0)) }
+        b.save(at(15))
+        exchange(at(20))
+        XCTAssertEqual(try a.kid(maya).records["parts5"]?.state, .passedAlone)
         XCTAssertEqual(try b.kid(maya).records["count20"]?.state, .mastered)
         XCTAssertEqual(try a.kid(maya).records["count20"]?.state, .mastered)
     }
@@ -149,14 +154,29 @@ final class FamilySyncTests: XCTestCase {
     }
 
     func testAPlanNobodySetUpNeverBeatsOneSetUpEarlier() throws {
+        // A phone that holds Maya without ever having synced her saves later than a's plan setup.
+        let c = Device("c", hub: hub)
+        c.book = b.book
         var plan = ParentPlan(); plan.deadline = TimeOfDay(17, 30)
         try a.edit(maya) { $0.saveParentPlan(plan, now: day(0)) }
         a.save(at(10))
-        try b.edit(maya) { $0.nickname = "Maya B" }   // b's untouched plan is saved later than a's setup
+        c.save(at(20))
+        a.save(at(30)); c.save(at(30)); a.save(at(30))
+        XCTAssertEqual(try c.kid(maya).loop.plan.deadline, TimeOfDay(17, 30))
+        XCTAssertTrue(try c.kid(maya).loop.setUp)
+    }
+
+    func testTheSameDayFinishedOnOnePhoneAndRestOnTheOtherKeepsBoth() throws {
+        try a.edit(maya) { p in _ = p.rewards.finishSession(on: day(0)); p.rewards.grantRestDay(day(1)) }
+        a.save(at(10))
+        try b.edit(maya) { p in p.rewards.grantRestDay(day(0)); _ = p.rewards.finishSession(on: day(1)) }
         b.save(at(20))
         exchange(at(30))
-        XCTAssertEqual(try b.kid(maya).loop.plan.deadline, TimeOfDay(17, 30))
-        XCTAssertTrue(try b.kid(maya).loop.setUp)
+        for d in [a!, b!] {
+            let r = try d.kid(maya).rewards
+            XCTAssertEqual(r.finishedDays, [Rewards.dayKey(day(0)), Rewards.dayKey(day(1))])
+            XCTAssertEqual(r.restDays, [Rewards.dayKey(day(0)), Rewards.dayKey(day(1))])
+        }
     }
 
     func testTheFlowerCountsADayBothPhonesFinishedOnce() throws {
@@ -168,6 +188,7 @@ final class FamilySyncTests: XCTestCase {
             let r = try d.kid(maya).rewards
             XCTAssertEqual(r.finishedDays.count, 3)
             XCTAssertEqual(r.bloomed * Rewards.flowerStages + r.flowerStage, 3)
+            XCTAssertEqual(r.stickers.count, 4, "a sticker is earned per session, so both phones' day-0 stickers stay")
         }
     }
 
@@ -188,7 +209,7 @@ final class FamilySyncTests: XCTestCase {
         for d in [a!, b!] { XCTAssertEqual(try d.kid(maya).loop.missedDays, []) }
     }
 
-    func testARemovedKidStaysRemovedAndTheirRemindersAreCancelled() throws {
+    func testARemovedKidStaysRemoved() throws {
         try b.edit(maya) { $0.nickname = "Maya B" }   // an edit later than the removal still does not bring them back
         try Reminders.removeKid(maya, from: &a.book, notifier: a.notifier)
         a.save(at(10))
@@ -196,8 +217,6 @@ final class FamilySyncTests: XCTestCase {
         exchange(at(30))
         XCTAssertTrue(a.book.profiles.isEmpty)
         XCTAssertTrue(b.book.profiles.isEmpty)
-        let cancelled = Set(Reminders.IDs(kid: maya).all)
-        XCTAssertFalse(b.notifier.scheduled.keys.contains(where: cancelled.contains))
     }
 
     func testARemovalOnOnePhoneCancelsTheOtherPhonesScheduledReminders() throws {
@@ -224,11 +243,14 @@ final class FamilySyncTests: XCTestCase {
         let leo = try b.book.add(nickname: "Leo", ageGuess: 6).id
         try b.book.select(id: leo)
         try b.edit(maya) { $0.loop.alertedDay = "2023-11-14"; $0.loop.doneNotedDay = "2023-11-14" }
+        try a.edit(maya) { $0.nickname = "Maya A" }   // b merges this kid, and must keep its own alert days
         exchange(at(10))
         XCTAssertEqual(a.book.activeId, maya)
         XCTAssertNil(try a.kid(maya).loop.alertedDay)
         XCTAssertNil(try a.kid(maya).loop.doneNotedDay)
+        XCTAssertEqual(try b.kid(maya).nickname, "Maya A")
         XCTAssertEqual(try b.kid(maya).loop.alertedDay, "2023-11-14")
+        XCTAssertEqual(try b.kid(maya).loop.doneNotedDay, "2023-11-14")
     }
 
     // MARK: Records, and the default
@@ -254,19 +276,117 @@ final class FamilySyncTests: XCTestCase {
         XCTAssertTrue(records.allSatisfy { $0.kidId == maya })
     }
 
-    func testDeviceOnlySyncSavesTheFileAndDoesNothingElse() throws {
+    /// Counts what the keeper asks of a sync that says it is device-only.
+    final class SpySync: FamilySync {
+        let mode = FamilySyncMode.deviceOnly
+        var calls = 0
+        func send(_ records: [FamilyRecord]) { calls += 1 }
+        func fetch() -> [FamilyRecord] { calls += 1; return [] }
+    }
+
+    func testDeviceOnlySyncSavesTheFileAndNeverAsksTheSync() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "FamilySyncTests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let defaults = UserDefaults(suiteName: "family-sync-tests-device-only")!
-        let store = ProfileStore(file: folder.appending(path: "profiles.json"), defaults: defaults)
-        let keeper = FamilyBookKeeper(store: store)
+        let suite = "family-sync-tests-device-only-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(at: folder); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let store = ProfileStore(file: folder.appending(path: "profiles.json"), defaults: UserDefaults(suiteName: suite)!)
+        let spy = SpySync()
+        let keeper = FamilyBookKeeper(store: store, sync: spy)
         let notifier = SilentNotifier()
         var book = ProfileBook()
-        _ = try book.add(nickname: "Maya", ageGuess: 7)
+        var maya = try book.add(nickname: "Maya", ageGuess: 7)
+        maya.saveParentPlan(ParentPlan(), now: t0)
+        try book.update(maya)
         XCTAssertTrue(keeper.save(&book, notifier: notifier, now: t0))
-        XCTAssertEqual(keeper.sync.mode, .deviceOnly)
+        XCTAssertEqual(spy.calls, 0)
         XCTAssertEqual(store.load(), book)
-        XCTAssertTrue(notifier.scheduled.isEmpty)
-        XCTAssertEqual(try JSONDecoder().decode(ProfileBook.self, from: Data(contentsOf: store.file)), book)
+        XCTAssertTrue(notifier.scheduled.isEmpty, "the keeper plans nothing when no one else sends")
+        XCTAssertEqual(FamilyBookKeeper().sync.mode, .deviceOnly, "the default is device-only")
+    }
+
+    // MARK: Delivery order, and what stamps an edit
+
+    func testAKidAddedAndEditedBeforeTheOtherPhoneReadsArrivesOnce() throws {
+        let leo = try b.book.add(nickname: "Leo", ageGuess: 6).id
+        b.save(at(10))
+        try b.edit(leo) { p in _ = p.rewards.finishSession(on: day(0)); p.records["count20"] = SkillRecord(state: .current, lastCheck: day(0)) }
+        b.save(at(20))
+        a.save(at(30)); b.save(at(30)); a.save(at(30))
+        let arrived = try a.kid(leo)
+        XCTAssertEqual(arrived.rewards.finishedDays, [Rewards.dayKey(day(0))])
+        XCTAssertEqual(arrived.rewards.stickers.count, 1)
+        XCTAssertEqual(arrived, try b.kid(leo))
+    }
+
+    func testAnyOrderOfDeliveryGivesTheSameKid() throws {
+        try a.edit(maya) { p in _ = p.rewards.finishSession(on: day(0)); p.nickname = "Maya A" }
+        a.save(at(10))
+        try a.edit(maya) { p in _ = p.rewards.finishSession(on: day(1)) }
+        a.save(at(20))
+        let first = hub.inboxes["b"] ?? []
+        for order in [first, Array(first.reversed())] {
+            let applied = FamilyMerge.apply(order, to: ProfileBook(), ledger: FamilyLedger(), now: at(30))
+            XCTAssertEqual(applied.book.profiles.first?.rewards.finishedDays.count, 2)
+            XCTAssertEqual(applied.book.profiles.first?.rewards.stickers.count, 2)
+            XCTAssertEqual(applied.book.profiles.first?.nickname, "Maya A")
+        }
+        let forward = FamilyMerge.apply(first, to: ProfileBook(), ledger: FamilyLedger(), now: at(30)).book
+        let backward = FamilyMerge.apply(Array(first.reversed()), to: ProfileBook(), ledger: FamilyLedger(), now: at(30)).book
+        XCTAssertEqual(forward, backward)
+    }
+
+    func testASessionOnOnePhoneNeverUndoesARenameMadeEarlierOnAnother() throws {
+        try a.edit(maya) { $0.nickname = "Maya A" }
+        a.save(at(10))
+        try b.edit(maya) { p in _ = p.rewards.finishSession(on: day(0)); p.streak = 1; p.answerSeconds["add"] = [3.5] }
+        b.save(at(20))
+        exchange(at(30))
+        for d in [a!, b!] {
+            XCTAssertEqual(try d.kid(maya).nickname, "Maya A")
+            XCTAssertEqual(try d.kid(maya).answerSeconds["add"], [3.5])
+        }
+    }
+
+    func testADailyOpenOnOnePhoneNeverUndoesAPlanEditedEarlierOnAnother() throws {
+        try a.edit(maya) { $0.saveParentPlan(ParentPlan(), now: day(0)) }
+        exchange(at(5))
+        var edited = ParentPlan(); edited.deadline = TimeOfDay(20, 30)
+        try a.edit(maya) { $0.saveParentPlan(edited, now: day(0)) }
+        a.save(at(10))
+        try b.edit(maya) { $0.reconcileLoop(now: day(3)) }
+        XCTAssertNotNil(try b.kid(maya).loop.lastReconciledDay)
+        b.save(at(20))
+        exchange(at(30))
+        for d in [a!, b!] { XCTAssertEqual(try d.kid(maya).loop.plan.deadline, TimeOfDay(20, 30)) }
+        XCTAssertEqual(try a.kid(maya).loop.lastReconciledDay, try b.kid(maya).loop.lastReconciledDay)
+    }
+
+    func testTwoSessionsOnTheSameDayOnTwoPhonesStayTwo() throws {
+        try a.edit(maya) { p in _ = p.rewards.finishSession(on: day(0)); p.sessionLog = [SessionLogEntry(day: Rewards.dayKey(day(0)), skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true)] }
+        try b.edit(maya) { p in _ = p.rewards.finishSession(on: day(0)); p.sessionLog = [SessionLogEntry(day: Rewards.dayKey(day(0)), skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true)] }
+        exchange(at(10))
+        for d in [a!, b!] {
+            XCTAssertEqual(try d.kid(maya).sessionLog.count, 2)
+            XCTAssertEqual(try d.kid(maya).rewards.stickers.count, 2)
+            XCTAssertEqual(try d.kid(maya).rewards.finishedDays.count, 1)
+        }
+    }
+
+    func testKidsMergedIntoAnEmptyBookLeaveOneSelected() throws {
+        let c = Device("c", hub: hub)
+        hub.inboxes["c"] = FamilyRecords.split(try a.kid(maya), now: at(0))   // what a joining phone is sent
+        c.save(at(10))
+        XCTAssertEqual(c.book.profiles.map(\.id), [maya])
+        XCTAssertEqual(c.book.activeId, maya)
+    }
+
+    func testStoredSessionsAndStickersWithoutANameGetTheSameNameOnEveryPhone() throws {
+        let sticker = Data(#"{"id":"sun","day":"2023-11-14"}"#.utf8)
+        let session = Data(#"{"day":"2023-11-14","skillId":"count20","minutes":8,"problems":12,"firstTry":10,"passedAlone":true}"#.utf8)
+        let one = try JSONDecoder().decode(EarnedSticker.self, from: sticker), two = try JSONDecoder().decode(EarnedSticker.self, from: sticker)
+        XCTAssertEqual(one.uid, two.uid)
+        let s1 = try JSONDecoder().decode(SessionLogEntry.self, from: session), s2 = try JSONDecoder().decode(SessionLogEntry.self, from: session)
+        XCTAssertEqual(s1.uid, s2.uid)
+        XCTAssertFalse(s1.uid.contains("10"), "a first-try count is not in the name")
+        XCTAssertNotEqual(one.uid, EarnedSticker(id: "sun", day: "2023-11-14").uid)
     }
 }

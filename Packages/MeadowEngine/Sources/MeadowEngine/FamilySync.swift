@@ -43,14 +43,14 @@ public final class FamilyBookKeeper {
     /// book, is saved again, and the changed kids' reminders are planned again. Per-device settings (`activeId`, each
     /// kid's `alertedDay` and `doneNotedDay`) are never sent.
     @discardableResult
-    public func save(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date = Date()) -> Bool {
+    public func save(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date) -> Bool {
         let saved = store.save(book)
         exchange(&book, notifier: notifier, now: now)
         return saved
     }
 
     /// Merges what has arrived without a local change, for when sync reports news.
-    public func refresh(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date = Date()) {
+    public func refresh(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date) {
         exchange(&book, notifier: notifier, now: now)
     }
 

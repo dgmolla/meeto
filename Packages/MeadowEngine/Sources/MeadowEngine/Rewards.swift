@@ -23,8 +23,31 @@ public enum Rewards {
 }
 
 public struct EarnedSticker: Codable, Equatable {
+    /// The art's name from the catalog.
     public var id: String
     public var day: String
+    /// Names this one sticker on every device: random for a new sticker, so two devices that earn the same art on the
+    /// same day keep two. A sticker stored before this field gets a name made from its words, the same on every device.
+    public var uid: String
+
+    public init(id: String, day: String, uid: String = UUID().uuidString) { self.id = id; self.day = day; self.uid = uid }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        day = try c.decode(String.self, forKey: .day)
+        uid = try c.decodeIfPresent(String.self, forKey: .uid) ?? LegacyName.of("sticker/\(day)/\(id)")
+    }
+}
+
+/// A stable name for something stored before it had one: the same words give the same name on every device, without
+/// putting the words (a first-try count, say) into an id.
+enum LegacyName {
+    static func of(_ words: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325   // FNV-1a
+        for b in words.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return "old-" + String(h, radix: 16)
+    }
 }
 
 /// How one day shows in the week strip on the close screen.
