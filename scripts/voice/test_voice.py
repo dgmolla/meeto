@@ -323,14 +323,15 @@ class Recipes(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def made(self, reference="r1", seed=100, take=0):
-        """The state after a full run: each job has its take, its finished file and a manifest entry with its recipe."""
+    def made(self, reference="r1", seed=100, take=0, version=None):
+        """The state after a full run: each job has its take, its finished file and a manifest entry with its recipe and the clone version of its take."""
+        version = recipes.CLONE_VERSION if version is None else version
         clips, numbers = {}, {"still": {}, "ending": {}}
         for j in self.jobs:
-            key = recipes.clone_key(j["spoken"], seed + take, reference)
+            key = recipes.clone_key(j["spoken"], seed + take, reference, version)
             (self.store / f"{key}.wav").write_bytes(b"take")
             (self.clips / f"{j['name']}.m4a").write_bytes(j["name"].encode())
-            entry = {"file": f"{j['name']}.m4a", "take": take, "seed": seed, "recipe": recipes.finish_key(j, key)}
+            entry = {"file": f"{j['name']}.m4a", "take": take, "seed": seed, "clone": version, "recipe": recipes.finish_key(j, key)}
             if j["kind"] == "line":
                 clips[j["key"]] = entry
             else:
@@ -344,12 +345,12 @@ class Recipes(unittest.TestCase):
         return {**counts, "current": len(jobs or self.jobs) - len(run)}
 
     def test_a_run_with_nothing_changed_has_no_work(self):
-        self.assertEqual(self.todo(self.made()), {"clone": 0, "finish": 0, "hear": 0, "current": 3})
+        self.assertEqual(self.todo(self.made()), {"clone": 0, "finish": 0, "hear": 0, "kept": 0, "current": 3})
 
     def test_a_reworded_line_clones_finishes_and_hears_only_itself(self):
         state = self.made()
         jobs = recipes.make_jobs(["Plus"], ["Count the dots now.", "Plus"], [(7, "still")])
-        self.assertEqual(self.todo(state, jobs=jobs), {"clone": 1, "finish": 1, "hear": 1, "current": 2})
+        self.assertEqual(self.todo(state, jobs=jobs), {"clone": 1, "finish": 1, "hear": 1, "kept": 0, "current": 2})
 
     def test_a_new_finish_recipe_refinishes_every_clip_from_its_take_without_the_voice_model(self):
         state = self.made()
@@ -359,18 +360,34 @@ class Recipes(unittest.TestCase):
             todo = self.todo(state)
         finally:
             recipes.FINISH_VERSION = old
-        self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "current": 0})
+        self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "kept": 0, "current": 0})
         self.assertEqual(recipes.estimate(todo)["memory_mib"], 7168)  # a re-finished take the judge rejects makes the next take, so the voice model may load
 
-    def test_a_new_clone_recipe_or_reference_clones_again(self):
+    def test_a_new_reference_clones_again_but_a_clone_version_bump_leaves_kept_clips_alone(self):
         state = self.made()
         self.assertEqual(self.todo(state, reference="r2")["clone"], 3)
         old = recipes.CLONE_VERSION
         recipes.CLONE_VERSION = old + 1
         try:
-            self.assertEqual(self.todo(state)["clone"], 3)
+            self.assertEqual(self.todo(state)["current"], 3)  # each kept clip keeps the clone version of its own take (captain: keep the clips kids hear)
+            self.assertEqual(self.todo(state, seed=300, reseed=True, force=True)["clone"], 3)  # a take asked for anew is made at the new version
+            self.assertEqual(self.todo(state, jobs=recipes.make_jobs([], ["A new line."], []))["clone"], 1)
         finally:
             recipes.CLONE_VERSION = old
+
+    def test_a_clip_with_no_clone_version_is_one_of_the_shipped_ones_and_keeps_version_one_when_the_current_one_moves(self):
+        state = self.made(version=recipes.LEGACY_CLONE_VERSION)
+        for entry in state[0].values():
+            del entry["clone"]
+        old, old_finish = recipes.CLONE_VERSION, recipes.FINISH_VERSION
+        recipes.CLONE_VERSION, recipes.FINISH_VERSION = old + 1, old_finish + 1
+        try:
+            self.assertEqual(self.todo(state), {"clone": 0, "finish": 3, "hear": 3, "kept": 0, "current": 0})  # its version-1 take is in the store: finished again from it
+            for take in self.store.glob("*.wav"):
+                take.unlink()
+            self.assertEqual(self.todo(state), {"clone": 0, "finish": 0, "hear": 0, "kept": 3, "current": 0})  # the take is gone: no new reading takes the clip's place
+        finally:
+            recipes.CLONE_VERSION, recipes.FINISH_VERSION = old, old_finish
 
     def test_a_kept_clip_is_judged_by_its_own_seed_and_take_not_the_runs_seed(self):
         state = self.made(seed=100, take=2)
@@ -394,7 +411,7 @@ class Recipes(unittest.TestCase):
 
     def test_only_forces_the_finish_of_a_current_clip_but_not_a_new_take(self):
         state = self.made()
-        self.assertEqual(self.todo(state, jobs=self.jobs[:1], force=True), {"clone": 0, "finish": 1, "hear": 1, "current": 0})
+        self.assertEqual(self.todo(state, jobs=self.jobs[:1], force=True), {"clone": 0, "finish": 1, "hear": 1, "kept": 0, "current": 0})
 
     def test_a_clip_finished_before_recipes_is_current_and_a_plan_that_clones_declares_the_voice_model_memory(self):
         clips, numbers = self.made()
@@ -485,7 +502,7 @@ class RenderRun(unittest.TestCase):
         for text in (self.LINE, self.OTHER):
             (self.clips / f"{clip_id(text)}.m4a").write_bytes(clip_id(text).encode())
             clips[text] = {"file": f"{clip_id(text)}.m4a", "seconds": 1.0, "take": take, "tempo": 1.0, "wpm": 100}
-            self.sf.write(self.store / f"{recipes.clone_key(text, 100 + take, reference)}.wav", self.np.zeros(2400, self.np.float32), 24000)
+            self.sf.write(self.store / f"{recipes.clone_key(text, 100 + take, reference, recipes.LEGACY_CLONE_VERSION)}.wav", self.np.zeros(2400, self.np.float32), 24000)
         (self.clips / "manifest.json").write_text(json.dumps({"voice": "bright-friend", "clips": clips, "numbers": {}}))
 
     def test_a_finish_bump_refinishes_the_kept_take_and_clones_nothing(self):
@@ -500,8 +517,26 @@ class RenderRun(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(self.cloned, [])
         reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
-        self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference)}.wav" for t in (self.LINE, self.OTHER)))
+        self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference, recipes.LEGACY_CLONE_VERSION)}.wav" for t in (self.LINE, self.OTHER)))
         self.assertEqual({e["take"] for e in clips.values()}, {2})
+
+    def test_a_shipped_clip_whose_take_is_not_in_the_store_is_left_as_it_is_not_cloned_again(self):
+        self.seed_old_clips(take=2)
+        for take in self.store.glob("*.wav"):
+            take.unlink()
+        before = json.loads((self.clips / "manifest.json").read_text())["clips"][self.LINE]
+        rc, clips = self.render("--only", self.LINE)
+        self.assertEqual((rc, self.cloned), (0, []))
+        self.assertEqual({k: clips[self.LINE][k] for k in ("file", "take")}, {k: before[k] for k in ("file", "take")})
+        self.assertEqual(clips[self.LINE]["clone"], recipes.LEGACY_CLONE_VERSION)
+
+    def test_a_remade_take_after_a_kept_one_is_rejected_is_cloned_at_the_current_version(self):
+        self.seed_old_clips(take=2)
+        self.heard_by_file[clip_id(self.LINE) + ".m4a"] = "Count the cats."
+        self.render("--only", self.LINE)
+        spoken = [c for c in self.cloned if c[0] == self.LINE]
+        self.assertEqual([s for _, s in spoken], [103, 104, 105, 106, 107])  # the kept take 2 is only finished again; each later take is new
+        self.assertTrue(any(p.name == f"{recipes.clone_key(self.LINE, 103, recipes.reference_key(self.root / 'bright-friend.wav', 'hi'))}.wav" for p in self.store.iterdir()))
 
     def test_a_kept_clip_whose_remade_takes_are_all_rejected_is_a_failure_and_the_run_exits_one(self):
         self.seed_old_clips(take=2)
@@ -587,13 +622,6 @@ class CloneBatching(unittest.TestCase):
         self.assertEqual(tts.batches, [["b", "cc"], ["ddd", "aaaa"], ["eeeee"]])  # shortest first, so a group does not wait on a long member
         self.assertEqual(mx.seeds, [101, 103, 104])
 
-    def test_a_group_of_long_sentences_is_smaller_than_one_of_numbers(self):
-        numbers = [{"spoken": f"number {i}.", "seed": i} for i in range(10)]
-        long = [{"spoken": "x" * 80, "seed": i} for i in range(7)]
-        self.assertEqual([len(g) for g in clone.groups(numbers, 8)], [8, 2])
-        self.assertEqual([len(g) for g in clone.groups(long, 8)], [3, 3, 1])
-        self.assertEqual(len(clone.groups([{"spoken": "y" * 500, "seed": 1}], 8)), 1)  # a sentence over the budget still gets a group
-
     def test_one_job_without_a_tail_is_said_by_the_models_own_generate(self):
         tts, mx = self.Tts(), self.Mx()
         list(clone.say(tts, mx, self.jobs(["one", "two"]), "r.wav", "ref", tail=None, batch=1))
@@ -624,10 +652,13 @@ class CloneGate(unittest.TestCase):
         self.assertEqual(len(measure_clone.verdict(self.base, {"count": 40, "right": 38, "seconds": 0.90})), 1)
         self.assertEqual(len(measure_clone.verdict(self.base, {"count": 40, "right": 38, "seconds": 0.70})), 1)
 
-    def test_a_decode_only_change_must_keep_the_waveform(self):
+    def test_a_tail_decode_must_sound_like_the_whole_decode_and_beat_another_reading(self):
         ok = {"count": 40, "right": 38, "seconds": 0.80}
-        self.assertEqual(measure_clone.verdict(self.base, ok, 0.999), [])
-        self.assertEqual(len(measure_clone.verdict(self.base, ok, 0.90)), 1)
+        self.assertEqual(measure_clone.verdict(self.base, ok, 0.999, tail=True, other=0.90), [])
+        self.assertEqual(len(measure_clone.verdict(self.base, ok, 0.90, tail=True)), 1)
+        self.assertEqual(len(measure_clone.verdict(self.base, ok, 0.97, tail=True, other=0.98)), 1)  # a check that cannot tell the same sound from another reading
+        self.assertEqual(len(measure_clone.verdict(self.base, ok, None, tail=True)), 1)  # the comparison was not measured
+        self.assertEqual(measure_clone.verdict(self.base, ok, None, tail=False), [])
 
     def test_the_forty_numbers_are_forty_distinct_numbers_in_both_tones(self):
         nums = measure_clone.the_numbers()

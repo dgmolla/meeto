@@ -19,7 +19,10 @@ from voice_common import NUMBER_MAX, TONES, clip_id, number_clip_name, number_te
 
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
 # Bump when how a take is cloned changes (model settings, trimming of the raw take), so takes made the old way are not reused.
-CLONE_VERSION = 1
+# 2: a take decodes the reference's tail and a group of up to 8 is said in one call (clone.py). A kept clip keeps the version of the take it was made from
+# (its manifest entry's `clone`, LEGACY_CLONE_VERSION when absent), so a bump changes only new takes and never the clips kids already hear.
+CLONE_VERSION = 2
+LEGACY_CLONE_VERSION = 1
 # The seed a clip's takes start at unless the run is given another; a clip made before the manifest kept its seed was made at this one.
 DEFAULT_SEED = 100
 # Bump when how a take is finished changes (slow-down, cut, loudness, bitrate), so every clip is finished again from its take.
@@ -81,8 +84,8 @@ def reference_key(audio_path, text: str) -> str:
     return hashlib.sha256(f"{file_sha256(audio_path)}|{text}".encode()).hexdigest()[:16]
 
 
-def clone_key(spoken: str, seed: int, reference: str) -> str:
-    body = {"model": CLONE_MODEL, "version": CLONE_VERSION, "spoken": spoken, "seed": seed, "reference": reference}
+def clone_key(spoken: str, seed: int, reference: str, version=None) -> str:
+    body = {"model": CLONE_MODEL, "version": CLONE_VERSION if version is None else version, "spoken": spoken, "seed": seed, "reference": reference}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -123,6 +126,13 @@ def start(entry, seed: int, reseed: bool) -> tuple:
     return seed, 0
 
 
+def take_version(entry, reseed: bool = False) -> int:
+    """The clone version of the take a job starts from: its kept clip's own (the legacy version when the entry does not say), else the current one for a new take."""
+    if entry and not reseed:
+        return entry.get("clone", LEGACY_CLONE_VERSION)
+    return CLONE_VERSION
+
+
 def is_current(job: dict, entry, clips_dir: Path, reference: str) -> bool:
     """A clip is up to date when its file exists and its recipe is the one its own take and FINISH_VERSION give now.
     An entry with no recipe was made by the finish steps in force before recipes: it is current, and the run stamps it."""
@@ -130,7 +140,7 @@ def is_current(job: dict, entry, clips_dir: Path, reference: str) -> bool:
         return False
     if "recipe" not in entry:
         return True
-    key = clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference)
+    key = clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference, take_version(entry))
     return entry["recipe"] == finish_key(job, key)
 
 
@@ -142,13 +152,20 @@ def todo_jobs(jobs, clips: dict, numbers: dict, clips_dir: Path, reference: str,
 def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: str, reseed: bool = False) -> dict:
     """The work a run would do for the jobs it makes (todo_jobs), counted without loading a model. A job is counted at its first take; takes the judge rejects add more.
     A finished file's bytes are not known before it is made, so every job is counted as heard."""
-    todo = {"clone": 0, "finish": 0, "hear": 0}
+    todo = {"clone": 0, "finish": 0, "hear": 0, "kept": 0}
     for job in jobs:
-        job_seed, t = start(entry_of(job, clips, numbers), seed, reseed)
-        if not (store / f"{clone_key(job['spoken'], job_seed + t, reference)}.wav").exists():
+        entry = entry_of(job, clips, numbers)
+        job_seed, t = start(entry, seed, reseed)
+        version = take_version(entry, reseed)
+        if (store / f"{clone_key(job['spoken'], job_seed + t, reference, version)}.wav").exists():
+            todo["finish"] += 1
+            todo["hear"] += 1
+        elif version < CLONE_VERSION:
+            todo["kept"] += 1  # a shipped clip whose take is not in the store: cloning it now would make a new reading, so the clip stays as it is
+        else:
             todo["clone"] += 1
-        todo["finish"] += 1
-        todo["hear"] += 1
+            todo["finish"] += 1
+            todo["hear"] += 1
     return todo
 
 
@@ -169,4 +186,5 @@ def format_plan(todo: dict, total: int, current: int) -> str:
         f"hear   {todo['hear']:5d}  (Whisper, about {SECONDS_PER_HEAR:g} s each)",
         f"time   about {minutes:.0f} min, more when takes are rejected and made again",
         f"declare {est['memory_mib']} MiB in the heavy-run line",
+        *([f"kept   {todo['kept']:5d}  (shipped clips whose take is not in the take store: left as they are)"] if todo.get("kept") else []),
     ])
