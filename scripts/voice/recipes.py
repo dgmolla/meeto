@@ -1,0 +1,172 @@
+"""What each voice step makes is named by its recipe, so a run redoes only the steps whose recipe changed.
+
+Three steps make a clip, each keyed by what goes into it:
+- Clone: the voice model says the words. Its key (clone_key) is the words it is asked to say, the seed, the model, the reference and CLONE_VERSION.
+  A take is a WAV in the take store under that key and is never deleted by a run, so a later finish or a reworded neighbour needs no new cloning.
+- Finish: slow, cut, loudness and AAC. Its key (finish_key) is the take's key, the kind of clip and FINISH_VERSION; the manifest keeps it as the clip's `recipe`.
+  Change the stretch, cut, loudness or bitrate, bump FINISH_VERSION, and the next run re-finishes every clip from its stored take with no voice model.
+- Hear: Whisper's words for the finished file, keyed by the file's SHA-256 in hearing.json (hearing.py); a file that did not change is not heard again.
+
+`plan` counts the work from these keys alone, with no model, so `render.py --plan` can say what a run costs before it starts.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+
+from hearing import file_sha256
+from voice_common import NUMBER_MAX, TONES, clip_id, number_clip_name, number_text, piece_text
+
+CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
+# Bump when how a take is cloned changes (model settings, trimming of the raw take), so takes made the old way are not reused.
+CLONE_VERSION = 1
+# The seed a clip's takes start at unless the run is given another; a clip made before the manifest kept its seed was made at this one.
+DEFAULT_SEED = 100
+# Bump when how a take is finished changes (slow-down, cut, loudness, bitrate), so every clip is finished again from its take.
+FINISH_VERSION = 1
+
+# Rough seconds per clip a step takes on this Mac, from the numbers task: the voice model, six ffmpeg runs at a time, and Whisper's padded 30-second window.
+SECONDS_PER_CLONE = 4.0
+SECONDS_PER_FINISH = 0.02
+SECONDS_PER_HEAR = 1.0
+# What to declare in the heavy-run line: the voice model's process (capped at 7 GiB) and Whisper's (capped at 3.5 GiB) never share a process, so a run needs the larger one it may use.
+CLONE_MEMORY_MIB = 8192
+FINISH_MEMORY_MIB = 512
+
+
+def pins(path=None) -> dict:
+    """The pinned package versions in requirements.txt."""
+    path = Path(path) if path else Path(__file__).resolve().parent / "requirements.txt"
+    found = {}
+    for line in path.read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if line:
+            name, _, version = line.partition("==")
+            found[name.strip().lower()] = version.strip()
+    return found
+
+
+def environment_problems(pinned: dict, installed) -> list:
+    """What differs between the pins and the installed packages; `installed(name)` returns a version or None."""
+    problems = []
+    for name, version in pinned.items():
+        have = installed(name)
+        if have != version:
+            problems.append(f"{name}: pinned {version}, installed {have or 'nothing'}")
+    return problems
+
+
+def installed_version(name: str):
+    from importlib.metadata import PackageNotFoundError, version
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
+def require_environment() -> None:
+    """Stop before a model step runs in an environment other than the pinned one."""
+    problems = environment_problems(pins(), installed_version)
+    if problems:
+        raise SystemExit("the voice environment is not the pinned one (scripts/voice/requirements.txt):\n  " + "\n  ".join(problems))
+
+
+def take_store() -> Path:
+    """Where raw takes live between tasks: a folder in the Mac's user library, which no task's cleanup removes. MEADOW_VOICE_TAKES moves it."""
+    override = os.environ.get("MEADOW_VOICE_TAKES")
+    return Path(override) if override else Path.home() / "Library/Application Support/Meadow Voice/takes"
+
+
+def reference_key(audio_path, text: str) -> str:
+    return hashlib.sha256(f"{file_sha256(audio_path)}|{text}".encode()).hexdigest()[:16]
+
+
+def clone_key(spoken: str, seed: int, reference: str) -> str:
+    body = {"model": CLONE_MODEL, "version": CLONE_VERSION, "spoken": spoken, "seed": seed, "reference": reference}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
+
+
+def finish_key(job: dict, take_key: str) -> str:
+    body = {"version": FINISH_VERSION, "take": take_key, "kind": job["kind"], "join": job["join"]}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
+
+
+def make_jobs(pieces, wanted_lines, numbers) -> list:
+    """Every clip a run may make: a line or template piece (judged by words and pace) and a number in a tone (judged by words alone).
+    A piece, and every number, is joined inside a sentence, so it is cut tight."""
+    piece_set = set(pieces)
+    jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in piece_set else t, "name": clip_id(t), "join": t in piece_set}
+            for t in wanted_lines]
+    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "join": True}
+             for n, tone in numbers]
+    return jobs
+
+
+def number_range(spec: str) -> list:
+    if spec == "none":
+        return []
+    first, _, last = spec.partition("-")
+    return [(n, tone) for n in range(int(first), int(last or first) + 1) for tone in TONES]
+
+
+def entry_of(job: dict, clips: dict, numbers: dict):
+    if job["kind"] == "line":
+        return clips.get(job["key"])
+    n, tone = job["key"]
+    return numbers.get(tone, {}).get(str(n))
+
+
+def start(entry, seed: int, reseed: bool) -> tuple:
+    """The seed and take a job starts from: its kept clip's own, so a re-finish uses the take that was heard and kept; a new clip, or a run given --seed, starts at take 0 of that seed."""
+    if entry and not reseed:
+        return entry.get("seed", DEFAULT_SEED), entry["take"]
+    return seed, 0
+
+
+def is_current(job: dict, entry, clips_dir: Path, reference: str) -> bool:
+    """A clip is up to date when its file exists and its recipe is the one its own take and FINISH_VERSION give now.
+    An entry with no recipe was made by the finish steps in force before recipes: it is current, and the run stamps it."""
+    if not entry or not (clips_dir / entry["file"]).exists():
+        return False
+    if "recipe" not in entry:
+        return True
+    key = clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference)
+    return entry["recipe"] == finish_key(job, key)
+
+
+def todo_jobs(jobs, clips: dict, numbers: dict, clips_dir: Path, reference: str, force: bool) -> list:
+    """The jobs a run makes: every one when forced (--only), else those that are not current."""
+    return [j for j in jobs if force or not is_current(j, entry_of(j, clips, numbers), clips_dir, reference)]
+
+
+def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: str, reseed: bool = False) -> dict:
+    """The work a run would do for the jobs it makes (todo_jobs), counted without loading a model. A job is counted at its first take; takes the judge rejects add more.
+    A finished file's bytes are not known before it is made, so every job is counted as heard."""
+    todo = {"clone": 0, "finish": 0, "hear": 0}
+    for job in jobs:
+        job_seed, t = start(entry_of(job, clips, numbers), seed, reseed)
+        if not (store / f"{clone_key(job['spoken'], job_seed + t, reference)}.wav").exists():
+            todo["clone"] += 1
+        todo["finish"] += 1
+        todo["hear"] += 1
+    return todo
+
+
+def estimate(todo: dict) -> dict:
+    seconds = todo["clone"] * SECONDS_PER_CLONE + todo["finish"] * SECONDS_PER_FINISH + todo["hear"] * SECONDS_PER_HEAR
+    # A finished take the judge rejects makes the run clone the next one, which no plan can count, so any run that finishes declares the voice model's memory.
+    memory = CLONE_MEMORY_MIB if todo["finish"] else FINISH_MEMORY_MIB
+    return {"seconds": seconds, "memory_mib": memory}
+
+
+def format_plan(todo: dict, total: int, current: int) -> str:
+    est = estimate(todo)
+    minutes = est["seconds"] / 60
+    return "\n".join([
+        f"{total} clips: {current} up to date",
+        f"clone  {todo['clone']:5d}  (voice model, about {SECONDS_PER_CLONE:g} s each)",
+        f"finish {todo['finish']:5d}  (ffmpeg, about {SECONDS_PER_FINISH:g} s each)",
+        f"hear   {todo['hear']:5d}  (Whisper, about {SECONDS_PER_HEAR:g} s each)",
+        f"time   about {minutes:.0f} min, more when takes are rejected and made again",
+        f"declare {est['memory_mib']} MiB in the heavy-run line",
+    ])

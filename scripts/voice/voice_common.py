@@ -4,7 +4,6 @@ import re
 
 # The voice Bee has: the "bright friend" designed voice, cloned from a short reference so every clip sounds like one person.
 VOICE_NAME = "bright-friend"
-SETTINGS_VERSION = 4
 
 # Numbers 0 to 999 are made twice: with the voice still going (a number in the middle of a sentence, so more words follow)
 # and with it falling (the last thing in a sentence). Speaker joins them to the template pieces with a short gap (SpokenClips.pieceGap).

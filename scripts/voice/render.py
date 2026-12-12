@@ -2,35 +2,41 @@
 """Render Bee's fixed lines as AAC clips, check each by transcribing it back, and write the manifest.
 
 Usage (from the repository root, inside the voice environment; see scripts/voice/README.md):
-    python scripts/voice/render.py [--lines scripts/voice/lines.txt] [--work DIR] [--only TEXT ...] [--max-takes 4]
+    python scripts/voice/render.py --plan      # print the work, time and memory to declare; load no model
+    python scripts/voice/render.py [--lines scripts/voice/lines.txt] [--only TEXT ...] [--max-takes 8]
 
 A clip is kept only when Whisper hears exactly the line's words and its pace lands in the band (voice_common.PACE_BAND).
 The clone speaks faster than a child can follow, so each take is slowed toward PACE_TARGET (counted with the pause Speaker leaves after a
 sentence) with a pitch-preserving time stretch to no less than MIN_TEMPO of its speed (a deeper stretch smears speech). A take whose words differ, or whose pace is still outside the band after that stretch, is made again, up to eight takes.
-Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, except that one with a number after it is said with a comma added (voice_common.piece_text) so the voice keeps going; it is then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by the words alone.
-A line whose clip is already in the manifest is skipped, so a re-run renders only new or reworded lines.
-A take already in the work folder is reused (--fresh renders again); takes are named by the words the voice is asked to say, so changing piece_text makes new takes. Models run on this Mac only; the app ships the clips.
+Template pieces (scripts/voice/pieces.txt: the words between numbers, such as "plus") are rendered as lines are, except that one with a number after it is said with a comma added (voice_common.piece_text) so the voice keeps going; it is then cut tight to their speech (tighten) like the number clips, because they are joined inside a sentence. Numbers 0 to 999 are rendered in two tones, still going ("forty seven,") and ending ("forty seven."), at the clone's own pace, and checked by their words alone.
+
+Each step is keyed by its recipe (recipes.py), so a run makes only what changed: a clip whose recipe is current is skipped, a take already in the take store is never cloned again, and a file Whisper has already heard is not heard again.
+The voice model runs in one process, Whisper in another, and this script, which loads neither, runs ffmpeg between them. Models run on this Mac only; the app ships the clips.
 """
 import argparse
-import gc
 import json
+import os
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hearing import Hearing  # noqa: E402
-from voice_common import (NUMBER_BITRATE, NUMBER_MAX, SETTINGS_VERSION, TONES, VOICE_NAME, clip_id, ends_lower, in_band, normalise,  # noqa: E402
-                          number_clip_name, number_text, pace_wpm, piece_text, tempo_for)
+import recipes  # noqa: E402
+from hearing import CHECK_MEMORY_MIB, Hearing, file_sha256, limit_memory  # noqa: E402
+from voice_common import (NUMBER_BITRATE, NUMBER_MAX, TONES, VOICE_NAME, ends_lower, in_band, normalise,  # noqa: E402
+                          pace_wpm, tempo_for)
 
 ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
-BATCH = 50  # clips cloned before the voice model is freed and they are listened to
-CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
+BATCH = 50  # clips cloned, finished and heard before the manifest is saved
+CLONE_CAP_MIB = 7168  # the voice model alone peaks near 6.4 GiB
+FINISH_WORKERS = 6  # ffmpeg runs at a time; finishing costs 15 to 20 ms a clip at this width
 def stretch(src: Path, dst: Path, tempo: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"rubberband=tempo={tempo:.4f}:formant=preserved",
                     "-ar", "24000", "-ac", "1", str(dst)], check=True)
@@ -60,139 +66,180 @@ def tighten(src: Path, dst: Path, thr: float = 0.006) -> None:
     sf.write(dst, x, sr)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
-    ap.add_argument("--work", default=str(ROOT / ".build/voice"))
-    ap.add_argument("--pieces", default=str(Path(__file__).resolve().parent / "pieces.txt"))
-    ap.add_argument("--numbers", default=f"0-{NUMBER_MAX}", help="range of numbers to render, such as 0-999, or none")
-    ap.add_argument("--redo-joins", action="store_true",
-                    help="drop the template pieces and the numbers in --numbers from the manifest so they are encoded again from the kept takes (after a change to tighten() or the bitrate)")
-    ap.add_argument("--only", nargs="*", help="render just these lines, even when a clip exists")
-    ap.add_argument("--seed", type=int, default=100, help="first random seed of a clip's takes; another one makes another reading of the same words, for a clip heard wrong inside a sentence")
-    ap.add_argument("--max-takes", type=int, default=8)
-    ap.add_argument("--fresh", action="store_true", help="clone every line again instead of reusing takes in the work folder")
-    args = ap.parse_args()
+def write_take(out: Path, samples, sr: int) -> None:
+    """Put a take in the store whole: written under a name only this writer has, then renamed, so two tasks cloning one take never write one file
+    and a run stopped mid-write leaves no half take under a recipe's name."""
+    fd, part = tempfile.mkstemp(suffix=".part", dir=out.parent)
+    os.close(fd)
+    sf.write(part, samples, sr, format="WAV")
+    os.replace(part, out)
 
+
+def clone_stage(job_file: str) -> int:
+    """Runs in its own process: say each job's words with the voice model and write the raw take, then exit so the model's memory goes back."""
+    recipes.require_environment()
     import mlx.core as mx
     mx.set_cache_limit(1 << 30)  # do not let MLX's cache grow past 1 GB on top of a model
-    mx.set_memory_limit(7 << 30)  # the voice model alone peaks near 6.4 GiB and Whisper near 2 GiB; a shared Mac has about 7 GiB free
+    mx.set_memory_limit(CLONE_CAP_MIB << 20)
     from mlx_audio.tts.utils import load_model
+    spec = json.loads(Path(job_file).read_text())
+    tts = load_model(recipes.CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
+    for j in spec["jobs"]:
+        mx.random.seed(j["seed"])
+        res = tts.generate(text=j["spoken"], ref_audio=spec["ref_audio"], ref_text=spec["ref_text"], language="English")
+        write_take(Path(j["out"]), trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
+    print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
+    return 0
+
+
+def hear_stage(job_file: str) -> int:
+    """Runs in its own process: hear each file once with Whisper, record the words, then exit."""
+    recipes.require_environment()
+    import mlx.core as mx
+    limit_memory(mx, CHECK_MEMORY_MIB)
+    hearing = Hearing()
+    for path in json.loads(Path(job_file).read_text())["files"]:
+        hearing.hear(path)
+        hearing.save()
+    print(f"  Whisper peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
+    return 0
+
+
+def run_stage(name: str, payload: dict, tmp: Path) -> None:
+    """Run one model step in a fresh process, so the voice model and Whisper never share memory or outlive their step."""
+    job_file = tmp / f"{name}.json"
+    job_file.write_text(json.dumps(payload))
+    subprocess.run([sys.executable, str(Path(__file__).resolve()), f"--stage-{name}", str(job_file)], check=True)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lines", default=str(Path(__file__).resolve().parent / "lines.txt"))
+    ap.add_argument("--pieces", default=str(Path(__file__).resolve().parent / "pieces.txt"))
+    ap.add_argument("--numbers", default=f"0-{NUMBER_MAX}", help="range of numbers to render, such as 0-999, or none")
+    ap.add_argument("--only", nargs="*", help="run just these lines, even when a clip exists")
+    ap.add_argument("--seed", type=int, help=f"first random seed of the takes of the clips made, {recipes.DEFAULT_SEED} unless given; another one makes another reading of the same words, for a clip heard wrong inside a sentence. A clip kept earlier keeps its own seed and take unless this is given")
+    ap.add_argument("--max-takes", type=int, default=8)
+    ap.add_argument("--plan", action="store_true", help="print the clone, finish and hear work, its time and the memory to declare, then stop")
+    ap.add_argument("--stage-clone", metavar="JOBS", help=argparse.SUPPRESS)
+    ap.add_argument("--stage-hear", metavar="JOBS", help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+    if args.stage_clone:
+        return clone_stage(args.stage_clone)
+    if args.stage_hear:
+        return hear_stage(args.stage_hear)
 
     def read_list(path: str) -> list:
         return [l.strip() for l in Path(path).read_text().splitlines() if l.strip()] if Path(path).exists() else []
 
-    lines = read_list(args.lines) + [p for p in read_list(args.pieces) if p not in read_list(args.lines)]
+    pieces = read_list(args.pieces)
+    lines = read_list(args.lines) + [p for p in pieces if p not in read_list(args.lines)]
     manifest_path = CLIPS / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
-    current = manifest.get("settings") == SETTINGS_VERSION
-    clips = manifest.get("clips", {}) if current else {}
-    numbers = {t: dict(manifest.get("numbers", {}).get(t, {})) for t in TONES} if current else {t: {} for t in TONES}
-    first, _, last = args.numbers.partition("-")
-    if args.redo_joins:
-        for text in set(read_list(args.pieces)):
-            if text in clips:
-                (CLIPS / clips[text]["file"]).unlink(missing_ok=True); del clips[text]
-        if args.numbers != "none":
-            for tone in TONES:
-                for n in range(int(first), int(last) + 1):
-                    if str(n) in numbers[tone]:
-                        (CLIPS / numbers[tone][str(n)]["file"]).unlink(missing_ok=True); del numbers[tone][str(n)]
-    work = Path(args.work); work.mkdir(parents=True, exist_ok=True); CLIPS.mkdir(parents=True, exist_ok=True)
-
-    wanted = args.only if args.only else [l for l in lines if not (l in clips and (CLIPS / clips[l]["file"]).exists())]
-    wanted_numbers = [] if args.numbers == "none" else [(n, tone) for n in range(int(first), int(last) + 1) for tone in TONES
-                                                       if not (str(n) in numbers[tone] and (CLIPS / numbers[tone][str(n)]["file"]).exists())]
+    clips = manifest.get("clips", {})
+    numbers = {t: dict(manifest.get("numbers", {}).get(t, {})) for t in TONES}
+    store = recipes.take_store()
     ref_audio = REFERENCE / "bright-friend.wav"
     ref_text = (REFERENCE / "bright-friend.txt").read_text().strip()
-    print(f"{len(wanted)} of {len(lines)} lines and {len(wanted_numbers)} number clips to render", flush=True)
+    reference = recipes.reference_key(ref_audio, ref_text)
 
-    # The voice model and Whisper together peaked at 7.5 to 9 GB of GPU memory, more than a shared Mac has free, so they are never loaded together:
-    # each batch is cloned with the voice model, which is then freed, and only then listened to with Whisper.
-    sr = 24000
+    all_jobs = recipes.make_jobs(pieces, lines, recipes.number_range(args.numbers))
+    only = set(args.only or [])
+    jobs = [j for j in all_jobs if j["key"] in only] if only else all_jobs
+    seed, reseed = (args.seed if args.seed is not None else recipes.DEFAULT_SEED), args.seed is not None
+    todo_jobs = recipes.todo_jobs(jobs, clips, numbers, CLIPS, reference, force=bool(only))
+    if args.plan:
+        todo = recipes.plan(todo_jobs, clips, numbers, store, seed, reference, reseed)
+        print(recipes.format_plan(todo, len(all_jobs), len(all_jobs) - len(todo_jobs)))
+        return 0
+
+    CLIPS.mkdir(parents=True, exist_ok=True); store.mkdir(parents=True, exist_ok=True)
     hearing = Hearing()
 
-    def free() -> None:
-        gc.collect(); mx.clear_cache()
+    def stamp(job: dict) -> None:
+        """A clip finished before recipes existed was made the way the current recipe says, from the default seed: record its seed and recipe so a later change to the recipe is seen."""
+        entry = recipes.entry_of(job, clips, numbers)
+        if entry and "recipe" not in entry and (CLIPS / entry["file"]).exists():
+            entry["seed"] = entry.get("seed", recipes.DEFAULT_SEED)
+            entry["recipe"] = recipes.finish_key(job, recipes.clone_key(job["spoken"], entry["seed"] + entry["take"], reference))
 
-    def length(path: Path) -> float:
-        info = sf.info(path)
-        return info.frames / info.samplerate
+    for j in all_jobs:
+        stamp(j)
+    for j in todo_jobs:
+        j["seed"], j["t0"] = recipes.start(recipes.entry_of(j, clips, numbers), seed, reseed)  # a kept clip is made again from its own take
+    print(f"{len(todo_jobs)} of {len(all_jobs)} clips to make", flush=True)
 
     def save() -> None:
-        body = {"voice": VOICE_NAME, "settings": SETTINGS_VERSION, "clips": dict(sorted(clips.items())),
+        body = {"voice": VOICE_NAME, "recipes": {"clone": recipes.CLONE_VERSION, "finish": recipes.FINISH_VERSION},
+                "clips": dict(sorted(clips.items())),
                 "numbers": {t: dict(sorted(numbers[t].items(), key=lambda kv: int(kv[0]))) for t in TONES}}
         manifest_path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n")
 
-    # Every clip to make: a line or template piece (kind "line", judged by words and pace), or a number in a tone (judged by its words alone).
-    # A number is said at the clone's own pace so they match, and one to three words have no pace to judge.
-    pieces = set(read_list(args.pieces))
-    jobs = [{"kind": "line", "key": t, "spoken": piece_text(t) if t in pieces else t, "name": clip_id(t), "take": clip_id(piece_text(t) if t in pieces else t), "join": t in pieces} for t in wanted]
-    jobs += [{"kind": "number", "key": (n, tone), "spoken": number_text(n, tone), "name": number_clip_name(n, tone), "take": number_clip_name(n, tone), "join": True} for n, tone in wanted_numbers]
-    print(f"{len(jobs)} clips in all", flush=True)
+    def take_path(j: dict, t: int) -> Path:
+        return store / f"{recipes.clone_key(j['spoken'], j['seed'] + t, reference)}.wav"
 
-    def clone(batch: list, t: int) -> None:
-        """One take, number `t`, for each job in the batch that has none yet; reuses take 0 from the work folder unless --fresh."""
-        nonlocal sr
-        todo = [j for j in batch if args.fresh or t > 0 or not (work / f"{j['take']}.wav").exists()]
-        if not todo:
-            return
-        tts = load_model(CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
-        for j in todo:
-            mx.random.seed(args.seed + t)
-            res = tts.generate(text=j["spoken"], ref_audio=str(ref_audio), ref_text=ref_text, language="English")
-            sf.write(work / f"{j['take']}.wav", trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
-        del tts; free()
-        print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
+    def finish(j: dict, t: int, tmp: Path) -> float:
+        """Slow, cut, loudness and AAC from the stored take; returns the tempo used."""
+        raw, m4a, tempo = take_path(j, t), CLIPS / f"{j['name']}.m4a", 1.0
+        step = tmp / f"{j['name']}.wav"
+        if j["kind"] == "line":
+            tempo = tempo_for(j["spoken"], sf.info(raw).frames / sf.info(raw).samplerate)
+            stretch(raw, step, tempo)
+            if j["join"]:
+                tighten(step, step)
+            encode(step, m4a)
+        else:
+            tighten(raw, step); encode(step, m4a, NUMBER_BITRATE)
+        return tempo
 
-    def judge(batch: list, t: int) -> list:
-        """Listen to each job's encoded take; keep the clean ones and return the jobs that need another take."""
-        again = []
-        for j in batch:
-            text, name = j["spoken"], j["name"]; raw = work / f"{j['take']}.wav"; m4a = CLIPS / f"{name}.m4a"
-            if j["kind"] == "line":
-                slow = work / f"{j['take']}.slow.wav"; tempo = tempo_for(text, length(raw))
-                stretch(raw, slow, tempo)
-                if j["join"]:
-                    tighten(slow, slow)
-                encode(slow, m4a)
-            else:
-                tight = work / f"{j['take']}.tight.wav"; tighten(raw, tight); encode(tight, m4a, NUMBER_BITRATE)
-            # Listen to the encoded clip, the one the app ships: AAC can turn a clean take into a misheard word.
-            heard = hearing.hear(m4a)
-            same = normalise(heard) == normalise(text)
-            seconds = hearing.seconds(m4a)
-            if j["kind"] == "line":
-                wpm = pace_wpm(text, seconds)
-                if same and in_band(text, wpm):
-                    clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm)}
-                    print(f"ok   {text}", flush=True); continue
-                print(f"  take {t} pace {wpm:.0f} or words {heard!r}: {text}", flush=True)
-            else:
-                if same:
-                    num, tone = j["key"]; samples, rate = sf.read(raw, dtype="float32")
-                    numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "fall": round(ends_lower(samples, rate), 1)}
-                    print(f"ok   {j['key']}", flush=True); continue
-                print(f"  take {t} heard {heard!r}: {j['key']}", flush=True)
-            m4a.unlink(missing_ok=True); raw.unlink(); again.append(j)
-        hearing.save(); hearing.release(); free()
-        print(f"  Whisper peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True); mx.reset_peak_memory()
-        return again
+    def judge(j: dict, t: int, tempo: float) -> bool:
+        """Read the finished file's words from the hearing record and keep the clip when they and the pace are right."""
+        text, m4a = j["spoken"], CLIPS / f"{j['name']}.m4a"
+        heard, seconds = hearing.hear(m4a), hearing.seconds(m4a)
+        same = normalise(heard) == normalise(text)
+        recipe = recipes.finish_key(j, recipes.clone_key(text, j["seed"] + t, reference))
+        if j["kind"] == "line":
+            wpm = pace_wpm(text, seconds)
+            if same and in_band(text, wpm):
+                clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm), "seed": j["seed"], "recipe": recipe}
+                print(f"ok   {text}", flush=True); return True
+            print(f"  take {t} pace {wpm:.0f} or words {heard!r}: {text}", flush=True)
+        else:
+            if same:
+                num, tone = j["key"]; samples, rate = sf.read(take_path(j, t), dtype="float32")
+                numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "fall": round(ends_lower(samples, rate), 1), "seed": j["seed"], "recipe": recipe}
+                print(f"ok   {j['key']}", flush=True); return True
+            print(f"  take {t} heard {heard!r}: {j['key']}", flush=True)
+        m4a.unlink(missing_ok=True)
+        return False
 
-    failures = []
-    pending = jobs
-    for t in range(args.max_takes):
-        if not pending:
-            break
-        again = []
-        for start in range(0, len(pending), BATCH):
-            batch = pending[start:start + BATCH]
-            clone(batch, t)
-            again += judge(batch, t)
-            save()
-            print(f"[take {t}: {start + len(batch)}/{len(pending)}]", flush=True)
-        pending = again
-    failures = [str(j["key"]) for j in pending]
+    pending, failures = todo_jobs, []
+    with tempfile.TemporaryDirectory() as tmp_name:
+        tmp = Path(tmp_name)
+        for r in range(args.max_takes):
+            dropped = [j for j in pending if j["t0"] + r >= args.max_takes]  # a job that starts at a later take has fewer left; with none left it has no clean take
+            failures += dropped
+            pending = [j for j in pending if j not in dropped]
+            if not pending:
+                break
+            again = []
+            for start in range(0, len(pending), BATCH):
+                batch = pending[start:start + BATCH]
+                missing = [j for j in batch if not take_path(j, j["t0"] + r).exists()]
+                if missing:
+                    run_stage("clone", {"ref_audio": str(ref_audio), "ref_text": ref_text,
+                                        "jobs": [{"spoken": j["spoken"], "seed": j["seed"] + j["t0"] + r, "out": str(take_path(j, j["t0"] + r))} for j in missing]}, tmp)
+                with ThreadPoolExecutor(FINISH_WORKERS) as pool:
+                    tempos = list(pool.map(lambda j: finish(j, j["t0"] + r, tmp), batch))
+                unheard = [str(CLIPS / f"{j['name']}.m4a") for j in batch if file_sha256(CLIPS / f"{j['name']}.m4a") not in hearing.files]
+                if unheard:
+                    run_stage("hear", {"files": unheard}, tmp)
+                    hearing = Hearing()
+                again += [j for j, tempo in zip(batch, tempos) if not judge(j, j["t0"] + r, tempo)]
+                save()
+                print(f"[take {r}: {start + len(batch)}/{len(pending)}]", flush=True)
+            pending = again
+    failures = [str(j["key"]) for j in failures + pending]
 
     # Drop clips whose line is no longer spoken, so the app does not ship dead audio.
     keep = set(lines)
