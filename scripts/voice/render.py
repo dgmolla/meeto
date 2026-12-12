@@ -100,9 +100,9 @@ def clone_stage(job_file: str) -> int:
     recipes.require_environment()
     import mlx.core as mx
     mx.set_cache_limit(1 << 30)  # do not let MLX's cache grow past 1 GB on top of a model
-    mx.set_memory_limit(CLONE_CAP_MIB << 20)
     from mlx_audio.tts.utils import load_model
     spec = json.loads(Path(job_file).read_text())
+    mx.set_memory_limit(spec.get("cap_mib", CLONE_CAP_MIB) << 20)  # the old way's longest lines peak above the batched way's cap (save_takes.py)
     tts = load_model(recipes.CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
     # save_takes.py asks for the old way (no tail, one job a call) to remake a shipped take; a run of render.py takes the defaults.
     for j, samples in clone.say(tts, mx, spec["jobs"], spec["ref_audio"], spec["ref_text"], tail=spec.get("tail", clone.TAIL_FRAMES), batch=spec.get("batch", clone.BATCH_SIZE)):

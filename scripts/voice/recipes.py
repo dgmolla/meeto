@@ -185,7 +185,8 @@ def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: st
 
 
 def shipped_without_take(jobs, clips: dict, numbers: dict, store: Path, reference: str, clips_dir: Path) -> list:
-    """The shipped clips (an entry whose file is there) whose own take, at its own seed, take number and clone version, is not in the store.
+    """The shipped clips (an entry whose file is there, made at LEGACY_CLONE_VERSION) whose own take, at its own seed and take number, is not in the store.
+    A take of a later clone version was made in a batch and cannot be made again alone, so it is never listed.
     Each job comes back with its `seed` (the model's seed for that take), `take` and `version`; save_takes.py remakes these the old way."""
     missing = []
     for job in jobs:
@@ -194,7 +195,7 @@ def shipped_without_take(jobs, clips: dict, numbers: dict, store: Path, referenc
             continue
         job_seed, t = start(entry, DEFAULT_SEED, False)
         version = take_version(entry)
-        if not (store / f"{clone_key(job['spoken'], job_seed + t, reference, version)}.wav").exists():
+        if version == LEGACY_CLONE_VERSION and not (store / f"{clone_key(job['spoken'], job_seed + t, reference, version)}.wav").exists():
             missing.append({**job, "seed": job_seed + t, "take": t, "version": version})
     return missing
 

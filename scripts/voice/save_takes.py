@@ -33,6 +33,8 @@ from voice_common import NUMBER_MAX  # noqa: E402
 GROUP = 100  # takes made, finished and compared in one model process before they are stored, so a stopped run keeps what it saved
 MIN_CORRELATION = 0.99  # the same take, finished the same way, decodes to the same waveform; another take of the same words does not (it is near 0)
 MAX_SECONDS_APART = 0.02
+SAVE_MEMORY_MIB = 8192  # the one-a-call whole-reference way peaks at 6.9 GiB on the longest lines (README), above render.py's batched cap; measure_clone.py declares the same for it
+MODEL_CAP_MIB = 7168  # held to this in the model's process, a GiB under the declaration
 SECONDS_PER_OLD_TAKE = 2.5  # measured: the one-a-call way made 40 numbers in 97.6 s
 
 
@@ -56,11 +58,23 @@ def sounds_the_same(shipped: np.ndarray, made: np.ndarray, rate: int = 24000) ->
     return corr >= MIN_CORRELATION and apart <= MAX_SECONDS_APART, corr, apart
 
 
-def spread(items: list, count: int) -> list:
-    """`count` items spread evenly over the list, so a sample holds lines and both tones of numbers."""
+def spread(items: list, count: int, group=lambda item: None) -> list:
+    """`count` items spread evenly, an equal share from each group (a line, a number in each tone) so a sample holds every kind; a group smaller than its share gives all it has."""
+    groups = {}
+    for item in items:
+        groups.setdefault(group(item), []).append(item)
     if count >= len(items):
         return items
-    return [items[i * len(items) // count] for i in range(count)]
+    chosen, left = [], count
+    for i, members in enumerate(sorted(groups.values(), key=len)):
+        share = left // (len(groups) - i)
+        picked = members if share >= len(members) else [members[k * len(members) // share] for k in range(share)]
+        chosen += picked; left -= len(picked)
+    return [item for item in items if item in chosen]
+
+
+def kind_of(job: dict):
+    return job["key"][1] if job["kind"] == "number" else "line"
 
 
 def main(argv=None) -> int:
@@ -86,8 +100,8 @@ def main(argv=None) -> int:
     jobs = recipes.make_jobs(pieces, lines, recipes.number_range(args.numbers))
     todo = recipes.shipped_without_take(jobs, clips, numbers, store, reference, render.CLIPS)
     if args.sample:
-        todo = spread(todo, args.sample)
-    memory = recipes.CLONE_MEMORY_MIB if todo else recipes.FINISH_MEMORY_MIB
+        todo = spread(todo, args.sample, kind_of)
+    memory = SAVE_MEMORY_MIB if todo else recipes.FINISH_MEMORY_MIB
     print(f"{len(jobs)} shipped clips: {len(todo)} takes to save, about {len(todo) * SECONDS_PER_OLD_TAKE / 60:.0f} min\ndeclare {memory} MiB in the heavy-run line", flush=True)
     if args.plan or not todo:
         return 0
@@ -101,7 +115,7 @@ def main(argv=None) -> int:
             raw = tmp / "raw"; raw.mkdir(exist_ok=True)
             for j in group:
                 j["raw"] = raw / f"{j['name']}.wav"
-            render.run_stage("clone", {"ref_audio": str(ref_audio), "ref_text": ref_text, "tail": None, "batch": 1,
+            render.run_stage("clone", {"ref_audio": str(ref_audio), "ref_text": ref_text, "tail": None, "batch": 1, "cap_mib": MODEL_CAP_MIB,
                                        "jobs": [{"spoken": j["spoken"], "seed": j["seed"], "out": str(j["raw"])} for j in group]}, tmp)
 
             def check(j: dict) -> tuple:

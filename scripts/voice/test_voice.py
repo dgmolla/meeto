@@ -1,4 +1,6 @@
 """Tests for the pieces of the voice scripts that need no model: python3 -m unittest scripts/voice/test_voice.py"""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -817,10 +819,17 @@ class SaveShippedTakes(unittest.TestCase):
         found = recipes.shipped_without_take(recipes.make_jobs([], [self.LINE], []), {self.LINE: entry}, {}, self.store, self.reference, self.clips)
         self.assertEqual(found, [])
 
-    def test_a_clip_made_at_a_later_clone_version_is_saved_at_that_version(self):
+    def test_a_clip_made_at_a_later_clone_version_is_not_listed_because_a_batched_take_cannot_be_made_alone(self):
         entry = {**self.ship(self.LINE, 1, 101), "seed": 100, "clone": 2}
         found = recipes.shipped_without_take(recipes.make_jobs([], [self.LINE], []), {self.LINE: entry}, {}, self.store, self.reference, self.clips)
-        self.assertEqual([(j["seed"], j["version"]) for j in found], [(101, 2)])
+        self.assertEqual(found, [])
+
+    def test_the_old_way_declares_and_holds_the_model_to_more_memory_than_the_batched_way(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100)})
+        self.save()
+        self.assertGreater(save_takes.SAVE_MEMORY_MIB, recipes.CLONE_MEMORY_MIB)
+        self.assertEqual(self.payloads[0]["cap_mib"], save_takes.MODEL_CAP_MIB)
+        self.assertLess(save_takes.MODEL_CAP_MIB, save_takes.SAVE_MEMORY_MIB)
 
     def test_waveforms_of_one_take_are_the_same_and_another_take_or_a_longer_clip_is_not(self):
         a = self.wave("seed 1")
@@ -828,9 +837,32 @@ class SaveShippedTakes(unittest.TestCase):
         self.assertFalse(save_takes.sounds_the_same(a, self.wave("seed 2"))[0])
         self.assertFalse(save_takes.sounds_the_same(a, self.np.concatenate([a, self.np.zeros(2400, self.np.float32)]))[0])
 
-    def test_a_sample_is_spread_over_the_missing_takes(self):
-        self.assertEqual(save_takes.spread(list(range(100)), 4), [0, 25, 50, 75])
+    def test_a_sample_holds_lines_and_both_tones_of_numbers_as_the_real_list_is_ordered(self):
+        jobs = recipes.make_jobs([], [f"line {i}" for i in range(320)], [(n, tone) for n in range(1000) for tone in ("still", "ending")])
+        picked = save_takes.spread(jobs, 40, save_takes.kind_of)
+        kinds = [save_takes.kind_of(j) for j in picked]
+        self.assertEqual(len(picked), 40)
+        self.assertEqual({k: kinds.count(k) for k in ("line", "still", "ending")}, {"line": 13, "still": 13, "ending": 14})
         self.assertEqual(save_takes.spread([1, 2], 5), [1, 2])
+
+    def test_a_sample_run_saves_a_line_and_a_number_of_each_tone(self):
+        entries = {}
+        for tone in ("still", "ending"):
+            entries[tone] = {}
+            for n in (0, 1):
+                name = number_clip_name(n, tone)
+                (self.clips / name).write_text("seed 100")
+                entries[tone][str(n)] = {"file": name, "seconds": 1.0, "take": 0, "fall": 0.0}
+        (self.clips / "manifest.json").write_text(json.dumps({"voice": "bright-friend", "clips": {self.LINE: self.ship(self.LINE, 0, 100)}, "numbers": entries}))
+        self.save("--numbers", "0-1", "--sample", "3")
+        self.assertEqual(sorted(j["spoken"] for j in self.payloads[0]["jobs"]), sorted([self.LINE, number_text(0, "still"), number_text(0, "ending")]))
+
+    def test_the_plan_declares_the_old_ways_memory_while_a_take_is_missing(self):
+        self.manifest(**{self.LINE: self.ship(self.LINE, 0, 100)})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.save("--plan")
+        self.assertIn(f"declare {save_takes.SAVE_MEMORY_MIB} MiB", out.getvalue())
 
 
 class PinnedEnvironment(unittest.TestCase):
