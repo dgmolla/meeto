@@ -29,8 +29,8 @@ FINISH_VERSION = 1
 SECONDS_PER_CLONE = 4.0
 SECONDS_PER_FINISH = 0.02
 SECONDS_PER_HEAR = 1.0
-# What to declare in the heavy-run line: the voice model's process (capped at 7 GiB) and Whisper's (capped at 3.5 GiB) never share a process, so a run needs the larger one it may use.
-CLONE_MEMORY_MIB = 8192
+# What to declare in the heavy-run line: the voice model's process (capped at 6.5 GiB) and Whisper's (capped at 3.5 GiB) never share a process, so a run needs the larger one it may use.
+CLONE_MEMORY_MIB = 7168  # the 6.5 GiB cap and about 0.5 GiB for Python and the files it holds
 FINISH_MEMORY_MIB = 512
 
 

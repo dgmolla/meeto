@@ -9,3 +9,4 @@ mlx==0.32.5
 mlx-audio==0.6.10
 numpy==2.5.5
 soundfile==0.14.0
+# clone.py wraps mlx-audio's private Qwen3TTS._decode_icl_generated_codes and calls batch_generate; move mlx-audio only with measure_clone.py's gate (and the tests that fake those two calls).

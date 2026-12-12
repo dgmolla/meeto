@@ -10,7 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
 import check_joins  # noqa: E402
+import clone  # noqa: E402
 import hearing as hearing_module  # noqa: E402
+import measure_clone  # noqa: E402
 import recipes  # noqa: E402
 import render  # noqa: E402
 from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
@@ -358,7 +360,7 @@ class Recipes(unittest.TestCase):
         finally:
             recipes.FINISH_VERSION = old
         self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "current": 0})
-        self.assertEqual(recipes.estimate(todo)["memory_mib"], 8192)  # a re-finished take the judge rejects makes the next take, so the voice model may load
+        self.assertEqual(recipes.estimate(todo)["memory_mib"], 7168)  # a re-finished take the judge rejects makes the next take, so the voice model may load
 
     def test_a_new_clone_recipe_or_reference_clones_again(self):
         state = self.made()
@@ -399,9 +401,9 @@ class Recipes(unittest.TestCase):
         for entry in clips.values():
             del entry["recipe"]; del entry["seed"]
         self.assertEqual(self.todo((clips, numbers))["current"], 3)
-        self.assertEqual(recipes.estimate({"clone": 1, "finish": 1, "hear": 1})["memory_mib"], 8192)
+        self.assertEqual(recipes.estimate({"clone": 1, "finish": 1, "hear": 1})["memory_mib"], 7168)
         self.assertEqual(recipes.estimate({"clone": 0, "finish": 0, "hear": 0})["memory_mib"], 512)
-        self.assertIn("declare 8192 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
+        self.assertIn("declare 7168 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
 
     def test_takes_live_in_the_users_library_not_the_build_folder_and_one_variable_moves_them(self):
         old = os.environ.pop("MEADOW_VOICE_TAKES", None)
@@ -534,6 +536,112 @@ class RenderRun(unittest.TestCase):
         self.assertEqual(len(set(names)), 2)
         self.assertEqual(sorted(p.name for p in self.store.iterdir()), ["take.wav"])
         self.assertEqual(self.sf.info(out).frames, 2400)
+
+
+class CloneBatching(unittest.TestCase):
+    """MDW-129 Part 3: decode only the reference's tail and clone several clips in one call; clone.say must give each job its own audio back."""
+
+    class Result:
+        def __init__(self, idx, audio):
+            self.sequence_idx, self.audio = idx, audio
+
+    class Tts:
+        def __init__(self):
+            self.batches, self.singles, self.decoded_ref = [], [], None
+
+        def generate(self, text, ref_audio, ref_text, language):
+            self.singles.append(text)
+            return [CloneBatching.Result(0, [len(text)] * 3)]
+
+        def batch_generate(self, texts, ref_audio, ref_text, lang_code):
+            self.batches.append(list(texts))
+            return [CloneBatching.Result(i, [len(t)] * 3) for i, t in reversed(list(enumerate(texts)))]  # results may arrive in any order
+
+        def _decode_icl_generated_codes(self, generated, ref_codes):
+            self.decoded_ref = ref_codes
+            return generated
+
+    class Mx:
+        def __init__(self):
+            self.seeds = []
+            self.random = self
+
+        def seed(self, s):
+            self.seeds.append(s)
+
+        def clear_cache(self):
+            pass
+
+    def jobs(self, words):
+        return [{"spoken": w, "seed": 100 + i} for i, w in enumerate(words)]
+
+    def test_each_job_gets_its_own_audio_whatever_order_a_batch_returns_it(self):
+        tts, mx = self.Tts(), self.Mx()
+        out = dict((j["spoken"], list(a)) for j, a in clone.say(tts, mx, self.jobs(["one", "three", "forty seven", "ten"]), "r.wav", "ref", tail=None, batch=4))
+        self.assertEqual(out, {"one": [3.0] * 3, "three": [5.0] * 3, "forty seven": [11.0] * 3, "ten": [3.0] * 3})
+        self.assertEqual(len(tts.batches), 1)
+
+    def test_jobs_are_grouped_by_batch_size_and_each_group_is_seeded_from_its_first_job(self):
+        tts, mx = self.Tts(), self.Mx()
+        list(clone.say(tts, mx, self.jobs(["aaaa", "b", "cc", "ddd", "eeeee"]), "r.wav", "ref", tail=None, batch=2))
+        self.assertEqual(tts.batches, [["b", "cc"], ["ddd", "aaaa"], ["eeeee"]])  # shortest first, so a group does not wait on a long member
+        self.assertEqual(mx.seeds, [101, 103, 104])
+
+    def test_a_group_of_long_sentences_is_smaller_than_one_of_numbers(self):
+        numbers = [{"spoken": f"number {i}.", "seed": i} for i in range(10)]
+        long = [{"spoken": "x" * 80, "seed": i} for i in range(7)]
+        self.assertEqual([len(g) for g in clone.groups(numbers, 8)], [8, 2])
+        self.assertEqual([len(g) for g in clone.groups(long, 8)], [3, 3, 1])
+        self.assertEqual(len(clone.groups([{"spoken": "y" * 500, "seed": 1}], 8)), 1)  # a sentence over the budget still gets a group
+
+    def test_one_job_without_a_tail_is_said_by_the_models_own_generate(self):
+        tts, mx = self.Tts(), self.Mx()
+        list(clone.say(tts, mx, self.jobs(["one", "two"]), "r.wav", "ref", tail=None, batch=1))
+        self.assertEqual((tts.singles, tts.batches), (["one", "two"], []))
+
+    def test_only_the_last_frames_of_the_reference_are_decoded_with_a_take(self):
+        tts = self.Tts()
+        frames = [[list(range(300)) for _ in range(16)]]
+        import numpy as np
+        ref = np.array(frames)
+        clone.use_tail(tts, 25)
+        tts._decode_icl_generated_codes(["g"], ref)
+        self.assertEqual(tts.decoded_ref.shape, (1, 16, 25))
+        self.assertEqual(int(tts.decoded_ref[0, 0, 0]), 275)
+
+
+class CloneGate(unittest.TestCase):
+    """MDW-129 Part 3: a change to how takes are made is kept only when the same 40 numbers sound the same both ways."""
+    base = {"count": 40, "right": 38, "seconds": 0.80}
+
+    def test_a_variant_that_hears_as_well_at_the_same_pace_passes(self):
+        self.assertEqual(measure_clone.verdict(self.base, {"count": 40, "right": 37, "seconds": 0.81}), [])
+
+    def test_two_fewer_heard_right_first_time_is_dropped(self):
+        self.assertEqual(len(measure_clone.verdict(self.base, {"count": 40, "right": 36, "seconds": 0.80})), 1)
+
+    def test_a_slower_or_faster_pace_is_dropped(self):
+        self.assertEqual(len(measure_clone.verdict(self.base, {"count": 40, "right": 38, "seconds": 0.90})), 1)
+        self.assertEqual(len(measure_clone.verdict(self.base, {"count": 40, "right": 38, "seconds": 0.70})), 1)
+
+    def test_a_decode_only_change_must_keep_the_waveform(self):
+        ok = {"count": 40, "right": 38, "seconds": 0.80}
+        self.assertEqual(measure_clone.verdict(self.base, ok, 0.999), [])
+        self.assertEqual(len(measure_clone.verdict(self.base, ok, 0.90)), 1)
+
+    def test_the_forty_numbers_are_forty_distinct_numbers_in_both_tones(self):
+        nums = measure_clone.the_numbers()
+        self.assertEqual(len({(n["number"], n["tone"]) for n in nums}), 40)
+        self.assertEqual({n["tone"] for n in nums}, {"still", "ending"})
+
+    def test_a_phase_shifted_copy_sounds_the_same_and_another_pitch_does_not(self):
+        import numpy as np
+        x = np.arange(24000) / 24000
+        voice = (np.sin(2 * np.pi * 180 * x) + 0.5 * np.sin(2 * np.pi * 360 * x) + 0.3 * np.sin(2 * np.pi * 900 * x)).astype("float32")
+        shifted = np.roll(voice, 37) * 0.9  # a vocoder with less lead-in shifts the phase, which a waveform comparison punishes and the ear does not hear
+        other = (np.sin(2 * np.pi * 260 * x) + 0.5 * np.sin(2 * np.pi * 1400 * x)).astype("float32")
+        self.assertGreater(measure_clone.correlation(voice, shifted), measure_clone.MATCH)
+        self.assertLess(measure_clone.correlation(voice, other), measure_clone.MATCH)
 
 
 class PinnedEnvironment(unittest.TestCase):

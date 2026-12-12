@@ -26,6 +26,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clone  # noqa: E402
 import recipes  # noqa: E402
 from hearing import CHECK_MEMORY_MIB, Hearing, file_sha256, limit_memory  # noqa: E402
 from voice_common import (NUMBER_BITRATE, NUMBER_MAX, TONES, VOICE_NAME, ends_lower, in_band, normalise,  # noqa: E402
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
 BATCH = 50  # clips cloned, finished and heard before the manifest is saved
-CLONE_CAP_MIB = 7168  # the voice model alone peaks near 6.4 GiB
+CLONE_CAP_MIB = 6656  # measured peaks (measure_clone.py, probes): 8 numbers a call 5.3 GiB, the 24 longest lines in groups of 3 6.1; the old one-at-a-time path peaked at 6.4
 FINISH_WORKERS = 6  # ffmpeg runs at a time; finishing costs 15 to 20 ms a clip at this width
 def stretch(src: Path, dst: Path, tempo: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"rubberband=tempo={tempo:.4f}:formant=preserved",
@@ -84,10 +85,8 @@ def clone_stage(job_file: str) -> int:
     from mlx_audio.tts.utils import load_model
     spec = json.loads(Path(job_file).read_text())
     tts = load_model(recipes.CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
-    for j in spec["jobs"]:
-        mx.random.seed(j["seed"])
-        res = tts.generate(text=j["spoken"], ref_audio=spec["ref_audio"], ref_text=spec["ref_text"], language="English")
-        write_take(Path(j["out"]), trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
+    for j, samples in clone.say(tts, mx, spec["jobs"], spec["ref_audio"], spec["ref_text"]):
+        write_take(Path(j["out"]), trim(samples, sr), sr)
     print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
     return 0
 
