@@ -26,7 +26,8 @@ struct RootView: View {
     private let graph = LaunchOptions.current.noLessons ? nil : try? SkillGraph.loadBundled()
     /// Skills that grew a stage in the session or placement that just finished: the meadow pops those once, and no others.
     @State private var grew: Set<String> = []
-    private let store = ProfileStore()
+    /// Every save of the kids' book goes through the keeper, so a family sync added later sees each change.
+    @State private var keeper = FamilyBookKeeper()
     private let options = LaunchOptions.current
     private var notifier: LocalNotifier { options.silent ? Self.silentNotifier : SystemNotifier() }
     private static let silentNotifier = SilentNotifier()
@@ -52,14 +53,14 @@ struct RootView: View {
                     OnboardingFlow(addKid: { name, age in
                         firstRunOpen = true
                         do { try book.add(nickname: name, ageGuess: age) } catch { firstRunOpen = false; throw error }
-                        store.save(book)
+                        keeper.save(&book, notifier: notifier)
                     }, begin: { firstRunOpen = false; startPlacement() })
                 case .home:
                     HomeView(book: book, graph: graph,
                              profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
                              grew: grew,
                              startError: loadError,
-                             select: { id in grew = []; try? book.select(id: id); store.save(book) },
+                             select: { id in grew = []; try? book.select(id: id); keeper.save(&book, notifier: notifier) },
                              start: { grew = []; startSession() },
                              startPlacement: { grew = []; startPlacement() },
                              grownUps: { grew = []; screen = .gateForManage })
@@ -67,7 +68,7 @@ struct RootView: View {
                     ParentalGate(onPass: { screen = .manage }, onCancel: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 case .manage:
-                    GrownUpShell(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { store.save(book) }, onClose: { screen = .home })
+                    GrownUpShell(book: $book, notifier: notifier, onRecheck: { startRecheck($0) }, onSave: { keeper.save(&book, notifier: notifier) }, onClose: { screen = .home })
                         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 }
             }
@@ -75,7 +76,7 @@ struct RootView: View {
         .onAppear {
             Speaker.shared.enabled = !options.silent
             Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
-            book = store.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
+            book = keeper.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {
                 try? book.add(nickname: "Leo", ageGuess: 6)
@@ -118,7 +119,7 @@ struct RootView: View {
                 try? book.update(maya)
             }
             for var p in book.profiles { p.reconcileLoop(now: AppClock.now); try? book.update(p); Reminders.sync(p, notifier: notifier, now: AppClock.now) }
-            store.save(book)
+            keeper.save(&book, notifier: notifier)
             loaded = true
             if options.autostart { startSession(); session?.begin() }
             if options.autoPlacement { startPlacement() }
@@ -135,7 +136,7 @@ struct RootView: View {
         }
         Reminders.noteDoneIfNeeded(&profile, notifier: notifier, now: AppClock.now)
         try? book.update(profile)
-        store.save(book)
+        keeper.save(&book, notifier: notifier)
         Reminders.sync(profile, notifier: notifier, now: AppClock.now)   // a finished day cancels today's reminder and alert
     }
 

@@ -1,0 +1,85 @@
+import Foundation
+
+/// Where a family's records go besides this device. The engine knows only this seam: CloudKit, a Meadow server or a
+/// test double each sit behind it, and none is imported here.
+public protocol FamilySync: AnyObject {
+    /// `deviceOnly` is today's behavior: nothing leaves the device and the keeper does no sync work.
+    var mode: FamilySyncMode { get }
+    /// Hands changed records to the other devices. Returns at once; delivery is the implementation's business.
+    func send(_ records: [FamilyRecord])
+    /// Records that arrived from other devices since the last call. Each is returned once.
+    func fetch() -> [FamilyRecord]
+}
+
+public enum FamilySyncMode: Equatable { case deviceOnly, family }
+
+/// The default: a family of one device.
+public final class DeviceOnlySync: FamilySync {
+    public init() {}
+    public let mode = FamilySyncMode.deviceOnly
+    public func send(_ records: [FamilyRecord]) {}
+    public func fetch() -> [FamilyRecord] { [] }
+}
+
+/// The one place the app's saves go through. It writes the kids file first, so a change is on disk before anything
+/// else happens, then hands the change to sync and merges what other devices sent. With device-only sync it does
+/// nothing beyond the file write.
+public final class FamilyBookKeeper {
+    public let store: ProfileStore
+    public let sync: FamilySync
+    private var ledger = FamilyLedger()
+    private var waiting: [FamilyRecord] = []
+
+    public init(store: ProfileStore = ProfileStore(), sync: FamilySync = DeviceOnlySync()) {
+        self.store = store
+        self.sync = sync
+    }
+
+    public func load(reset: Bool = false, seedDemo: Bool = false) -> ProfileBook {
+        store.load(reset: reset, seedDemo: seedDemo)
+    }
+
+    /// Saves `book`, then exchanges records with the family. If other devices changed anything, `book` becomes the merged
+    /// book, is saved again, and the changed kids' reminders are planned again. Per-device settings (`activeId`, each
+    /// kid's `alertedDay` and `doneNotedDay`) are never sent.
+    @discardableResult
+    public func save(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date = Date()) -> Bool {
+        let saved = store.save(book)
+        exchange(&book, notifier: notifier, now: now)
+        return saved
+    }
+
+    /// Merges what has arrived without a local change, for when sync reports news.
+    public func refresh(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date = Date()) {
+        exchange(&book, notifier: notifier, now: now)
+    }
+
+    private func exchange(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date) {
+        guard sync.mode == .family else { return }
+        var outgoing: [FamilyRecord] = []
+        for p in book.profiles where !ledger.removedKids.contains(p.id) {
+            outgoing += FamilyRecords.diff(previous: ledger.records, current: FamilyRecords.split(p, previous: ledger.records, now: now))
+        }
+        let present = Set(book.profiles.map(\.id))
+        for kid in Set(ledger.records.values.map(\.kidId)).subtracting(present).subtracting(ledger.removedKids).sorted() {
+            ledger.removedKids.insert(kid)
+            outgoing.append(FamilyRecord(id: "tomb/\(kid)", kidId: kid, editedAt: now, body: .tombstone))
+        }
+        if !outgoing.isEmpty { sync.send(outgoing) }
+        for r in outgoing { ledger.records[r.id] = r }
+        for kid in ledger.removedKids { ledger.records = ledger.records.filter { $0.value.kidId != kid || $0.value.kind == .tombstone } }
+
+        let incoming = waiting + sync.fetch()
+        waiting = []
+        guard !incoming.isEmpty else { return }
+        let applied = FamilyMerge.apply(incoming, to: book, ledger: ledger, now: now)
+        ledger = applied.ledger
+        waiting = applied.waiting
+        guard applied.changed else { return }
+        book = applied.book
+        store.save(book)
+        for kid in applied.removedKids { notifier.cancel(ids: Reminders.IDs(kid: kid).all) }
+        for p in book.profiles where applied.changedKids.contains(p.id) { Reminders.sync(p, notifier: notifier, now: now) }
+        for p in book.profiles { for r in FamilyRecords.split(p, previous: ledger.records, now: now) { ledger.records[r.id] = r } }
+    }
+}

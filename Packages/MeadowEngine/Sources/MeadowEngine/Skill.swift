@@ -197,6 +197,13 @@ public struct ProfileBook: Codable, Equatable {
         profiles[i] = profile
     }
 
+    /// Replaces the kids without the cap `init` applies: a family merged from two devices may hold more than three, and
+    /// the cap there would silently drop a kid and their progress. Only the sync merge calls this.
+    mutating func adopt(_ merged: [ChildProfile]) {
+        profiles = merged
+        if let id = activeId, !merged.contains(where: { $0.id == id }) { activeId = merged.first?.id }
+    }
+
     public mutating func select(id: String) throws {
         guard profiles.contains(where: { $0.id == id }) else { throw BookError.notFound }
         activeId = id
