@@ -308,11 +308,14 @@ final class FamilySyncTests: XCTestCase {
     func testAKidAddedAndEditedBeforeTheOtherPhoneReadsArrivesOnce() throws {
         let leo = try b.book.add(nickname: "Leo", ageGuess: 6).id
         b.save(at(10))
-        try b.edit(leo) { p in _ = p.rewards.finishSession(on: day(0)); p.records["count20"] = SkillRecord(state: .current, lastCheck: day(0)) }
+        // The second save re-sends the kid record with new words, so a build that trusts the first copy shows "Leo".
+        try b.edit(leo) { p in p.nickname = "Leo B"; p.rewards.grantRestDay(day(0)); _ = p.rewards.finishSession(on: day(0)); p.records["count20"] = SkillRecord(state: .current, lastCheck: day(0)) }
         b.save(at(20))
         a.save(at(30)); b.save(at(30)); a.save(at(30))
         let arrived = try a.kid(leo)
+        XCTAssertEqual(arrived.nickname, "Leo B")
         XCTAssertEqual(arrived.rewards.finishedDays, [Rewards.dayKey(day(0))])
+        XCTAssertEqual(arrived.rewards.restDays, [Rewards.dayKey(day(0))])
         XCTAssertEqual(arrived.rewards.stickers.count, 1)
         XCTAssertEqual(arrived, try b.kid(leo))
     }
@@ -386,7 +389,8 @@ final class FamilySyncTests: XCTestCase {
         XCTAssertEqual(one.uid, two.uid)
         let s1 = try JSONDecoder().decode(SessionLogEntry.self, from: session), s2 = try JSONDecoder().decode(SessionLogEntry.self, from: session)
         XCTAssertEqual(s1.uid, s2.uid)
-        XCTAssertFalse(s1.uid.contains("10"), "a first-try count is not in the name")
+        XCTAssertTrue(s1.uid.hasPrefix("old-"))
+        XCTAssertFalse(s1.uid.contains("count20"), "the session's words are hashed, not copied into the name")
         XCTAssertNotEqual(one.uid, EarnedSticker(id: "sun", day: "2023-11-14").uid)
     }
 }

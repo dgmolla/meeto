@@ -21,7 +21,7 @@ public enum FamilyMerge {
         case let (.growth(x), .growth(y)):
             out.body = .growth(mergeGrowth(x, y))
         default:
-            break   // sessions and stickers are whole facts: equal ids mean equal words
+            break   // kid and plan keep the later record whole, which is how the later edit wins; sessions and stickers are whole facts, so equal ids mean equal words
         }
         return out
     }
