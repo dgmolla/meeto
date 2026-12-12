@@ -38,7 +38,8 @@ public enum Reminders {
     }
 
     /// How many days of kid reminders and grown-up alerts are planned ahead. iOS keeps 64 pending requests per app;
-    /// three kids at 7 + 7 + a nudge and a done note each is 48.
+    /// three kids at 7 + 7 + a nudge and a done note each is 48. A merged family of five kids needs 80, over the cap:
+    /// family sync must plan fewer days ahead when it ships or fewer requests per kid before a book can hold that many.
     public static let daysAhead = 7
 
     /// The quiet note when the day is done: local to this device, once a day, never inside quiet hours.

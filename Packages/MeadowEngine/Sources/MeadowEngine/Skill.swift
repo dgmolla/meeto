@@ -148,10 +148,11 @@ public struct ChildProfile: Codable, Equatable, Identifiable {
     }
 }
 
-/// Up to three local child profiles on one device, and which one is active.
+/// The local child profiles on one device, and which one is active. A kid added here stops at three; a family merged
+/// from several devices can hold more (see `adopt`).
 /// A child has a profile, not an account. The minimum data is a nickname and an age guess.
 public struct ProfileBook: Codable, Equatable {
-    /// The MVP allows up to three kids per family (docs/validation-and-go-to-market.md line 24, MVP scope; docs/product/architecture.md section 2).
+    /// The MVP lets a grown-up add up to three kids on a device (docs/validation-and-go-to-market.md line 24, MVP scope; docs/product/architecture.md section 2).
     public static let maxProfiles = 3
     /// The age guess range is a placeholder, only a starting guess for placement.
     public static let ageRange = 4...13
@@ -195,6 +196,13 @@ public struct ProfileBook: Codable, Equatable {
     public mutating func update(_ profile: ChildProfile) throws {
         guard let i = profiles.firstIndex(where: { $0.id == profile.id }) else { throw BookError.notFound }
         profiles[i] = profile
+    }
+
+    /// Replaces the kids without the cap `init` applies: a family merged from two devices may hold more than three, and
+    /// the cap there would silently drop a kid and their progress. Only the sync merge calls this.
+    mutating func adopt(_ merged: [ChildProfile]) {
+        profiles = merged
+        if activeId == nil || !merged.contains(where: { $0.id == activeId }) { activeId = merged.first?.id }
     }
 
     public mutating func select(id: String) throws {

@@ -9,8 +9,23 @@ public struct SessionLogEntry: Codable, Equatable {
     public var problems: Int
     public var firstTry: Int
     public var passedAlone: Bool
-    public init(day: String, skillId: String, minutes: Int, problems: Int, firstTry: Int, passedAlone: Bool) {
+    /// Names this one session on every device: random for a new one, made from its words for one stored before this field.
+    public var uid: String
+    public init(day: String, skillId: String, minutes: Int, problems: Int, firstTry: Int, passedAlone: Bool, uid: String = UUID().uuidString) {
         self.day = day; self.skillId = skillId; self.minutes = minutes; self.problems = problems; self.firstTry = firstTry; self.passedAlone = passedAlone
+        self.uid = uid
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = try c.decode(String.self, forKey: .day)
+        skillId = try c.decode(String.self, forKey: .skillId)
+        minutes = try c.decode(Int.self, forKey: .minutes)
+        problems = try c.decode(Int.self, forKey: .problems)
+        firstTry = try c.decode(Int.self, forKey: .firstTry)
+        passedAlone = try c.decode(Bool.self, forKey: .passedAlone)
+        uid = try c.decodeIfPresent(String.self, forKey: .uid)
+            ?? LegacyName.of("session/\(day)/\(skillId)/\(minutes)-\(problems)-\(firstTry)-\(passedAlone)")
     }
 }
 

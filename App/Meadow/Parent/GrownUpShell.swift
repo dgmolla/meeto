@@ -81,7 +81,7 @@ struct GrownUpShell: View {
         let done = BarItem(label: "Done", id: "manageDone", emphasis: true, action: onClose)
         switch t {
         case .today:
-            TodayTab(book: book, notifier: notifier, done: done, open: { push(.today)(.kid($0)) }, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
+            TodayTab(book: book, current: kid, notifier: notifier, done: done, open: { push(.today)(.kid($0)) }, onChange: change, editPlan: { planSheet = PlanSheet(id: $0) })
         case .progress:
             ProgressTab(book: book, shown: $shownKid, done: done, open: push(.progress))
         case .plan:
@@ -117,14 +117,17 @@ struct GrownUpShell: View {
     private func kid(_ id: String) -> ChildProfile? { book.profiles.first { $0.id == id } }
 
     private func change(_ changed: ChildProfile) {
-        try? book.update(changed); onSave()
-        Reminders.sync(changed, notifier: notifier, now: AppClock.now)
+        try? book.update(changed)
+        Reminders.sync(changed, notifier: notifier, now: AppClock.now)   // before the save, which may merge and plan kids again
+        onSave()
     }
 }
 
 /// Each kid's day: how it stands, what is open, what to say and how to help. The first row opens that kid's page.
 struct TodayTab: View {
     var book: ProfileBook
+    /// A kid as the book holds them now: a save inside the loop below can change the others.
+    var current: (String) -> ChildProfile?
     var notifier: LocalNotifier
     var done: BarItem
     var open: (String) -> Void
@@ -145,7 +148,8 @@ struct TodayTab: View {
         }
         // Misses are recorded when a grown-up opens the app, as on the kid's page, so a second miss shows its gentler choices here.
         .onAppear {
-            for p in book.profiles {
+            for id in book.profiles.map(\.id) {
+                guard let p = current(id) else { continue }
                 var q = p
                 q.reconcileLoop(now: AppClock.now)
                 if q != p { onChange(q) }

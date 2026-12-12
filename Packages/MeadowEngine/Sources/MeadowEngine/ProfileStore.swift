@@ -1,6 +1,6 @@
 import Foundation
 
-/// Up to three kid profiles, kept on the device in one file. Nothing is sent anywhere.
+/// The kid profiles (three added on a device; a merged family may hold more), kept on the device in one file. Nothing is sent anywhere.
 ///
 /// The file is written whole on every save (`.atomic`: a new file, then a rename), so a change is on disk when `save`
 /// returns. Earlier builds kept the book in UserDefaults, which takes a write at once but puts it on disk only later:
