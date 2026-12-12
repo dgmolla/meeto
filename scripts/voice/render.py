@@ -16,6 +16,7 @@ The voice model runs in one process, Whisper in another, and this script, which 
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clone  # noqa: E402
 import recipes  # noqa: E402
 from hearing import CHECK_MEMORY_MIB, Hearing, file_sha256, limit_memory  # noqa: E402
 from voice_common import (NUMBER_BITRATE, NUMBER_MAX, TONES, VOICE_NAME, ends_lower, in_band, normalise,  # noqa: E402
@@ -35,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CLIPS = ROOT / "Packages/MeadowEngine/Sources/MeadowEngine/Clips"
 REFERENCE = Path(__file__).resolve().parent / "reference"
 BATCH = 50  # clips cloned, finished and heard before the manifest is saved
-CLONE_CAP_MIB = 7168  # the voice model alone peaks near 6.4 GiB
+CLONE_CAP_MIB = 6656  # measured peaks (measure_clone.py, probes): 8 numbers a call 5.3 GiB, the 8 longest lines in one call 6.1; the old one-at-a-time way peaked at 6.4 and 6.9
 FINISH_WORKERS = 6  # ffmpeg runs at a time; finishing costs 15 to 20 ms a clip at this width
 def stretch(src: Path, dst: Path, tempo: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"rubberband=tempo={tempo:.4f}:formant=preserved",
@@ -84,10 +86,8 @@ def clone_stage(job_file: str) -> int:
     from mlx_audio.tts.utils import load_model
     spec = json.loads(Path(job_file).read_text())
     tts = load_model(recipes.CLONE_MODEL); sr = getattr(tts, "sample_rate", 24000)
-    for j in spec["jobs"]:
-        mx.random.seed(j["seed"])
-        res = tts.generate(text=j["spoken"], ref_audio=spec["ref_audio"], ref_text=spec["ref_text"], language="English")
-        write_take(Path(j["out"]), trim(np.concatenate([np.array(r.audio) for r in res]).astype(np.float32), sr), sr)
+    for j, samples in clone.say(tts, mx, spec["jobs"], spec["ref_audio"], spec["ref_text"]):
+        write_take(Path(j["out"]), trim(samples, sr), sr)
     print(f"  voice model peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
     return 0
 
@@ -149,7 +149,7 @@ def main(argv=None) -> int:
     seed, reseed = (args.seed if args.seed is not None else recipes.DEFAULT_SEED), args.seed is not None
     todo_jobs = recipes.todo_jobs(jobs, clips, numbers, CLIPS, reference, force=bool(only))
     if args.plan:
-        todo = recipes.plan(todo_jobs, clips, numbers, store, seed, reference, reseed)
+        todo = recipes.plan(todo_jobs, clips, numbers, store, seed, reference, reseed, CLIPS)
         print(recipes.format_plan(todo, len(all_jobs), len(all_jobs) - len(todo_jobs)))
         return 0
 
@@ -157,16 +157,29 @@ def main(argv=None) -> int:
     hearing = Hearing()
 
     def stamp(job: dict) -> None:
-        """A clip finished before recipes existed was made the way the current recipe says, from the default seed: record its seed and recipe so a later change to the recipe is seen."""
+        """A clip finished before recipes existed was made by the finish steps in force then, from the default seed and the first clone version: record them and its recipe so a later change to a recipe is seen."""
         entry = recipes.entry_of(job, clips, numbers)
         if entry and "recipe" not in entry and (CLIPS / entry["file"]).exists():
             entry["seed"] = entry.get("seed", recipes.DEFAULT_SEED)
-            entry["recipe"] = recipes.finish_key(job, recipes.clone_key(job["spoken"], entry["seed"] + entry["take"], reference))
+            entry["clone"] = recipes.LEGACY_CLONE_VERSION
+            entry["recipe"] = recipes.finish_key(job, recipes.clone_key(job["spoken"], entry["seed"] + entry["take"], reference, entry["clone"]))
 
     for j in all_jobs:
         stamp(j)
     for j in todo_jobs:
-        j["seed"], j["t0"] = recipes.start(recipes.entry_of(j, clips, numbers), seed, reseed)  # a kept clip is made again from its own take
+        entry = recipes.entry_of(j, clips, numbers)
+        j["seed"], j["t0"] = recipes.start(entry, seed, reseed)  # a kept clip is made again from its own take
+        j["kept"] = recipes.is_kept(entry, reseed, CLIPS)
+        j["clone0"] = recipes.usable_version(entry, reseed, j["kept"], store, j["spoken"], j["seed"] + j["t0"], reference)  # and from the clone version that take was made at, while it is in the store
+
+    def kept_take_missing(j: dict) -> bool:
+        return j["kept"] and not (store / f"{recipes.clone_key(j['spoken'], j['seed'] + j['t0'], reference, j['clone0'])}.wav").exists()
+
+    # A kept clip is never replaced by a new reading: when its own take is not in the store, cloning it again would be one (a batch cannot reproduce a take alone), so it stays as it is.
+    left = [j for j in todo_jobs if kept_take_missing(j)]
+    if left:
+        print(f"{len(left)} kept clips left as they are: their takes are not in the take store ({store})", flush=True)
+    todo_jobs = [j for j in todo_jobs if j not in left]
     print(f"{len(todo_jobs)} of {len(all_jobs)} clips to make", flush=True)
 
     def save() -> None:
@@ -175,12 +188,16 @@ def main(argv=None) -> int:
                 "numbers": {t: dict(sorted(numbers[t].items(), key=lambda kv: int(kv[0]))) for t in TONES}}
         manifest_path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n")
 
+    def version(j: dict, t: int) -> int:
+        """The kept take keeps its own clone version; every take made after it is made, and keyed, at the current one."""
+        return j["clone0"] if t == j["t0"] else recipes.CLONE_VERSION
+
     def take_path(j: dict, t: int) -> Path:
-        return store / f"{recipes.clone_key(j['spoken'], j['seed'] + t, reference)}.wav"
+        return store / f"{recipes.clone_key(j['spoken'], j['seed'] + t, reference, version(j, t))}.wav"
 
     def finish(j: dict, t: int, tmp: Path) -> float:
         """Slow, cut, loudness and AAC from the stored take; returns the tempo used."""
-        raw, m4a, tempo = take_path(j, t), CLIPS / f"{j['name']}.m4a", 1.0
+        raw, m4a, tempo = take_path(j, t), tmp / f"{j['name']}.m4a", 1.0
         step = tmp / f"{j['name']}.wav"
         if j["kind"] == "line":
             tempo = tempo_for(j["spoken"], sf.info(raw).frames / sf.info(raw).samplerate)
@@ -192,25 +209,27 @@ def main(argv=None) -> int:
             tighten(raw, step); encode(step, m4a, NUMBER_BITRATE)
         return tempo
 
-    def judge(j: dict, t: int, tempo: float) -> bool:
-        """Read the finished file's words from the hearing record and keep the clip when they and the pace are right."""
-        text, m4a = j["spoken"], CLIPS / f"{j['name']}.m4a"
+    def judge(j: dict, t: int, tempo: float, tmp: Path) -> bool:
+        """Read the finished file's words from the hearing record and keep the clip, moving it into the clips folder, when they and the pace are right."""
+        text, m4a = j["spoken"], tmp / f"{j['name']}.m4a"
         heard, seconds = hearing.hear(m4a), hearing.seconds(m4a)
         same = normalise(heard) == normalise(text)
-        recipe = recipes.finish_key(j, recipes.clone_key(text, j["seed"] + t, reference))
+        recipe = recipes.finish_key(j, recipes.clone_key(text, j["seed"] + t, reference, version(j, t)))
         if j["kind"] == "line":
             wpm = pace_wpm(text, seconds)
             if same and in_band(text, wpm):
-                clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm), "seed": j["seed"], "recipe": recipe}
+                clips[j["key"]] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "tempo": round(tempo, 2), "wpm": round(wpm), "seed": j["seed"], "clone": version(j, t), "recipe": recipe}
+                shutil.move(m4a, CLIPS / m4a.name)
                 print(f"ok   {text}", flush=True); return True
             print(f"  take {t} pace {wpm:.0f} or words {heard!r}: {text}", flush=True)
         else:
             if same:
                 num, tone = j["key"]; samples, rate = sf.read(take_path(j, t), dtype="float32")
-                numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "fall": round(ends_lower(samples, rate), 1), "seed": j["seed"], "recipe": recipe}
+                numbers[tone][str(num)] = {"file": m4a.name, "seconds": round(seconds, 2), "take": t, "fall": round(ends_lower(samples, rate), 1), "seed": j["seed"], "clone": version(j, t), "recipe": recipe}
+                shutil.move(m4a, CLIPS / m4a.name)
                 print(f"ok   {j['key']}", flush=True); return True
             print(f"  take {t} heard {heard!r}: {j['key']}", flush=True)
-        m4a.unlink(missing_ok=True)
+        m4a.unlink(missing_ok=True)  # the clip in the clips folder, if one is kept there, is untouched
         return False
 
     pending, failures = todo_jobs, []
@@ -231,11 +250,14 @@ def main(argv=None) -> int:
                                         "jobs": [{"spoken": j["spoken"], "seed": j["seed"] + j["t0"] + r, "out": str(take_path(j, j["t0"] + r))} for j in missing]}, tmp)
                 with ThreadPoolExecutor(FINISH_WORKERS) as pool:
                     tempos = list(pool.map(lambda j: finish(j, j["t0"] + r, tmp), batch))
-                unheard = [str(CLIPS / f"{j['name']}.m4a") for j in batch if file_sha256(CLIPS / f"{j['name']}.m4a") not in hearing.files]
+                unheard = [str(tmp / f"{j['name']}.m4a") for j in batch if file_sha256(tmp / f"{j['name']}.m4a") not in hearing.files]
                 if unheard:
                     run_stage("hear", {"files": unheard}, tmp)
                     hearing = Hearing()
-                again += [j for j, tempo in zip(batch, tempos) if not judge(j, j["t0"] + r, tempo)]
+                for j, tempo in zip(batch, tempos):
+                    if not judge(j, j["t0"] + r, tempo, tmp):
+                        # A kept clip whose take does not hold up stays as it was and is named as a failure; it is never replaced by a new take unless --seed asks.
+                        (failures if j["kept"] else again).append(j)
                 save()
                 print(f"[take {r}: {start + len(batch)}/{len(pending)}]", flush=True)
             pending = again
