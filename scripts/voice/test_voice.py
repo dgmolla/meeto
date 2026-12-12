@@ -830,6 +830,7 @@ class SaveShippedTakes(unittest.TestCase):
         self.assertGreater(save_takes.SAVE_MEMORY_MIB, recipes.CLONE_MEMORY_MIB)
         self.assertEqual(self.payloads[0]["cap_mib"], save_takes.MODEL_CAP_MIB)
         self.assertLess(save_takes.MODEL_CAP_MIB, save_takes.SAVE_MEMORY_MIB)
+        self.assertGreater(save_takes.MODEL_CAP_MIB, render.CLONE_CAP_MIB)
 
     def test_waveforms_of_one_take_are_the_same_and_another_take_or_a_longer_clip_is_not(self):
         a = self.wave("seed 1")
