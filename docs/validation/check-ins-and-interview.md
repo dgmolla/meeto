@@ -52,6 +52,7 @@ Explain you want honest answers, and that criticism helps most.
 6. What do you pay for math help now, if anything? What made you stop anything before?
 7. What would you tell another parent about it?
 8. What is the one thing you would change?
+9. Which phone does each grown-up who keeps up with [nickname]'s practice carry, an iPhone or an Android?
 
 Then the fit survey, on its own, read out as written:
 
