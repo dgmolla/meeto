@@ -361,9 +361,9 @@ class Recipes(unittest.TestCase):
         finally:
             recipes.FINISH_VERSION = old
         self.assertEqual(todo, {"clone": 0, "finish": 3, "hear": 3, "kept": 0, "new": 0, "current": 0})
-        self.assertEqual(recipes.estimate(todo)["memory_mib"], 512)  # a kept take is never replaced by a new one, so a re-finish loads no voice model
+        self.assertEqual(recipes.estimate(todo)["memory_mib"], 3584)  # a kept take is never replaced by a new one, so a re-finish loads no voice model, only Whisper's process
 
-    def test_a_new_reference_clones_again_but_a_clone_version_bump_leaves_kept_clips_alone(self):
+    def test_a_new_reference_or_clone_version_leaves_kept_clips_alone_and_only_seed_makes_new_readings(self):
         state = self.made()
         self.assertEqual(self.todo(state, reference="r2", reseed=True, seed=300)["clone"], 3)  # another reference is another voice: only --seed asks for new readings of kept clips
         self.assertEqual(self.todo(state, reference="r2")["kept"], 3)  # without it the kept clips stay as they are
@@ -384,7 +384,7 @@ class Recipes(unittest.TestCase):
             for take in self.store.glob("*.wav"):
                 take.unlink()
             self.assertEqual(self.todo(state), {"clone": 0, "finish": 0, "hear": 0, "kept": 3, "new": 0, "current": 0})
-            self.assertEqual(recipes.estimate(self.todo(state))["memory_mib"], 512)
+            self.assertEqual(recipes.estimate(self.todo(state))["memory_mib"], 512)  # nothing to finish or hear
         finally:
             recipes.FINISH_VERSION = old
 
@@ -544,6 +544,18 @@ class RenderRun(unittest.TestCase):
         self.assertEqual({k: clips[self.LINE][k] for k in ("file", "take")}, {k: before[k] for k in ("file", "take")})
         self.assertEqual(clips[self.LINE]["clone"], recipes.LEGACY_CLONE_VERSION)
 
+    def test_a_clip_whose_file_is_gone_and_whose_take_is_missing_is_cloned_at_the_current_version_only(self):
+        self.seed_old_clips(take=2)
+        for take in self.store.glob("*.wav"):
+            take.unlink()
+        (self.clips / f"{clip_id(self.LINE)}.m4a").unlink()
+        rc, clips = self.render("--only", self.LINE)
+        reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        self.assertEqual((rc, self.cloned), (0, [(self.LINE, 102)]))
+        self.assertTrue((self.store / f"{recipes.clone_key(self.LINE, 102, reference)}.wav").exists())  # keyed at the current version
+        self.assertFalse((self.store / f"{recipes.clone_key(self.LINE, 102, reference, recipes.LEGACY_CLONE_VERSION)}.wav").exists())  # never at the old way's key
+        self.assertEqual(clips[self.LINE]["clone"], recipes.CLONE_VERSION)
+
     def test_a_kept_take_that_is_rejected_leaves_the_shipped_clip_and_its_entry_as_they_were(self):
         self.seed_old_clips(take=2)
         before_manifest = json.loads((self.clips / "manifest.json").read_text())["clips"][self.LINE]
@@ -567,11 +579,11 @@ class RenderRun(unittest.TestCase):
         rc, _ = self.render("--only", self.LINE)
         self.assertEqual((rc, self.cloned), (0, []))
 
-    def test_a_kept_clip_whose_remade_takes_are_all_rejected_is_a_failure_and_the_run_exits_one(self):
+    def test_a_kept_clip_whose_take_is_heard_wrong_by_every_hearing_is_a_failure_and_the_run_exits_one(self):
         self.seed_old_clips(take=2)
         self.heard_by_file[clip_id(self.LINE) + ".m4a"] = "Count the cats."
         rc, _ = self.render("--only", self.LINE)
-        self.assertEqual(rc, 1)  # takes 2 to 7 are all heard wrong, as on main, where a clip without a clean take fails the run
+        self.assertEqual(rc, 1)  # its kept take 2 is heard wrong and is its only try, so the run fails and names the clip
 
     def test_a_clip_kept_at_a_take_the_limit_does_not_allow_is_a_failure_not_a_skip(self):
         self.seed_old_clips(take=2)

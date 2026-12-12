@@ -169,8 +169,8 @@ def main(argv=None) -> int:
     for j in todo_jobs:
         entry = recipes.entry_of(j, clips, numbers)
         j["seed"], j["t0"] = recipes.start(entry, seed, reseed)  # a kept clip is made again from its own take
-        j["clone0"] = recipes.take_version(entry, reseed)  # and from the clone version that take was made at
         j["kept"] = recipes.is_kept(entry, reseed, CLIPS)
+        j["clone0"] = recipes.usable_version(entry, reseed, j["kept"], store, j["spoken"], j["seed"] + j["t0"], reference)  # and from the clone version that take was made at, while it is in the store
 
     def kept_take_missing(j: dict) -> bool:
         return j["kept"] and not (store / f"{recipes.clone_key(j['spoken'], j['seed'] + j['t0'], reference, j['clone0'])}.wav").exists()

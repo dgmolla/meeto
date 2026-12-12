@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 
-from hearing import file_sha256
+from hearing import CHECK_MEMORY_MIB, file_sha256
 from voice_common import NUMBER_MAX, TONES, clip_id, number_clip_name, number_text, piece_text
 
 CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
@@ -133,6 +133,13 @@ def take_version(entry, reseed: bool = False) -> int:
     return CLONE_VERSION
 
 
+def usable_version(entry, reseed: bool, kept: bool, store: Path, spoken: str, seed: int, reference: str) -> int:
+    """The clone version a job's first take is keyed at: its entry's own while that take is in the store (or the clip is kept, to be left alone when it is not), else the current one.
+    A take that has to be cloned is only ever made, and keyed, at CLONE_VERSION: a version-1 key names a take made the old way."""
+    version = take_version(entry, reseed)
+    return version if kept or (store / f"{clone_key(spoken, seed, reference, version)}.wav").exists() else CLONE_VERSION
+
+
 def is_kept(entry, reseed: bool, clips_dir=None) -> bool:
     """A clip already made, whose file is there, is kept: its own take is finished again and never replaced by another take, and only --seed asks for another reading of it.
     A clip whose file is gone has nothing to keep and is made like a new one."""
@@ -162,8 +169,8 @@ def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: st
     for job in jobs:
         entry = entry_of(job, clips, numbers)
         job_seed, t = start(entry, seed, reseed)
-        version = take_version(entry, reseed)
         kept = is_kept(entry, reseed, clips_dir)
+        version = usable_version(entry, reseed, kept, store, job["spoken"], job_seed + t, reference)
         todo["new"] += not kept
         if (store / f"{clone_key(job['spoken'], job_seed + t, reference, version)}.wav").exists():
             todo["finish"] += 1
@@ -180,8 +187,8 @@ def plan(jobs, clips: dict, numbers: dict, store: Path, seed: int, reference: st
 def estimate(todo: dict) -> dict:
     seconds = todo["clone"] * SECONDS_PER_CLONE + todo["finish"] * SECONDS_PER_FINISH + todo["hear"] * SECONDS_PER_HEAR
     # A new take the judge rejects makes the run clone the next one, which no plan can count, so a run with any clone or new clip declares the voice model's memory.
-    # A kept clip is never given another take, so a run that only finishes kept takes again loads no voice model.
-    memory = CLONE_MEMORY_MIB if todo["clone"] or todo.get("new") else FINISH_MEMORY_MIB
+    # A kept clip is never given another take, so a run that only finishes kept takes again loads no voice model, but it still hears every file in Whisper's process (held to CHECK_MEMORY_MIB).
+    memory = CLONE_MEMORY_MIB if todo["clone"] or todo.get("new") else CHECK_MEMORY_MIB if todo["hear"] else FINISH_MEMORY_MIB
     return {"seconds": seconds, "memory_mib": memory}
 
 
