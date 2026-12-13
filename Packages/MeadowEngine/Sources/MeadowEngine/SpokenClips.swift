@@ -22,16 +22,30 @@ public struct SpokenClips: Equatable {
     /// Whole sentences, and the template pieces that sit between the numbers of a sentence ("plus", "make how many?").
     public let clips: [String: Entry]
     public let numbers: Numbers
+    /// Sentences with numbers said whole in one go, by the sentence as written ("38 plus 45."). A sentence with one plays it instead of its pieced clips; any other sentence is still pieced.
+    public let sentences: [String: Entry]
 
-    public init(voice: String, clips: [String: Entry], numbers: Numbers = Numbers()) { self.voice = voice; self.clips = clips; self.numbers = numbers }
+    public init(voice: String, clips: [String: Entry], numbers: Numbers = Numbers(), sentences: [String: Entry] = [:]) {
+        self.voice = voice; self.clips = clips; self.numbers = numbers; self.sentences = sentences
+    }
 
     static let folder = "Clips"
+    /// Beside manifest.json, so a run of scripts/voice/render.py (which rewrites the manifest) never touches the whole sentences.
+    static let sentencesName = "sentences"
 
     public static func loadBundled() throws -> SpokenClips {
         guard let url = Bundle.module.url(forResource: "manifest", withExtension: "json", subdirectory: folder) else { throw EngineError.missingContent("Clips/manifest.json") }
         struct File: Codable { let voice: String; let clips: [String: Entry]; let numbers: Numbers? }
         let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
-        return SpokenClips(voice: file.voice, clips: file.clips, numbers: file.numbers ?? Numbers())
+        return SpokenClips(voice: file.voice, clips: file.clips, numbers: file.numbers ?? Numbers(), sentences: loadSentences())
+    }
+
+    /// The whole-sentence clips, or none when the file is missing or unreadable: every sentence then plays from its pieced clips as before.
+    private static func loadSentences() -> [String: Entry] {
+        struct File: Codable { let sentences: [String: Entry] }
+        guard let url = Bundle.module.url(forResource: sentencesName, withExtension: "json", subdirectory: folder),
+              let file = try? JSONDecoder().decode(File.self, from: Data(contentsOf: url)) else { return [:] }
+        return file.sentences
     }
 
     /// Empty when the manifest is missing, so a broken bundle degrades to the phone's voice for every line (a test guards the bundle).
@@ -41,6 +55,9 @@ public struct SpokenClips: Equatable {
 
     /// The clip file's name for a sentence, or nil when none was made for it.
     public func file(for sentence: String) -> String? { clips[Self.key(sentence)]?.file }
+
+    /// The clip that says a sentence with numbers whole, or nil when none was made for it.
+    public func wholeFile(for sentence: String) -> String? { sentences[Self.key(sentence)]?.file }
 
     /// The clip files that say a sentence with numbers, in order: a number clip for each number, a template clip for each run of words.
     /// Nil when the sentence has no number, a number has no clip, or a template piece has none.
@@ -85,6 +102,7 @@ public struct SpokenClips: Equatable {
         let sentences = SpeechText.sentences(text)
         let made: [SpeechSegment?] = sentences.map { sentence in
             if let f = file(for: sentence) { return .clip(sentence: sentence, file: f) }
+            if let f = wholeFile(for: sentence) { return .clip(sentence: sentence, file: f) }
             if let files = pieceFiles(for: sentence) { return .joined(sentence: sentence, files: files) }
             if let f = greetingFile(for: sentence) { return .clip(sentence: sentence, file: f) }
             return nil

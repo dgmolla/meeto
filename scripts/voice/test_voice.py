@@ -17,6 +17,7 @@ import hearing as hearing_module  # noqa: E402
 import measure_clone  # noqa: E402
 import recipes  # noqa: E402
 import render  # noqa: E402
+import render_whole  # noqa: E402
 import save_takes  # noqa: E402
 from voice_common import clip_id, normalise, number_clip_name, number_text, piece_text, same_sound, sentence_breaks, tempo_for  # noqa: E402
 
@@ -864,6 +865,130 @@ class SaveShippedTakes(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.save("--plan")
         self.assertIn(f"declare {save_takes.SAVE_MEMORY_MIB} MiB", out.getvalue())
+
+
+class WholeSentences(unittest.TestCase):
+    """render_whole.main end to end with the model steps and ffmpeg stood in for: which take it keeps, what it writes to sentences.json and what a rerun or a new bitrate costs.
+    Sentences come from the 2-digit skills' own wording ("How many tens are in 47?", "38 plus 45.")."""
+    OK, BREAKS, SLOW, NEVER = "How many tens are in 47?", "8 ones and 3 ones make how many?", "47 plus 17.", "4 and 6 make 10."
+
+    def setUp(self):
+        import numpy as np
+        import soundfile as sf
+        self.sf, self.np = sf, np
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        self.clips, self.store = self.root / "clips", self.root / "takes"
+        self.clips.mkdir(); self.store.mkdir()
+        self.list = self.root / "sentences.txt"
+        self.list.write_text("\n".join([self.OK, self.BREAKS, self.SLOW, self.NEVER]) + "\n")
+        # What Whisper hears in take 0, 1, 2... of each sentence, and how long that take runs.
+        words = {self.OK: [self.OK], self.BREAKS: ["Eight. Ones and three. Ones make how many?", self.BREAKS], self.SLOW: [self.SLOW],
+                 self.NEVER: ["Four and six make 11."] * 8}
+        seconds = {self.SLOW: [4.0] * 8, self.BREAKS: [3.0] * 8}  # 4 words in 4.45 s is 54 a minute, under the band's 90
+        self.words, self.seconds = {k: v + [v[-1]] * (8 - len(v)) for k, v in words.items()}, seconds
+        self.cloned, self.finished_to, self.heard = [], [], []
+        self.saved = {name: getattr(render_whole, name) for name in ("encode",)}
+        self.saved_render = {name: getattr(render, name) for name in ("CLIPS", "REFERENCE", "run_stage")}
+        render.REFERENCE = self.root
+        (self.root / "bright-friend.wav").write_bytes(b"ref"); (self.root / "bright-friend.txt").write_text("hi")
+        render.run_stage = self.run_stage
+        render_whole.encode = self.encode
+        self.record = self.root / "hearing-sentences.json"
+        os.environ["MEADOW_VOICE_TAKES"] = str(self.store)
+
+    def tearDown(self):
+        render_whole.encode = self.saved["encode"]
+        for name, value in self.saved_render.items():
+            setattr(render, name, value)
+        os.environ.pop("MEADOW_VOICE_TAKES", None)
+        self.dir.cleanup()
+
+    def encode(self, wav, out, bitrate):
+        self.finished_to.append((Path(wav).name, bitrate))
+        Path(out).write_text(f"{Path(wav).name}|{bitrate}")  # a take's file differs by take and bitrate, as encoded audio does
+
+    def which(self, path):
+        take_name, _ = Path(path).read_text().split("|")
+        for s in self.words:
+            for t in range(8):
+                if f"{recipes.clone_key(render_whole.spoken_whole(s), render_whole.WHOLE_SEED + t, self.reference)}.wav" == take_name:
+                    return s, t
+        raise AssertionError(take_name)
+
+    @property
+    def reference(self):
+        return recipes.reference_key(self.root / "bright-friend.wav", "hi")
+
+    def generate(self, path, **settings):
+        s, t = self.which(path)
+        self.heard.append((s, t))
+        return type("R", (), {"text": self.words[s][t]})()
+
+    def measure(self, path):
+        s, t = self.which(path)
+        return (self.seconds.get(s) or [2.2] * 8)[t]
+
+    def run_stage(self, name, payload, tmp):
+        if name == "clone":
+            for j in payload["jobs"]:
+                self.cloned.append((j["spoken"], j["seed"]))
+                self.sf.write(j["out"], self.np.zeros(2400, self.np.float32), 24000)
+        else:
+            hearing = hearing_module.Hearing(payload["record"], loader=lambda: self, measure=self.measure)
+            for path in payload["files"]:
+                hearing.hear(path)
+            hearing.save()
+
+    def render(self, *argv, bitrate="24k"):
+        self.cloned.clear(); self.finished_to.clear(); self.heard.clear()
+        rc = render_whole.main(["--sentences", str(self.list), "--out", str(self.clips), "--record", str(self.record), "--bitrate", bitrate, *argv])
+        return rc, json.loads((self.clips / "sentences.json").read_text())
+
+    def test_it_keeps_the_first_take_whose_words_pace_and_unbroken_sentence_pass(self):
+        rc, body = self.render()
+        self.assertEqual(rc, 0)
+        self.assertEqual({s: e["take"] for s, e in body["sentences"].items()}, {self.OK: 0, self.BREAKS: 1})
+        self.assertEqual(body["sentences"][self.OK]["file"], f"{clip_id(self.OK)}.m4a")
+        # The voice is asked for the words, not the digits, and each retake is another seed.
+        self.assertEqual(body["unmade"], sorted([self.SLOW, self.NEVER]))
+
+    def test_a_sentence_with_no_passing_take_has_no_clip_and_is_named_unmade_after_eight_takes(self):
+        self.render()
+        self.assertEqual(sorted(t for s, t in self.heard if s == self.NEVER), list(range(8)))
+        self.assertFalse((self.clips / f"{clip_id(self.NEVER)}.m4a").exists())
+        self.assertFalse((self.clips / f"{clip_id(self.SLOW)}.m4a").exists())
+
+    def test_the_voice_is_asked_for_the_sentence_with_its_numbers_as_words(self):
+        self.render()
+        asked = {spoken for spoken, _ in self.cloned}
+        self.assertIn("How many tens are in forty seven?", asked)
+        self.assertIn("Eight ones and three ones make how many?", asked)
+        self.assertEqual([seed for spoken, seed in self.cloned if spoken == "Eight ones and three ones make how many?"], [render_whole.WHOLE_SEED, render_whole.WHOLE_SEED + 1])
+
+    def test_a_rerun_makes_nothing_and_a_new_bitrate_finishes_the_takes_again_without_the_voice_model(self):
+        self.render()
+        rc, _ = self.render()
+        self.assertEqual((rc, self.cloned), (0, []))
+        _, body = self.render(bitrate="48k")
+        self.assertEqual(self.cloned, [])
+        self.assertEqual({bitrate for _, bitrate in self.finished_to}, {"48k"})
+        self.assertEqual(sorted(body["sentences"]), sorted([self.OK, self.BREAKS]))
+        self.assertEqual(body["recipes"]["bitrate"], "48k")
+
+    def test_a_listed_sentence_that_was_made_is_not_made_again(self):
+        self.render()
+        before = (self.clips / f"{clip_id(self.OK)}.m4a").read_text()
+        self.render()
+        self.assertEqual((self.clips / f"{clip_id(self.OK)}.m4a").read_text(), before)
+        self.assertNotIn(self.OK, [s for s, _ in self.heard])
+
+    def test_the_judge_names_why_a_take_fails(self):
+        self.assertEqual(render_whole.judge("How many tens are in 47?", "How many tens are in 47?", 2.2), (True, ""))
+        self.assertEqual(render_whole.judge("38 plus 45.", "38 plus 45.", 4.0)[1], "pace 67")
+        self.assertIn("break", render_whole.judge("38 plus 45.", "38. Plus 45.", 2.0)[1])
+        self.assertIn("words", render_whole.judge("1 ten is not enough to take away 6.", "110 is not enough to take away 6.", 3.0)[1])
+        self.assertEqual(render_whole.judge("4 and 6 make 10.", "4 and 6 make ten.", 1.6)[0], True)  # four words are judged, but this one is at pace; a ten written as words is the same sound
 
 
 class PinnedEnvironment(unittest.TestCase):

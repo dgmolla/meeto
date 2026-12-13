@@ -266,4 +266,67 @@ final class SpokenClipsTests: XCTestCase {
         }
         try JSONSerialization.data(withJSONObject: sample, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: path))
     }
+
+    // MARK: Whole sentences (MDW-208, from the captain's "Speech doesn't sound natural": a number sentence said whole in one go, not pieced)
+
+    private static let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    private func listedWholeSentences() throws -> [String] {
+        try String(contentsOf: Self.repoRoot.appendingPathComponent("scripts/voice/sentences.txt")).split(separator: "\n").map(String.init)
+    }
+
+    /// A sentence with a whole clip plays that one clip instead of its number and template clips; a sentence without one still plays pieced.
+    func testAWholeSentenceClipPlaysInPlaceOfItsPieces() throws {
+        let pieces = SpokenClips(voice: "t", clips: ["plus": .init(file: "plus.m4a", seconds: 1), "and": .init(file: "and.m4a", seconds: 1)],
+                                 numbers: .init(still: ["38": .init(file: "38s.m4a", seconds: 1), "45": .init(file: "45s.m4a", seconds: 1)],
+                                                ending: ["45": .init(file: "45e.m4a", seconds: 1)]),
+                                 sentences: ["38 plus 45.": .init(file: "whole.m4a", seconds: 3)])
+        XCTAssertEqual(pieces.segments(for: "38 plus 45.", recorded: true), [.clip(sentence: "38 plus 45.", file: "whole.m4a")])
+        // Other sentences keep today's clips: 45 plus 38 has no whole clip, and a text with extra spaces still finds the whole one.
+        XCTAssertEqual(pieces.segments(for: "38  plus 45.", recorded: true), [.clip(sentence: "38 plus 45.", file: "whole.m4a")])
+        let other = pieces.segments(for: "38 and 45.", recorded: true)
+        XCTAssertEqual(other, [.joined(sentence: "38 and 45.", files: ["38s.m4a", "and.m4a", "45e.m4a"])])
+    }
+
+    func testWithNoWholeClipsEveryNumberSentenceIsPiecedAsBefore() throws {
+        let bare = SpokenClips(voice: clips.voice, clips: clips.clips, numbers: clips.numbers)
+        let sentence = "How many tens are in 47?"
+        XCTAssertNil(bare.wholeFile(for: sentence))
+        guard case .joined? = bare.segments(for: sentence, recorded: true).first else { return XCTFail("not pieced") }
+    }
+
+    /// The captain's rule (d:b798cf2a): the shipped clips stay. Whole clips are added beside them under new names and never reuse a shipped file.
+    func testWholeClipsReuseNoShippedFile() {
+        let shipped = Set(clips.clips.values.map(\.file) + clips.numbers.still.values.map(\.file) + clips.numbers.ending.values.map(\.file))
+        XCTAssertEqual(clips.sentences.values.map(\.file).filter { shipped.contains($0) }, [])
+    }
+
+    /// Everything the generators make for a skill below three digits is on the list the whole clips are made from. Seeds 0..<500 cost seconds; the full list is rebuilt with MEADOW_WRITE_LINES.
+    func testTheWholeSentenceListHoldsTheSentencesOfTheFirstSeeds() throws {
+        let graph = try SkillGraph.loadBundled()
+        if ProcessInfo.processInfo.environment["MEADOW_WRITE_LINES"] != nil {
+            let url = Self.repoRoot.appendingPathComponent("scripts/voice/sentences.txt")
+            try (FixedLines.wholeSentences(graph: graph).joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        let listed = Set(try listedWholeSentences())
+        XCTAssertGreaterThan(listed.count, 5000, "the list of whole sentences read far too few")
+        XCTAssertEqual(FixedLines.wholeSentences(seeds: 0..<500, graph: graph).filter { !listed.contains($0) }, [], "scripts/voice/sentences.txt is out of date; regenerate it")
+    }
+
+    /// Each listed sentence has a whole clip that is not empty, or is named in sentences.json's `unmade` (it never passed words, pace and no break, so it plays pieced).
+    func testEveryListedSentenceHasAWholeClipOrIsNamedUnmade() throws {
+        struct File: Codable { let unmade: [String] }
+        let url = Self.repoRoot.appendingPathComponent("Packages/MeadowEngine/Sources/MeadowEngine/Clips/sentences.json")
+        let unmade = Set(try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).unmade)
+        var missing: [String] = [], empty: [String] = []
+        for sentence in try listedWholeSentences() {
+            guard let file = clips.wholeFile(for: sentence) else { if !unmade.contains(sentence) { missing.append(sentence) }; continue }
+            let size = (try? FileManager.default.attributesOfItem(atPath: clips.url(forFile: file)?.path ?? "")[.size] as? Int) ?? 0
+            if (size ?? 0) == 0 { empty.append(sentence) }
+        }
+        XCTAssertEqual(Array(missing.prefix(10)), [], "listed sentences with no whole clip and not named unmade; run scripts/voice/render_whole.py")
+        XCTAssertEqual(Array(empty.prefix(10)), [])
+        XCTAssertEqual(unmade.filter { clips.wholeFile(for: $0) != nil }.sorted(), [])
+    }
 }

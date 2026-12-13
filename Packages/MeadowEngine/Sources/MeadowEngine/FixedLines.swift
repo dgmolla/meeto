@@ -89,6 +89,27 @@ public enum FixedLines {
         Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) })
     }
 
+    /// Seeds the whole-sentence list is built from. The problems a generator makes repeat: past these seeds a skill below three digits has almost no sentence the list lacks, and one it lacks plays pieced.
+    public static let wholeSentenceSeeds: Range<UInt64> = 0..<16000
+
+    /// The sentences with numbers that Bee says whole, in one go (scripts/voice/render_whole.py), sorted: every one the generators make for a skill below three digits.
+    /// A three-digit skill has hundreds of thousands of problems, so its sentences stay pieced from number and template clips.
+    public static func wholeSentences(seeds: Range<UInt64> = wholeSentenceSeeds, graph: SkillGraph) -> [String] {
+        var out = Set<String>()
+        for skill in graph.skills where skill.generator != "threeDigit" {
+            for seed in seeds {
+                for index in 0..<2 {
+                    guard let item = try? ItemGenerators.make(generator: skill.generator, skillId: skill.id, index: index, seed: seed) else { continue }
+                    var texts = [item.spokenLine]
+                    for step in WorkedExample.steps(for: item) { texts.append(step.spoken) }
+                    for question in StepList.steps(for: item) { texts.append(nowYou(prompt: question.prompt)) }
+                    for text in texts { out.formUnion(SpeechText.sentences(text).filter { !isFixed($0) }) }
+                }
+            }
+        }
+        return out.sorted()
+    }
+
     /// The template pieces: the runs of words that sit between the numbers of those sentences, sorted. Each has a clip.
     public static func templatePieces(seeds: Range<UInt64> = sweepSeeds) -> [String] {
         guard let graph = try? SkillGraph.loadBundled() else { return [] }

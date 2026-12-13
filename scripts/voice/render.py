@@ -116,8 +116,9 @@ def hear_stage(job_file: str) -> int:
     recipes.require_environment()
     import mlx.core as mx
     limit_memory(mx, CHECK_MEMORY_MIB)
-    hearing = Hearing()
-    for path in json.loads(Path(job_file).read_text())["files"]:
+    spec = json.loads(Path(job_file).read_text())
+    hearing = Hearing(path=spec["record"]) if spec.get("record") else Hearing()  # render_whole.py keeps its own record
+    for path in spec["files"]:
         hearing.hear(path)
         hearing.save()
     print(f"  Whisper peak {mx.get_peak_memory() / 2**30:.1f} GiB", flush=True)
