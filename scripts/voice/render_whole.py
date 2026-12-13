@@ -88,14 +88,18 @@ def main(argv=None) -> int:
     ap.add_argument("--record", default=str(RECORD), help="where what Whisper heard is kept")
     ap.add_argument("--bitrate", default=DEFAULT_BITRATE, help="AAC bit rate of every clip, such as 24k or 48k")
     ap.add_argument("--sample", type=int, help="make only an equal spread of N sentences of the list")
+    ap.add_argument("--only", nargs="*", help="with --seed: the sentences to say again at that seed, replacing their clips")
+    ap.add_argument("--seed", type=int, help="the first seed of another reading of the --only sentences; a clip kept earlier keeps its own take unless this is given")
     ap.add_argument("--max-takes", type=int, default=8)
-    ap.add_argument("--seed", type=int, default=WHOLE_SEED)
     ap.add_argument("--plan", action="store_true", help="print the work, its time and the memory to declare, then stop")
     args = ap.parse_args(argv)
+    if (args.seed is None) != (not args.only):
+        ap.error("--seed and --only go together: only a named sentence is said again")
 
     out_dir, record = Path(args.out), Path(args.record)
     manifest_path = out_dir / MANIFEST_NAME
     sentences = [l.strip() for l in Path(args.sentences).read_text().splitlines() if l.strip()]
+    listed = set(sentences)
     if args.sample:
         step = len(sentences) / args.sample
         sentences = [sentences[int(i * step)] for i in range(args.sample)]
@@ -105,26 +109,53 @@ def main(argv=None) -> int:
     ref_audio = render.REFERENCE / "bright-friend.wav"
     ref_text = (render.REFERENCE / "bright-friend.txt").read_text().strip()
     reference = recipes.reference_key(ref_audio, ref_text)
+    reseed = set(args.only or [])
 
-    def take_key(s: str, t: int) -> str:
-        return recipes.clone_key(spoken_whole(s), args.seed + t, reference)
+    def is_kept(s: str) -> bool:
+        """A clip already made, whose file is there, is kept: only its own take is finished again, never another reading, unless --seed names its sentence."""
+        return s in made and s not in reseed and (out_dir / made[s]["file"]).exists()
 
-    def take_path(s: str, t: int) -> Path:
-        return store / f"{take_key(s, t)}.wav"
+    def start(s: str) -> tuple:
+        """The seed, take and clone version a sentence starts from: its kept clip's own, else take 0 of the run's seed at the current clone version."""
+        if is_kept(s):
+            e = made[s]
+            return e.get("seed", WHOLE_SEED), e["take"], e.get("clone", recipes.CLONE_VERSION)
+        return (args.seed if s in reseed else WHOLE_SEED), 0, recipes.CLONE_VERSION
+
+    def take_key(s: str, seed: int, t: int, version: int) -> str:
+        return recipes.clone_key(spoken_whole(s), seed + t, reference, version)
+
+    def take_path(s: str, seed: int, t: int, version: int) -> Path:
+        return store / f"{take_key(s, seed, t, version)}.wav"
 
     def current(s: str) -> bool:
-        e = made.get(s)
-        return bool(e) and (out_dir / e["file"]).exists() and e["recipe"] == finish_key(take_key(s, e["take"]), args.bitrate)
+        if not is_kept(s):
+            return False
+        seed, t, version = start(s)
+        return made[s]["recipe"] == finish_key(take_key(s, seed, t, version), args.bitrate)
+
+    def kept_take_missing(s: str) -> bool:
+        seed, t, version = start(s)
+        return is_kept(s) and not take_path(s, seed, t, version).exists()
 
     todo = [s for s in sentences if not current(s)]
-    cloned = sum(1 for s in todo if not take_path(s, made[s]["take"] if s in made else 0).exists())
+    left = [s for s in todo if kept_take_missing(s)]
+    todo = [s for s in todo if s not in left]
+    new = [s for s in todo if not is_kept(s)]
+    cloned = sum(1 for s in new if not take_path(s, start(s)[0], 0, recipes.CLONE_VERSION).exists())
+    refinish = len(todo) - len(new)
     if args.plan:
-        seconds = cloned * SECONDS_PER_CLONE * (1 + (1 - FIRST_TRY_PASS)) + len(todo) * SECONDS_PER_HEAR * (1 + (1 - FIRST_TRY_PASS))
-        print(f"{len(sentences)} sentences: {len(sentences) - len(todo)} up to date at {args.bitrate}\n"
+        retry = 1 + (1 - FIRST_TRY_PASS)
+        seconds = (cloned * SECONDS_PER_CLONE + len(todo) * SECONDS_PER_HEAR) * retry
+        # A new sentence the judge rejects makes the run clone its next take, which no plan can count; a run of kept clips only finishes their own takes again and hears them.
+        memory = recipes.CLONE_MEMORY_MIB if new else CHECK_MEMORY_MIB if todo else recipes.FINISH_MEMORY_MIB
+        print(f"{len(sentences)} sentences: {len(sentences) - len(todo) - len(left)} up to date at {args.bitrate}\n"
               f"clone  {cloned:6d}  (voice model, about {SECONDS_PER_CLONE:g} s each)\n"
+              f"finish {refinish:6d}  (kept clips finished again from their own takes; a rejected one stays as it is)\n"
               f"hear   {len(todo):6d}  (Whisper, about {SECONDS_PER_HEAR:g} s each)\n"
               f"time   about {seconds / 3600:.1f} h, more for sentences made again\n"
-              f"declare {recipes.CLONE_MEMORY_MIB if cloned else CHECK_MEMORY_MIB} MiB in the heavy-run line")
+              f"declare {memory} MiB in the heavy-run line"
+              + (f"\nkept   {len(left):6d}  (kept clips whose take is not in the take store: left as they are)" if left else ""))
         return 0
 
     out_dir.mkdir(parents=True, exist_ok=True); store.mkdir(parents=True, exist_ok=True)
@@ -138,23 +169,27 @@ def main(argv=None) -> int:
         tmp.write_text(json.dumps(body, indent=0, ensure_ascii=False) + "\n")
         os.replace(tmp, manifest_path)
 
-    # Each sentence is tried from the take it was kept at, else from take 0; a rejected one goes on to its next take.
-    state = {s: made[s]["take"] if s in made else 0 for s in todo}
-    unmade = [s for s in manifest.get("unmade", []) if s in set(sentences) and s not in state]
-    failed = {}
+    if left:
+        print(f"{len(left)} kept clips left as they are: their takes are not in the take store ({store})", flush=True)
+    # Each sentence is tried from its start; a rejected new one goes on to its next take, a rejected kept one stays as it is and is named.
+    state = {s: start(s)[1] for s in todo}
+    unmade = [s for s in manifest.get("unmade", []) if s in listed and s not in state]
+    failed, failed_kept = {}, []
     print(f"{len(todo)} of {len(sentences)} sentences to make at {args.bitrate}", flush=True)
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
         while state:
             chunk = sorted(state, key=lambda s: state[s])[:CHUNK]
-            missing = [s for s in chunk if not take_path(s, state[s]).exists()]
+            # The kept take of a kept clip, at its own seed and clone version; a take that has to be made is keyed at the current version.
+            path = lambda s: take_path(s, start(s)[0], state[s], start(s)[2] if is_kept(s) else recipes.CLONE_VERSION)  # noqa: E731
+            missing = [s for s in chunk if not path(s).exists()]
             if missing:
                 render.run_stage("clone", {"ref_audio": str(ref_audio), "ref_text": ref_text,
-                                           "jobs": [{"spoken": spoken_whole(s), "seed": args.seed + state[s], "out": str(take_path(s, state[s]))} for s in missing]}, tmp)
+                                           "jobs": [{"spoken": spoken_whole(s), "seed": start(s)[0] + state[s], "out": str(path(s))} for s in missing]}, tmp)
 
             def finish(s: str) -> Path:
                 m4a = tmp / f"{clip_id(s)}.m4a"
-                encode(take_path(s, state[s]), m4a, args.bitrate)
+                encode(path(s), m4a, args.bitrate)
                 return m4a
 
             with ThreadPoolExecutor(render.FINISH_WORKERS) as pool:
@@ -166,28 +201,28 @@ def main(argv=None) -> int:
             for s, m4a in zip(chunk, files):
                 t = state[s]
                 ok, why = judge(s, hearing.hear(m4a), hearing.seconds(m4a))
+                seed, _, version = start(s)
+                version = version if is_kept(s) else recipes.CLONE_VERSION
                 if ok:
                     made[s] = {"file": m4a.name, "seconds": round(hearing.seconds(m4a), 2), "take": t, "wpm": round(pace_wpm(s, hearing.seconds(m4a))),
-                               "seed": args.seed, "clone": recipes.CLONE_VERSION, "recipe": finish_key(take_key(s, t), args.bitrate)}
+                               "seed": seed, "clone": version, "recipe": finish_key(take_key(s, seed, t, version), args.bitrate)}
                     shutil.move(m4a, out_dir / m4a.name)
                     del state[s]
-                else:
-                    print(f"  take {t} {why}: {s}", flush=True)
-                    m4a.unlink(missing_ok=True)
-                    state[s] = t + 1
-                    if state[s] >= args.max_takes:
-                        del state[s]; failed[s] = why
-                        if s in made:  # a clip made at another bitrate whose finish at this one fails every take: the sentence plays pieced rather than at two qualities
-                            (out_dir / made.pop(s)["file"]).unlink(missing_ok=True)
-            unmade = sorted(set(unmade) | set(failed))
-            for s in list(made):  # a sentence now made is no longer unmade
-                if s in unmade:
-                    unmade.remove(s)
+                    continue
+                print(f"  take {t} {why}: {s}", flush=True)
+                m4a.unlink(missing_ok=True)  # the clip in the clips folder, if one is kept there, is untouched
+                if is_kept(s):
+                    del state[s]; failed_kept.append(s)  # never replaced by another reading unless --seed names it
+                    continue
+                state[s] = t + 1
+                if state[s] >= args.max_takes:
+                    del state[s]; failed[s] = why
+            unmade = sorted((set(unmade) | set(failed)) - set(made))
             save(unmade)
             print(f"[{len(made)} made, {len(state)} left, {len(unmade)} unmade]", flush=True)
-    # Drop clips for sentences no longer on the list, so the app does not ship dead audio, and the hearing of files no clip has any more.
-    wanted = set(Path(args.sentences).read_text().split("\n"))
+    # Drop clips for sentences no longer on the list, so the app does not ship dead audio.
     if not args.sample:
+        wanted = set(Path(args.sentences).read_text().split("\n"))
         for s in [s for s in made if s not in wanted]:
             (out_dir / made[s]["file"]).unlink(missing_ok=True); del made[s]
     save(unmade)
@@ -196,6 +231,9 @@ def main(argv=None) -> int:
         hearing.save()
     if unmade:
         print(f"{len(unmade)} sentences with no clean take; they play from their pieced clips", flush=True)
+    if failed_kept:
+        print("kept clips whose new finish was rejected, left as they are:", *failed_kept, sep="\n  ")
+        return 1
     return 0
 
 

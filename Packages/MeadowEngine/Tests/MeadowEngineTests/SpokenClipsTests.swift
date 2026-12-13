@@ -2,9 +2,11 @@ import XCTest
 @testable import MeadowEngine
 
 /// Parts 1 to 3 of the human-voice plan: every sentence Bee says that is fixed text has a recorded clip in the app, and a sentence
-/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by "Hi there!" for every nickname.
+/// with numbers is said by one whole clip when it has one, else by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by "Hi there!" for every nickname.
 final class SpokenClipsTests: XCTestCase {
     private let clips = SpokenClips.bundled
+    /// The bundled clips without the whole sentences: what plays for a sentence that has no whole clip (three-digit problems, a sentence that never passed). The sweeps judge it too.
+    private lazy var pieced = SpokenClips(voice: clips.voice, clips: clips.clips, numbers: clips.numbers)
 
     private func fileSize(_ sentence: String) -> Int? {
         guard let file = clips.file(for: sentence), let url = clips.url(forFile: file) else { return nil }
@@ -153,8 +155,8 @@ final class SpokenClipsTests: XCTestCase {
         return out
     }
 
-    /// Seeded sweep: every problem, walkthrough step, step prompt, hint and session opening the generators make across many seeds plays wholly from clips,
-    /// and the numbers its clips say, in order and tone, are the digits of the sentence.
+    /// Seeded sweep: every problem, walkthrough step, step prompt, hint and session opening the generators make across many seeds plays wholly from clips, and,
+    /// pieced from number and template clips (a sentence with a whole clip is checked by the hearing in scripts/voice/render_whole.py instead), the numbers its clips say, in order and tone, are the digits of the sentence.
     private func assertEveryLineIsRecorded(seeds: Range<UInt64>) throws {
         let graph = try SkillGraph.loadBundled()
         let texts = FixedLines.spokenTexts(seeds: seeds, graph: graph)
@@ -162,8 +164,9 @@ final class SpokenClipsTests: XCTestCase {
         let said = numberOfFile
         var joined = 0
         for text in Set(texts) {
-            let segments = clips.segments(for: text, recorded: true)
-            XCTAssertFalse(segments.contains { if case .text = $0 { return true } else { return false } }, "falls back to the phone voice: \(text)")
+            XCTAssertFalse(clips.segments(for: text, recorded: true).contains { if case .text = $0 { return true } else { return false } }, "falls back to the phone voice: \(text)")
+            let segments = pieced.segments(for: text, recorded: true)
+            XCTAssertFalse(segments.contains { if case .text = $0 { return true } else { return false } }, "no pieced clips either: \(text)")
             for (sentence, segment) in zip(SpeechText.sentences(text), segments) {
                 guard case .joined(_, let files) = segment else { continue }
                 joined += 1
@@ -261,7 +264,7 @@ final class SpokenClipsTests: XCTestCase {
         var sample: [[String: Any]] = []
         var rng = SeededGenerator(seed: 7)
         for sentence in sentences.shuffled(using: &rng).prefix(300) {
-            guard case .joined(_, let files)? = clips.segments(for: sentence, recorded: true).first else { continue }
+            guard case .joined(_, let files)? = pieced.segments(for: sentence, recorded: true).first else { continue }
             sample.append(["sentence": sentence, "files": files])
         }
         try JSONSerialization.data(withJSONObject: sample, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: path))
@@ -283,17 +286,11 @@ final class SpokenClipsTests: XCTestCase {
                                                 ending: ["45": .init(file: "45e.m4a", seconds: 1)]),
                                  sentences: ["38 plus 45.": .init(file: "whole.m4a", seconds: 3)])
         XCTAssertEqual(pieces.segments(for: "38 plus 45.", recorded: true), [.clip(sentence: "38 plus 45.", file: "whole.m4a")])
-        // Other sentences keep today's clips: 45 plus 38 has no whole clip, and a text with extra spaces still finds the whole one.
-        XCTAssertEqual(pieces.segments(for: "38  plus 45.", recorded: true), [.clip(sentence: "38 plus 45.", file: "whole.m4a")])
+        // A text with extra spaces still finds the whole clip; the segment names the sentence as it was written.
+        XCTAssertEqual(pieces.segments(for: "38  plus 45.", recorded: true), [.clip(sentence: "38  plus 45.", file: "whole.m4a")])
+        // A sentence with no whole clip ("38 and 45.") keeps today's clips.
         let other = pieces.segments(for: "38 and 45.", recorded: true)
         XCTAssertEqual(other, [.joined(sentence: "38 and 45.", files: ["38s.m4a", "and.m4a", "45e.m4a"])])
-    }
-
-    func testWithNoWholeClipsEveryNumberSentenceIsPiecedAsBefore() throws {
-        let bare = SpokenClips(voice: clips.voice, clips: clips.clips, numbers: clips.numbers)
-        let sentence = "How many tens are in 47?"
-        XCTAssertNil(bare.wholeFile(for: sentence))
-        guard case .joined? = bare.segments(for: sentence, recorded: true).first else { return XCTFail("not pieced") }
     }
 
     /// The captain's rule (d:b798cf2a): the shipped clips stay. Whole clips are added beside them under new names and never reuse a shipped file.
@@ -302,7 +299,7 @@ final class SpokenClipsTests: XCTestCase {
         XCTAssertEqual(clips.sentences.values.map(\.file).filter { shipped.contains($0) }, [])
     }
 
-    /// Everything the generators make for a skill below three digits is on the list the whole clips are made from. Seeds 0..<500 cost seconds; the full list is rebuilt with MEADOW_WRITE_LINES.
+    /// Everything the generators make for a skill other than the three-digit one is on the list the whole clips are made from. Seeds 0..<500 cost seconds; the full list is rebuilt with MEADOW_WRITE_LINES.
     func testTheWholeSentenceListHoldsTheSentencesOfTheFirstSeeds() throws {
         let graph = try SkillGraph.loadBundled()
         if ProcessInfo.processInfo.environment["MEADOW_WRITE_LINES"] != nil {

@@ -869,7 +869,7 @@ class SaveShippedTakes(unittest.TestCase):
 
 class WholeSentences(unittest.TestCase):
     """render_whole.main end to end with the model steps and ffmpeg stood in for: which take it keeps, what it writes to sentences.json and what a rerun or a new bitrate costs.
-    Sentences come from the 2-digit skills' own wording ("How many tens are in 47?", "38 plus 45.")."""
+    Sentences are in the wording of the generators ("How many tens are in 47?", "38 plus 45.")."""
     OK, BREAKS, SLOW, NEVER = "How many tens are in 47?", "8 ones and 3 ones make how many?", "47 plus 17.", "4 and 6 make 10."
 
     def setUp(self):
@@ -887,7 +887,7 @@ class WholeSentences(unittest.TestCase):
                  self.NEVER: ["Four and six make 11."] * 8}
         seconds = {self.SLOW: [4.0] * 8, self.BREAKS: [3.0] * 8}  # 4 words in 4.45 s is 54 a minute, under the band's 90
         self.words, self.seconds = {k: v + [v[-1]] * (8 - len(v)) for k, v in words.items()}, seconds
-        self.cloned, self.finished_to, self.heard = [], [], []
+        self.cloned, self.finished_to, self.heard, self.garbled = [], [], [], set()
         self.saved = {name: getattr(render_whole, name) for name in ("encode",)}
         self.saved_render = {name: getattr(render, name) for name in ("CLIPS", "REFERENCE", "run_stage")}
         render.REFERENCE = self.root
@@ -909,11 +909,13 @@ class WholeSentences(unittest.TestCase):
         Path(out).write_text(f"{Path(wav).name}|{bitrate}")  # a take's file differs by take and bitrate, as encoded audio does
 
     def which(self, path):
-        take_name, _ = Path(path).read_text().split("|")
+        take_name, bitrate = Path(path).read_text().split("|")
         for s in self.words:
             for t in range(8):
-                if f"{recipes.clone_key(render_whole.spoken_whole(s), render_whole.WHOLE_SEED + t, self.reference)}.wav" == take_name:
-                    return s, t
+                for seed in (render_whole.WHOLE_SEED, 900):
+                    for version in range(1, recipes.CLONE_VERSION + 1):
+                        if f"{recipes.clone_key(render_whole.spoken_whole(s), seed + t, self.reference, version)}.wav" == take_name:
+                            return s, t, bitrate
         raise AssertionError(take_name)
 
     @property
@@ -921,12 +923,13 @@ class WholeSentences(unittest.TestCase):
         return recipes.reference_key(self.root / "bright-friend.wav", "hi")
 
     def generate(self, path, **settings):
-        s, t = self.which(path)
+        s, t, bitrate = self.which(path)
         self.heard.append((s, t))
-        return type("R", (), {"text": self.words[s][t]})()
+        text = self.words[s][t]
+        return type("R", (), {"text": "Eight. Ones. " + text if bitrate in self.garbled else text})()  # a bitrate the stand-in hears a break in
 
     def measure(self, path):
-        s, t = self.which(path)
+        s, t, _ = self.which(path)
         return (self.seconds.get(s) or [2.2] * 8)[t]
 
     def run_stage(self, name, payload, tmp):
@@ -950,7 +953,6 @@ class WholeSentences(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual({s: e["take"] for s, e in body["sentences"].items()}, {self.OK: 0, self.BREAKS: 1})
         self.assertEqual(body["sentences"][self.OK]["file"], f"{clip_id(self.OK)}.m4a")
-        # The voice is asked for the words, not the digits, and each retake is another seed.
         self.assertEqual(body["unmade"], sorted([self.SLOW, self.NEVER]))
 
     def test_a_sentence_with_no_passing_take_has_no_clip_and_is_named_unmade_after_eight_takes(self):
@@ -976,6 +978,46 @@ class WholeSentences(unittest.TestCase):
         self.assertEqual(sorted(body["sentences"]), sorted([self.OK, self.BREAKS]))
         self.assertEqual(body["recipes"]["bitrate"], "48k")
 
+    def test_a_clone_version_bump_leaves_every_shipped_whole_clip_as_it_is(self):
+        self.render()
+        before = {f.name: f.read_text() for f in self.clips.glob("*.m4a")}
+        recipes.CLONE_VERSION += 1
+        try:
+            rc, body = self.render()
+        finally:
+            recipes.CLONE_VERSION -= 1
+        self.assertEqual(rc, 0)
+        self.assertEqual({f.name: f.read_text() for f in self.clips.glob("*.m4a")}, before)
+        self.assertEqual({e["clone"] for e in body["sentences"].values()}, {recipes.CLONE_VERSION})
+        self.assertEqual([s for s, _ in self.cloned if s in (render_whole.spoken_whole(self.OK), render_whole.spoken_whole(self.BREAKS))], [])
+
+    def test_a_kept_clip_whose_new_finish_is_rejected_stays_as_it_was_and_is_named(self):
+        _, first = self.render()
+        before = {f.name: f.read_text() for f in self.clips.glob("*.m4a")}
+        self.garbled.add("48k")
+        rc, body = self.render(bitrate="48k")
+        self.assertEqual((rc, self.cloned), (1, []))  # no other reading is made for a clip kept earlier
+        self.assertEqual({f.name: f.read_text() for f in self.clips.glob("*.m4a")}, before)
+        self.assertEqual(body["sentences"], first["sentences"])
+
+    def test_a_kept_clip_whose_take_is_not_in_the_store_is_left_as_it_is(self):
+        self.render()
+        before = {f.name: f.read_text() for f in self.clips.glob("*.m4a")}
+        for take in self.store.glob("*.wav"):
+            take.unlink()
+        rc, body = self.render(bitrate="48k")
+        kept = {render_whole.spoken_whole(self.OK), render_whole.spoken_whole(self.BREAKS)}
+        self.assertEqual((rc, [s for s, _ in self.cloned if s in kept]), (0, []))  # a sentence with no clip is still said
+        self.assertEqual({f.name: f.read_text() for f in self.clips.glob("*.m4a")}, before)
+        self.assertEqual(body["recipes"]["bitrate"], "48k")
+
+    def test_only_seed_says_a_named_sentence_again_and_replaces_its_clip(self):
+        self.render()
+        rc, body = self.render("--seed", "900", "--only", self.OK)
+        self.assertEqual(rc, 0)
+        self.assertEqual([seed for spoken, seed in self.cloned if spoken == render_whole.spoken_whole(self.OK)], [900])
+        self.assertEqual((body["sentences"][self.OK]["seed"], body["sentences"][self.BREAKS]["take"]), (900, 1))
+
     def test_a_listed_sentence_that_was_made_is_not_made_again(self):
         self.render()
         before = (self.clips / f"{clip_id(self.OK)}.m4a").read_text()
@@ -988,7 +1030,7 @@ class WholeSentences(unittest.TestCase):
         self.assertEqual(render_whole.judge("38 plus 45.", "38 plus 45.", 4.0)[1], "pace 67")
         self.assertIn("break", render_whole.judge("38 plus 45.", "38. Plus 45.", 2.0)[1])
         self.assertIn("words", render_whole.judge("1 ten is not enough to take away 6.", "110 is not enough to take away 6.", 3.0)[1])
-        self.assertEqual(render_whole.judge("4 and 6 make 10.", "4 and 6 make ten.", 1.6)[0], True)  # four words are judged, but this one is at pace; a ten written as words is the same sound
+        self.assertEqual(render_whole.judge("4 and 6 make 10.", "4 and 6 make ten.", 1.6)[0], True)  # five words, at pace; a ten written as words is the same sound as 10
 
 
 class PinnedEnvironment(unittest.TestCase):

@@ -19,7 +19,7 @@ public struct SpokenClips: Equatable {
         public init(still: [String: Entry] = [:], ending: [String: Entry] = [:]) { self.still = still; self.ending = ending }
     }
     public let voice: String
-    /// Whole sentences, and the template pieces that sit between the numbers of a sentence ("plus", "make how many?").
+    /// Fixed lines, and the template pieces that sit between the numbers of a sentence ("plus", "make how many?").
     public let clips: [String: Entry]
     public let numbers: Numbers
     /// Sentences with numbers said whole in one go, by the sentence as written ("38 plus 45."). A sentence with one plays it instead of its pieced clips; any other sentence is still pieced.
