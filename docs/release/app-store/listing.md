@@ -10,7 +10,7 @@ Each text field below is in its own code block, headed by its limit, so `scripts
 - Kids Category, age band 6 to 8. Apple's help says the Made for Kids choice and its age range cannot be changed once App Review approves the app.
 - Measurement is Apple's own reports only (App Store Connect analytics, Xcode and TestFlight crash reports). No SDK, no network call.
 - No landing-page direction is chosen here. The page is not part of this listing.
-- The listing leads with convenient, affordable and tailored, as the captain chose. The screenshot frames still lead with the patient guide until they are remade.
+- The listing leads with each child's own pace: the subtitle is "Math help at your child's pace", the promo text and description carry convenient and affordable, and the description has an AT YOUR CHILD'S PACE section. The screenshot frames still lead with the patient guide until they are remade.
 - The captain's direction: never sell Meadow as "cheap". Use wording like "affordable" and try copy variations (see Copy to try).
 
 ## Text fields
@@ -24,13 +24,13 @@ Meadow: Daily Math for Kids
 ### Subtitle (30 characters)
 
 ```text subtitle
-Affordable, tailored math help
+Math help at your child's pace
 ```
 
 ### Promotional text (170 characters)
 
 ```text promo
-Convenient, affordable math help that fits your child, ages 6 to 8. A short daily session at home and a plain weekly note for you. No ads, no accounts.
+Convenient, affordable math help at your child's own pace, ages 6 to 8. The next skill opens only when they are ready. A plain weekly note for you. No ads, no accounts.
 ```
 
 ### Keywords (100 characters, comma-separated, no spaces after commas)
@@ -42,9 +42,16 @@ addition,subtraction,tutor,practice,homework,counting,numbers,arithmetic,learn,e
 ### Description (4000 characters)
 
 ```text description
-Meadow is convenient, affordable, tailored math help for children aged 6 to 8. One short session a day at home, about 10 minutes, with a clear end. When it is done, it is done.
+Meadow is convenient, affordable, tailored math help for children aged 6 to 8, and every child moves at their own pace. One short session a day at home, about 10 minutes, with a clear end. When it is done, it is done.
 
-Meadow starts where your child is, not where their school year says they should be. It begins with a few friendly questions to find the right level, then goes one small step at a time: counting, adding and subtracting, and making 10. A new step opens only when your child can do the last one on their own.
+Meadow starts where your child is, not where their school year says they should be. It begins with a few friendly questions to find the right level, then goes one small step at a time: counting, adding and subtracting, and making 10.
+
+AT YOUR CHILD'S PACE
+- Every child follows the same 15 skills, from counting to 20 to adding and subtracting three-digit numbers.
+- A new skill opens only after three new questions right, on their own.
+- Not there yet? The same skill comes back next time, taught again.
+- Still hard after two goes? Meadow steps back to the skill underneath and builds that up first.
+- Skills already learned come back days and weeks later, so they stick.
 
 FOR KIDS
 - A bee guide reads everything aloud, so your child does not need to read to follow along.
@@ -71,7 +78,11 @@ Questions or feedback? Use "Send feedback" in the grown-up area, or the support 
 
 ## Copy to try
 
-Alternates for the two short fields that search shows. Each is counted by the same script. The captain picks one, or the first release uses the fields above and a later version swaps one in.
+Alternates for the fields above, counted by the same script. The three `-today` blocks are the text the captain's pacing picks (MDW-214) replaced: the earlier subtitle, promo text and description. The captain picks one, or a later version swaps one in.
+
+```text variant-subtitle-today
+Affordable, tailored math help
+```
 
 ```text variant-subtitle-c
 Patient help, 10 minutes a day
@@ -91,6 +102,38 @@ Affordable, patient math help at home for ages 6 to 8. A short daily session, he
 
 ```text variant-promo-b
 Ten kind minutes of math a day for ages 6 to 8. The guide meets your child where they are and tells you in plain words how it went. Works offline.
+```
+
+```text variant-promo-today
+Convenient, affordable math help that fits your child, ages 6 to 8. A short daily session at home and a plain weekly note for you. No ads, no accounts.
+```
+
+```text variant-description-today
+Meadow is convenient, affordable, tailored math help for children aged 6 to 8. One short session a day at home, about 10 minutes, with a clear end. When it is done, it is done.
+
+Meadow starts where your child is, not where their school year says they should be. It begins with a few friendly questions to find the right level, then goes one small step at a time: counting, adding and subtracting, and making 10. A new step opens only when your child can do the last one on their own.
+
+FOR KIDS
+- A bee guide reads everything aloud, so your child does not need to read to follow along.
+- A wrong answer gets a warm hint and another try, never a red mark.
+- Pictures for every number: dots, ten-frames and counting frames.
+- Finishing the day grows a meadow of flowers and stickers. There are no coins, no ranking and no countdown clocks.
+
+FOR GROWN-UPS
+- You set the plan: a daily time and quiet hours.
+- A gentle reminder for your child, and one note for you if a day is missed.
+- A plain-words view of each day, and a weekly note you can share as text.
+- A grown-up area behind a question a young child is unlikely to answer.
+
+PRIVATE BY DESIGN
+- No ads, no accounts, no sign-in and no tracking.
+- Works without an internet connection.
+- Your child's nickname and progress stay on your iPhone or iPad. Meadow sends nothing anywhere.
+- Reminders are planned on the device itself.
+
+Meadow is made for families who want steady, patient practice at home at an affordable price, without the cost of a tutoring centre. It works best as a daily habit: short, kind and finishable.
+
+Questions or feedback? Use "Send feedback" in the grown-up area, or the support page.
 ```
 
 ## Fixed fields
@@ -146,7 +189,7 @@ The set is already made and lives in this folder, with one exception: `ipad-5.pn
 | iPhone 6.9 inch | `iphone-1.png` to `iphone-8.png` | 1320 x 2868 |
 | iPad 13 inch | `ipad-1.png` to `ipad-8.png` | 2064 x 2752 |
 
-Upload order is frame 1 to 8, in the order in README.md. The first three frames are the ones shown in search, and today they carry a patient guide, help instead of red marks, and no ads or accounts. The listing text now leads with convenient, affordable and tailored, so new headlines for those frames are a later step; the captain may upload the set as it is.
+Upload order is frame 1 to 8, in the order in README.md. The first three frames are the ones shown in search, and today they carry a patient guide, help instead of red marks, and no ads or accounts. The listing text now leads with each child's own pace, so new headlines for those frames are a later step; the captain may upload the set as it is.
 
 Before upload, the captain checks that the build on screen matches the frames (the frames show the redesigned app). Remake them with the README steps if the look has changed.
 
