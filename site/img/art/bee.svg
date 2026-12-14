@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="bee" width="200" height="200" viewBox="0 0 100 100" aria-label="the guide bee">
+  <defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe380"/><stop offset="1" stop-color="#f7cf5a"/></linearGradient>
+  <linearGradient id="bw2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#cceaf9" stop-opacity=".75"/></linearGradient>
+  <clipPath id="bc3"><ellipse cx="50" cy="56" rx="42" ry="35"/></clipPath></defs>
+  <ellipse cx="50" cy="96" rx="24" ry="3.2" fill="#000" opacity=".12"/>
+  <path d="M38 34 C22 30 14 8 26 4 C36 2 42 20 38 34Z" fill="url(#bw2)" stroke="#fff" stroke-width="1.4"/>
+  <path d="M62 34 C78 30 86 8 74 4 C64 2 58 20 62 34Z" fill="url(#bw2)" stroke="#fff" stroke-width="1.4"/>
+  <path d="M42 24 Q40 14 31 10" stroke="#2b2a1f" stroke-opacity=".8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="31" cy="10" r="3.2" fill="#2b2a1f"/>
+  <path d="M58 24 Q60 14 69 10" stroke="#2b2a1f" stroke-opacity=".8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="69" cy="10" r="3.2" fill="#2b2a1f"/>
+  <g clip-path="url(#bc3)"><rect x="0" y="0" width="100" height="100" fill="url(#bg1)"/>
+   <rect x="0" y="69" width="100" height="8.5" rx="4" fill="#2b2a1f" opacity=".82"/><rect x="0" y="82.5" width="100" height="8.5" rx="4" fill="#2b2a1f" opacity=".82"/></g>
+  <ellipse cx="50" cy="56" rx="42" ry="35" fill="none" stroke="#2b2a1f" stroke-opacity=".14" stroke-width="1.5"/>
+  <ellipse cx="40" cy="47" rx="6" ry="8" fill="#2b2a1f"/><circle cx="38.6" cy="44.4" r="2.4" fill="#fff"/>
+  <ellipse cx="60" cy="47" rx="6" ry="8" fill="#2b2a1f"/><circle cx="58.6" cy="44.4" r="2.4" fill="#fff"/>
+  <circle cx="29" cy="57" r="6.5" fill="#f28c82" opacity=".5"/><circle cx="71" cy="57" r="6.5" fill="#f28c82" opacity=".5"/>
+  <path d="M41 57 Q50 66 59 57" stroke="#2b2a1f" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
