@@ -2,9 +2,11 @@ import XCTest
 @testable import MeadowEngine
 
 /// Parts 1 to 3 of the human-voice plan: every sentence Bee says that is fixed text has a recorded clip in the app, and a sentence
-/// with numbers is said by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by "Hi there!" for every nickname.
+/// with numbers is said by one whole clip when it has one, else by number clips (0 to 999, still going or ending) joined with template clips, and the hand-off greeting is said by "Hi there!" for every nickname.
 final class SpokenClipsTests: XCTestCase {
     private let clips = SpokenClips.bundled
+    /// The bundled clips without the whole sentences: what plays for a sentence that has no whole clip (three-digit problems, a sentence that never passed). The sweeps judge it too.
+    private lazy var pieced = SpokenClips(voice: clips.voice, clips: clips.clips, numbers: clips.numbers)
 
     private func fileSize(_ sentence: String) -> Int? {
         guard let file = clips.file(for: sentence), let url = clips.url(forFile: file) else { return nil }
@@ -153,8 +155,8 @@ final class SpokenClipsTests: XCTestCase {
         return out
     }
 
-    /// Seeded sweep: every problem, walkthrough step, step prompt, hint and session opening the generators make across many seeds plays wholly from clips,
-    /// and the numbers its clips say, in order and tone, are the digits of the sentence.
+    /// Seeded sweep: every problem, walkthrough step, step prompt, hint and session opening the generators make across many seeds plays wholly from clips, and,
+    /// pieced from number and template clips (a sentence with a whole clip is checked by the hearing in scripts/voice/render_whole.py instead), the numbers its clips say, in order and tone, are the digits of the sentence.
     private func assertEveryLineIsRecorded(seeds: Range<UInt64>) throws {
         let graph = try SkillGraph.loadBundled()
         let texts = FixedLines.spokenTexts(seeds: seeds, graph: graph)
@@ -162,8 +164,9 @@ final class SpokenClipsTests: XCTestCase {
         let said = numberOfFile
         var joined = 0
         for text in Set(texts) {
-            let segments = clips.segments(for: text, recorded: true)
-            XCTAssertFalse(segments.contains { if case .text = $0 { return true } else { return false } }, "falls back to the phone voice: \(text)")
+            XCTAssertFalse(clips.segments(for: text, recorded: true).contains { if case .text = $0 { return true } else { return false } }, "falls back to the phone voice: \(text)")
+            let segments = pieced.segments(for: text, recorded: true)
+            XCTAssertFalse(segments.contains { if case .text = $0 { return true } else { return false } }, "no pieced clips either: \(text)")
             for (sentence, segment) in zip(SpeechText.sentences(text), segments) {
                 guard case .joined(_, let files) = segment else { continue }
                 joined += 1
@@ -261,9 +264,66 @@ final class SpokenClipsTests: XCTestCase {
         var sample: [[String: Any]] = []
         var rng = SeededGenerator(seed: 7)
         for sentence in sentences.shuffled(using: &rng).prefix(300) {
-            guard case .joined(_, let files)? = clips.segments(for: sentence, recorded: true).first else { continue }
+            guard case .joined(_, let files)? = pieced.segments(for: sentence, recorded: true).first else { continue }
             sample.append(["sentence": sentence, "files": files])
         }
         try JSONSerialization.data(withJSONObject: sample, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: path))
+    }
+
+    // MARK: Whole sentences (MDW-208, from the captain's "Speech doesn't sound natural": a number sentence said whole in one go, not pieced)
+
+    private static let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    private func listedWholeSentences() throws -> [String] {
+        try String(contentsOf: Self.repoRoot.appendingPathComponent("scripts/voice/sentences.txt")).split(separator: "\n").map(String.init)
+    }
+
+    /// A sentence with a whole clip plays that one clip instead of its number and template clips; a sentence without one still plays pieced.
+    func testAWholeSentenceClipPlaysInPlaceOfItsPieces() throws {
+        let pieces = SpokenClips(voice: "t", clips: ["plus": .init(file: "plus.m4a", seconds: 1), "and": .init(file: "and.m4a", seconds: 1)],
+                                 numbers: .init(still: ["38": .init(file: "38s.m4a", seconds: 1), "45": .init(file: "45s.m4a", seconds: 1)],
+                                                ending: ["45": .init(file: "45e.m4a", seconds: 1)]),
+                                 sentences: ["38 plus 45.": .init(file: "whole.m4a", seconds: 3)])
+        XCTAssertEqual(pieces.segments(for: "38 plus 45.", recorded: true), [.clip(sentence: "38 plus 45.", file: "whole.m4a")])
+        // A text with extra spaces still finds the whole clip; the segment names the sentence as it was written.
+        XCTAssertEqual(pieces.segments(for: "38  plus 45.", recorded: true), [.clip(sentence: "38  plus 45.", file: "whole.m4a")])
+        // A sentence with no whole clip ("38 and 45.") keeps today's clips.
+        let other = pieces.segments(for: "38 and 45.", recorded: true)
+        XCTAssertEqual(other, [.joined(sentence: "38 and 45.", files: ["38s.m4a", "and.m4a", "45e.m4a"])])
+    }
+
+    /// The captain's rule (d:b798cf2a): the shipped clips stay. Whole clips are added beside them under new names and never reuse a shipped file.
+    func testWholeClipsReuseNoShippedFile() {
+        let shipped = Set(clips.clips.values.map(\.file) + clips.numbers.still.values.map(\.file) + clips.numbers.ending.values.map(\.file))
+        XCTAssertEqual(clips.sentences.values.map(\.file).filter { shipped.contains($0) }, [])
+    }
+
+    /// Everything the generators make for a skill other than the three-digit one is on the list the whole clips are made from. Seeds 0..<500 cost seconds; the full list is rebuilt with MEADOW_WRITE_LINES.
+    func testTheWholeSentenceListHoldsTheSentencesOfTheFirstSeeds() throws {
+        let graph = try SkillGraph.loadBundled()
+        if ProcessInfo.processInfo.environment["MEADOW_WRITE_LINES"] != nil {
+            let url = Self.repoRoot.appendingPathComponent("scripts/voice/sentences.txt")
+            try (FixedLines.wholeSentences(graph: graph).joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        let listed = Set(try listedWholeSentences())
+        XCTAssertGreaterThan(listed.count, 5000, "the list of whole sentences read far too few")
+        XCTAssertEqual(FixedLines.wholeSentences(seeds: 0..<500, graph: graph).filter { !listed.contains($0) }, [], "scripts/voice/sentences.txt is out of date; regenerate it")
+    }
+
+    /// Each listed sentence has a whole clip that is not empty, or is named in sentences.json's `unmade` (it never passed words, pace and no break, so it plays pieced).
+    func testEveryListedSentenceHasAWholeClipOrIsNamedUnmade() throws {
+        struct File: Codable { let unmade: [String] }
+        let url = Self.repoRoot.appendingPathComponent("Packages/MeadowEngine/Sources/MeadowEngine/Clips/sentences.json")
+        let unmade = Set(try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).unmade)
+        var missing: [String] = [], empty: [String] = []
+        for sentence in try listedWholeSentences() {
+            guard let file = clips.wholeFile(for: sentence) else { if !unmade.contains(sentence) { missing.append(sentence) }; continue }
+            let size = (try? FileManager.default.attributesOfItem(atPath: clips.url(forFile: file)?.path ?? "")[.size] as? Int) ?? 0
+            if (size ?? 0) == 0 { empty.append(sentence) }
+        }
+        XCTAssertEqual(Array(missing.prefix(10)), [], "listed sentences with no whole clip and not named unmade; run scripts/voice/render_whole.py")
+        XCTAssertEqual(Array(empty.prefix(10)), [])
+        XCTAssertEqual(unmade.filter { clips.wholeFile(for: $0) != nil }.sorted(), [])
     }
 }
