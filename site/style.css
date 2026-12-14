@@ -1,24 +1,102 @@
-:root { color-scheme: light dark; --bg:#fffaf0; --fg:#2b2a26; --muted:#5f5b50; --accent:#2f7a3f; --line:#e6dcc3; }
-@media (prefers-color-scheme: dark) { :root { --bg:#1f1e1a; --fg:#f3efe3; --muted:#bdb7a6; --accent:#8fd19e; --line:#3a382f; } }
-body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.6 -apple-system, system-ui, "Segoe UI", sans-serif; }
-main, header, footer { max-width:42rem; margin:0 auto; padding:1rem 1.25rem; }
-header { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:baseline; border-bottom:1px solid var(--line); }
-header a.brand { font-weight:700; color:var(--fg); text-decoration:none; font-size:1.2rem; }
-a { color:var(--accent); }
-h1 { line-height:1.2; } h2 { margin-top:2rem; }
-footer { color:var(--muted); font-size:.9rem; border-top:1px solid var(--line); margin-top:3rem; }
+/* Meadow site: every section is a store frame (sky, rolling hills, flowers, bee, dark phone), drawn from the App
+   Store set's palette. Art lives in /img/art (written by scripts/site/make-art.js). One light look, nothing moves. */
+:root {
+  --ink:#2b2a1f; --muted:#5d5642; --green:#2f7a3f; --green-dark:#256232; --butter:#f7cf5a;
+  --sky-top:#dee6f2; --sky-mid:#cfe8f6; --meadow:#e6f2db; --paper:#fffaf0; --line:#e6dcc3; --phone:#1d1c16;
+  --round:ui-rounded, "SF Pro Rounded", -apple-system, system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing:border-box; }
+html { background:var(--meadow); }
+body { margin:0; background:var(--meadow); color:var(--ink); font:18px/1.55 var(--round); -webkit-text-size-adjust:100%; }
+a { color:var(--green-dark); }
+img { max-width:100%; }
 
-body.landing header, body.landing footer, main.wide { max-width:60rem; }
-main.wide > section:not(.hero):not(.promises) { max-width:42rem; }
-.hero { display:grid; gap:1.5rem; align-items:center; grid-template-columns:1fr; padding:1rem 0; }
-.hero img { width:100%; max-width:15rem; height:auto; justify-self:center; border-radius:1.25rem; border:1px solid var(--line); }
-@media (min-width:44rem) { .hero { grid-template-columns:1.3fr 1fr; } .hero h1 { font-size:2.6rem; } }
-.kicker { color:var(--muted); margin:0; font-size:.95rem; }
-.lede { font-size:1.2rem; }
-.button { display:inline-block; background:var(--accent); color:var(--bg); text-decoration:none; font-weight:700; padding:.75rem 1.5rem; border-radius:.75rem; min-height:44px; box-sizing:border-box; }
-.promises { display:grid; gap:1rem; grid-template-columns:1fr; margin:2rem 0; }
-@media (min-width:44rem) { .promises { grid-template-columns:repeat(3,1fr); } }
-.promises > div { border:1px solid var(--line); border-radius:.75rem; padding:.25rem 1.25rem 1rem; }
-.promises h2 { margin:.75rem 0 .25rem; }
-.steps { padding-left:1.25rem; } .steps li { margin:.75rem 0; }
-.shot { display:block; width:100%; max-width:15rem; height:auto; border-radius:1.25rem; border:1px solid var(--line); margin:1rem 0; }
+/* Plain pages (privacy, support) */
+header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; max-width:62rem; margin:0 auto; padding:.5rem 1.25rem; }
+.brand { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; font-weight:800; font-size:1.35rem; letter-spacing:-.01em; color:var(--ink); text-decoration:none; }
+.brand img { width:2rem; height:2rem; }
+header.top nav { display:flex; gap:.25rem; }
+header.top nav a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 .75rem; font-weight:700; color:var(--ink); text-decoration:none; border-radius:.75rem; }
+header.top nav a:hover { background:rgba(255,255,255,.6); }
+body.page { background:linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
+main.doc { max-width:42rem; margin:0 auto; padding:1rem 1.25rem 4rem; }
+main.doc h1 { font-weight:800; font-size:2.2rem; line-height:1.1; letter-spacing:-.02em; margin:1.5rem 0 1rem; text-wrap:balance; }
+main.doc h2 { font-weight:800; font-size:1.4rem; letter-spacing:-.01em; margin:2rem 0 .5rem; }
+main.doc h3 { font-size:1.1rem; margin:1.25rem 0 .25rem; }
+main.doc p, main.doc li { max-width:38rem; }
+main.doc .paper { background:var(--paper); border:1px solid var(--line); border-radius:1.25rem; padding:.5rem 1.5rem 1.25rem; box-shadow:0 8px 24px rgba(40,30,0,.06); }
+footer.foot { position:relative; padding:5rem 1.25rem 2rem; text-align:center; color:var(--muted); font-size:.95rem; background:url(/img/art/hills.svg) repeat-x bottom/ 900px auto; }
+footer.foot a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; padding:0 .25rem; }
+footer.foot p { margin:0; background:rgba(255,250,240,.85); display:inline-block; padding:.25rem .9rem; border-radius:1rem; }
+
+/* The button: the app's green, always at least 44 pt */
+.button { display:inline-flex; align-items:center; justify-content:center; min-height:52px; min-width:44px; padding:0 1.75rem; background:var(--green); color:#fff; font-weight:800; font-size:1.15rem; text-decoration:none; border-radius:1rem; box-shadow:0 4px 0 var(--green-dark); }
+.button:hover { background:var(--green-dark); }
+
+/* A store frame */
+.frame { position:relative; overflow:hidden; text-align:center; padding:2.5rem 1.25rem 0; background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 38%,var(--meadow) 76%,#d9eec9 100%); }
+.frame > * { position:relative; z-index:2; }
+.frame::after { content:""; position:absolute; left:0; right:0; bottom:0; height:9rem; z-index:1; background:url(/img/art/hills.svg) repeat-x bottom/900px 100%; }
+.inner { max-width:62rem; margin:0 auto; }
+.kicker { margin:0 0 .5rem; font-weight:700; color:var(--muted); font-size:1rem; }
+.frame h1, .frame h2 { font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.06; text-wrap:balance; margin:0 auto .75rem; }
+.frame h1 { font-size:clamp(2.1rem,8.5vw,4rem); max-width:14em; }
+.frame h2 { font-size:clamp(1.8rem,7vw,3rem); max-width:16em; }
+.frame .sub { font-weight:700; color:var(--muted); font-size:1.2rem; max-width:30rem; margin:0 auto 1.25rem; text-wrap:balance; }
+
+/* Dark phone frame, cropped at the bottom the way a held phone would be */
+.phone-crop { position:relative; width:100%; z-index:3; height:clamp(20rem,95vw,30rem); overflow:hidden; margin:1.5rem auto 0; }
+.phone { width:min(17rem,66vw); margin:0 auto; padding:.6rem; background:var(--phone); border-radius:2.6rem 2.6rem 0 0; box-shadow:0 0 0 3px #4a4636,0 30px 60px rgba(40,30,0,.3); }
+.phone img { display:block; width:100%; height:auto; border-radius:2rem 2rem 0 0; }
+
+/* Edge decorations: flowers stand beside the phone, clouds and the bee sit in the sky */
+.deco { position:absolute; z-index:2; pointer-events:none; height:auto; }
+.deco.flower { width:4.2rem; bottom:.5rem; }
+.deco.flower.l { left:-.6rem; } .deco.flower.r { right:-.6rem; }
+.deco.flower.l2 { left:3rem; bottom:-.8rem; width:3.2rem; } .deco.flower.r2 { right:3rem; bottom:-.8rem; width:3.2rem; }
+.deco.cloud { width:7rem; opacity:.9; } .deco.cloud.a { left:-1rem; top:5rem; } .deco.cloud.b { right:-1.5rem; top:9rem; width:9rem; }
+.deco.bee { width:3.6rem; right:5%; top:.6rem; transform:rotate(-8deg); }
+.deco.bee.low { top:auto; bottom:12rem; right:-.4rem; width:4.5rem; z-index:4; }
+.has-bee { padding-top:5rem; }
+@media (min-width:44rem) { .deco.flower { width:7rem; } .deco.flower.l2, .deco.flower.r2 { width:5rem; } .deco.cloud { width:12rem; } .deco.cloud.b { width:15rem; } .deco.bee { width:5rem; right:12%; top:.8rem; } .deco.bee.low { bottom:14rem; right:12%; width:6rem; } .has-bee { padding-top:6rem; } }
+
+.pills { list-style:none; display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; padding:0; margin:1.25rem auto 0; max-width:36rem; }
+.pills li { background:rgba(255,255,255,.85); border-radius:1rem; padding:.3rem .9rem; font-weight:700; font-size:.95rem; }
+
+/* Content frames: a phone beside the words on wide screens */
+.split { display:grid; gap:1rem; align-items:end; }
+@media (min-width:52rem) { .split { grid-template-columns:1fr 1fr; text-align:left; } .split.flip .phone-crop { order:-1; } .split .words { align-self:center; padding-bottom:6rem; } .split .phone-crop { margin-top:2rem; } }
+.words { text-align:left; }
+.frame .words h2 { text-align:center; }
+@media (min-width:52rem) { .frame .words h2 { text-align:left; margin-left:0; } }
+.frame .words { max-width:34rem; margin:0 auto; }
+.frame .words p { margin:.6rem 0; }
+
+/* Promises and trail rules: paper cards over the sky */
+.cards { display:grid; gap:1rem; grid-template-columns:1fr; text-align:left; margin:1.5rem auto 0; max-width:62rem; padding-bottom:8rem; }
+@media (min-width:44rem) { .cards.three { grid-template-columns:repeat(3,1fr); } }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:1.25rem; padding:.25rem 1.25rem 1.1rem; box-shadow:0 8px 24px rgba(40,30,0,.08); }
+.card h3 { font-weight:800; font-size:1.35rem; letter-spacing:-.01em; margin:.9rem 0 .25rem; }
+.card p { margin:.25rem 0; }
+.card .dot { display:inline-block; width:.8rem; height:.8rem; border-radius:50%; margin-right:.4rem; vertical-align:baseline; }
+
+/* One trail: the bloom stages */
+.trail { list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.75rem; }
+.trail li { display:grid; grid-template-columns:3.2rem 1fr; gap:.75rem; align-items:start; background:rgba(255,250,240,.92); border:1px solid var(--line); border-radius:1.1rem; padding:.7rem .9rem; }
+.trail img { width:3.2rem; height:3.2rem; }
+.trail strong { display:block; font-weight:800; font-size:1.1rem; }
+
+.steps { list-style:none; counter-reset:s; padding:0; margin:1rem 0 0; display:grid; gap:.75rem; }
+.steps li { counter-increment:s; position:relative; padding:.7rem .9rem .7rem 3.4rem; background:rgba(255,250,240,.92); border:1px solid var(--line); border-radius:1.1rem; }
+.steps li::before { content:counter(s); position:absolute; left:.8rem; top:.7rem; width:2rem; height:2rem; border-radius:50%; background:var(--butter); color:var(--ink); font-weight:800; display:grid; place-items:center; }
+.steps strong { font-weight:800; }
+
+.faq { text-align:left; max-width:42rem; margin:1.5rem auto 0; padding-bottom:8rem; }
+.faq h3 { font-weight:800; font-size:1.15rem; margin:.8rem 0 .1rem; }
+.faq p { margin:.1rem 0; }
+.faq .qa { background:var(--paper); border:1px solid var(--line); border-radius:1.1rem; padding:.1rem 1.1rem .8rem; margin:.7rem 0; }
+.get { padding-bottom:7rem; }
+.get p { max-width:30rem; margin:.5rem auto; }
+.skip { position:absolute; left:-999px; }
+.skip:focus { left:.5rem; top:.5rem; z-index:10; background:#fff; padding:.5rem 1rem; border-radius:.5rem; }
+body.landing footer.foot { background:#80c46b; padding:1.25rem 1.25rem 2rem; }
