@@ -1,6 +1,6 @@
 # Meadow
 
-> Meadow is a math app for kids aged 6 to 8 on iPhone and iPad (iOS 16 or later). It gives a short daily session of about 10 minutes with a patient guide named Bee, works offline, has no ads or accounts, and keeps a child's nickname and progress on the device. Each child moves through the same skills at their own pace: a skill opens the next only when they can do it on their own, and a hard one is taught again or stepped back from. There is no hourly fee; App Store pricing is not set yet.
+> Meadow is a math app for kids aged 6 to 8 on iPhone and iPad (iOS 16 or later). It gives a short daily session of about 10 minutes with a patient guide named Bee, works offline, has no ads or accounts, and keeps a child's nickname and progress on the device. Every child follows the same skills at their own pace: a new skill opens only after they answer three new questions right on their own. There is no hourly fee; App Store pricing is not set yet.
 
 ## Pages
 

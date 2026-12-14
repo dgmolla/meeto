@@ -38,15 +38,14 @@ footer.foot p { margin:0; background:rgba(255,250,240,.85); display:inline-block
 .frame > * { position:relative; z-index:2; }
 .frame::after { content:""; position:absolute; left:0; right:0; bottom:0; height:9rem; z-index:1; background:url(/img/art/hills.svg) repeat-x bottom/900px 100%; }
 .inner { max-width:62rem; margin:0 auto; }
+.kicker { margin:0 0 .5rem; font-weight:700; color:var(--muted); font-size:1rem; }
 .frame h1, .frame h2 { font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.06; text-wrap:balance; margin:0 auto .75rem; }
 .frame h1 { font-size:clamp(2.1rem,8.5vw,4rem); max-width:14em; }
 .frame h2 { font-size:clamp(1.8rem,7vw,3rem); max-width:16em; }
 .frame .sub { font-weight:700; color:var(--muted); font-size:1.2rem; max-width:30rem; margin:0 auto 1.25rem; text-wrap:balance; }
-.frame .text { max-width:34rem; margin:0 auto; text-align:left; }
-.frame .text p { margin:.5rem 0; }
 
 /* Dark phone frame, cropped at the bottom the way a held phone would be */
-.phone-crop { position:relative; z-index:3; height:clamp(20rem,95vw,30rem); overflow:hidden; margin:1.5rem auto 0; }
+.phone-crop { position:relative; width:100%; z-index:3; height:clamp(20rem,95vw,30rem); overflow:hidden; margin:1.5rem auto 0; }
 .phone { width:min(17rem,66vw); margin:0 auto; padding:.6rem; background:var(--phone); border-radius:2.6rem 2.6rem 0 0; box-shadow:0 0 0 3px #4a4636,0 30px 60px rgba(40,30,0,.3); }
 .phone img { display:block; width:100%; height:auto; border-radius:2rem 2rem 0 0; }
 
@@ -66,10 +65,10 @@ footer.foot p { margin:0; background:rgba(255,250,240,.85); display:inline-block
 
 /* Content frames: a phone beside the words on wide screens */
 .split { display:grid; gap:1rem; align-items:end; }
-@media (min-width:52rem) { .split { grid-template-columns:1fr 1fr; text-align:left; } .split.flip .phone-crop { order:-1; } .split .words h2 { margin-left:0; text-align:left; } .split .words { align-self:center; padding-bottom:6rem; } .split .phone-crop { margin-top:2rem; } }
+@media (min-width:52rem) { .split { grid-template-columns:1fr 1fr; text-align:left; } .split.flip .phone-crop { order:-1; } .split .words { align-self:center; padding-bottom:6rem; } .split .phone-crop { margin-top:2rem; } }
 .words { text-align:left; }
 .frame .words h2 { text-align:center; }
-@media (min-width:52rem) { .frame .words h2 { text-align:left; } }
+@media (min-width:52rem) { .frame .words h2 { text-align:left; margin-left:0; } }
 .frame .words { max-width:34rem; margin:0 auto; }
 .frame .words p { margin:.6rem 0; }
 
@@ -93,10 +92,9 @@ footer.foot p { margin:0; background:rgba(255,250,240,.85); display:inline-block
 .steps strong { font-weight:800; }
 
 .faq { text-align:left; max-width:42rem; margin:1.5rem auto 0; padding-bottom:8rem; }
-.faq h3 { font-weight:800; font-size:1.15rem; margin:1.25rem 0 .1rem; }
-.faq p { margin:.1rem 0; background:none; }
+.faq h3 { font-weight:800; font-size:1.15rem; margin:.8rem 0 .1rem; }
+.faq p { margin:.1rem 0; }
 .faq .qa { background:var(--paper); border:1px solid var(--line); border-radius:1.1rem; padding:.1rem 1.1rem .8rem; margin:.7rem 0; }
-.faq .qa h3 { margin-top:.8rem; }
 .get { padding-bottom:7rem; }
 .get p { max-width:30rem; margin:.5rem auto; }
 .skip { position:absolute; left:-999px; }
