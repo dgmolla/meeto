@@ -72,7 +72,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// One sentence at a time with a pause after each (longer after a clip, as the clips' pace assumes) so a line breathes instead of running on. Clips play only when the
     /// recorded voice is on and every sentence has one; otherwise the phone's voice reads the whole line.
     func say(_ text: String) {
-        let parts = clips.segments(for: text, recorded: recordedVoice)
+        start(clips.segments(for: text, recorded: recordedVoice))
+    }
+
+    private func start(_ parts: [SpeechSegment]) {
         guard enabled, !parts.isEmpty else { return }
         onSpeakingChange?(true)
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
@@ -86,6 +89,29 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         generation += 1
         segments = parts; next = 0
         advance(generation)
+    }
+
+    /// Plays one beat of a walkthrough now: the clips that say it, or the phone's voice when it has none. Whatever Bee was saying is cut off,
+    /// so a beat that starts late never runs under the one after it. The page's own clock decides when a beat starts.
+    func playBeat(files: [String], sentence: String) {
+        guard enabled, !sentence.isEmpty else { return }
+        let segment: SpeechSegment
+        if files.count == 1 { segment = .clip(sentence: sentence, file: files[0]) }
+        else if files.isEmpty { segment = .text(sentence) }
+        else { segment = .joined(sentence: sentence, files: files) }
+        start([segment])
+    }
+
+    /// Stops Bee mid-word, at once. A line cut off never reports its end, so the end is reported here.
+    func stop() {
+        generation += 1
+        player?.stop(); player = nil
+        pendingPieces = []
+        synth.stopSpeaking(at: .immediate)
+        currentUtterance = nil
+        segments = []; next = 0
+        onSpeakingChange?(false)
+        release(generation)
     }
 
     private func advance(_ gen: Int) {

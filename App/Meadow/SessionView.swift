@@ -427,6 +427,11 @@ struct ProblemPanel: View {
     /// Set only inside a walkthrough: which part of the picture the current step points at.
     /// A walkthrough shows the picture alone; the walkthrough view carries the words.
     var walk: WalkHighlight? = nil
+    /// Walkthrough only: the dot slots Bee has counted so far (they fill green), the dots crossed off so far (from the last dot), and the slots
+    /// sliding into the frame before them as this beat starts.
+    var walkMarked: Range<Int> = 0..<0
+    var walkCrossed = 0
+    var walkSlide: Range<Int>? = nil
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -514,6 +519,7 @@ struct ProblemPanel: View {
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
             .opacity(litSlot(slot) ? 1 : 0.28)
             .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
+            .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, reduceMotion: reduceMotion))
     }
 
     // MARK: Walkthrough highlighting
@@ -541,6 +547,11 @@ struct ProblemPanel: View {
 
 
     private func kind(_ slot: Int) -> DotView.Kind {
+        if walk != nil {
+            if walkMarked.contains(slot) { return .tapped }
+            // A take-away picture in a walkthrough starts with every dot solid; the dots taken away are crossed off from the last one, one at a time.
+            if item.workspace.takeAway, item.workspace.blocks.isEmpty { return slot < item.workspace.total - walkCrossed ? .filled : .away }
+        }
         if let groups = Optional(item.workspace.groups), !groups.isEmpty {
             let firstGroup = slot < groups[0]
             if firstGroup { return .filled }
@@ -781,5 +792,24 @@ struct PlaceValueBlocks: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
+    }
+}
+
+/// A dot that slides into the empty spot of the frame before it as its beat starts. With Reduce Motion it fades in at its place instead,
+/// with no travel, so nothing flies across the picture.
+struct SlideIn: ViewModifier {
+    var active: Bool
+    var reduceMotion: Bool
+    @State private var arrived = true
+    func body(content: Content) -> some View {
+        content
+            .offset(y: active && !arrived && !reduceMotion ? 58 : 0)
+            .opacity(active && !arrived && reduceMotion ? 0 : 1)
+            .onChange(of: active) { now in
+                guard now else { return }
+                arrived = false
+                // A turn later, so the dot starts from where it was instead of appearing already in place.
+                DispatchQueue.main.async { withAnimation(reduceMotion ? Motion.fade : Motion.move) { arrived = true } }
+            }
     }
 }

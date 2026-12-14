@@ -14,7 +14,7 @@ final class FadeUITests: XCTestCase {
 
     struct Played { var yourTurns = 0; var slips = 0 }
 
-    /// Plays the example on screen: Next through what Bee shows, then one tap of tile `firstTile` on each of the child's steps. Returns once the button that ends the example is on screen.
+    /// Plays the example on screen: what Bee plays, then one tap of tile `firstTile` on each of the child's steps. Returns once the button that ends the example is on screen.
     func play(firstTile: Int = 0, tapEnd: Bool = true) -> Played {
         var played = Played()
         for _ in 0..<40 {
@@ -30,7 +30,7 @@ final class FadeUITests: XCTestCase {
                 }
                 XCTAssertFalse(app.staticTexts["teachPrompt"].exists && app.staticTexts["teachPrompt"].label == prompt, "one tap answers the step")
             }
-            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }
         }
         if tapEnd {
@@ -101,10 +101,7 @@ final class FadeUITests: XCTestCase {
     /// The child's step at the largest text size on a small phone: the tiles are full targets and the page scrolls to them.
     func testTheChildsStepFitsOrScrollsAtTheLargestTextSize() {
         launch(extra: ["-uitest-fadelevel", "2", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        var guardCount = 0
-        while !app.staticTexts["teachPrompt"].exists, app.buttons["walkNext"].exists, guardCount < 10 {
-            app.buttons["walkNext"].tap(); guardCount += 1
-        }
+        WalkWait.forTheEnd(app)
         XCTAssertTrue(app.staticTexts["teachPrompt"].waitForExistence(timeout: 3), "the child's step asks a question")
         TapTarget.save(app, "xxxl-your-turn")
         for tile in 0..<4 {
@@ -117,7 +114,7 @@ final class FadeUITests: XCTestCase {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         let device = ProcessInfo.processInfo.environment["MEADOW_DEVICE"] ?? "dev"
         launch()
-        app.buttons["walkNext"].tap()
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
         TapTarget.save(app, "after-\(device)-fade-watch")
         app.terminate()
         launch(extra: ["-uitest-fadelevel", "2"])
@@ -130,7 +127,7 @@ final class FadeUITests: XCTestCase {
                     if app.staticTexts["teachLine"].waitForExistence(timeout: 1) { TapTarget.save(app, "after-\(device)-fade-slip"); slipped = true; break }
                     if !app.staticTexts["teachPrompt"].exists { break }
                 }
-            } else if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+            } else if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app) }
             else { break }
         }
         XCTAssertTrue(saved && slipped, "the pictures were taken")

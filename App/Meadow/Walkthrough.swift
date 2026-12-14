@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MeadowEngine
 
 /// A gentle pulse for the part of the picture a step points at. Off with Reduce Motion (motion.md: make motion optional).
@@ -29,9 +30,78 @@ struct FadedWalk {
     var choose: (Int) -> String?
 }
 
-/// Walks through a worked example one step at a time: the picture lights up the part being talked about,
-/// one short line says it (and is spoken), and the running result sits under the picture.
-/// Tap Next to move on, Back to go back, Replay to hear a step again. The last step offers the way out.
+/// Plays a walkthrough from its engine timeline. The page keeps time with this clock: each beat starts at its time, shows its picture and asks Speaker
+/// to say its clips. The picture moves with the sound off too, because the clock and not a clip's end moves it.
+final class WalkPlayer: ObservableObject {
+    enum State { case idle, playing, paused, finished }
+    let timeline: WalkTimeline
+    /// 1 in the app; a UI test's launch argument speeds it up.
+    let rate: Double
+    @Published private(set) var state = State.idle
+    /// The beat last started, or nil before any has.
+    @Published private(set) var beat: Int?
+    /// The steps the last play covered, exclusive end.
+    private(set) var through = 0
+    private var from = 0
+    private var to = 0
+    private var work: [DispatchWorkItem] = []
+
+    init(timeline: WalkTimeline, rate: Double) { self.timeline = timeline; self.rate = rate }
+
+    var step: Int { beat.map { timeline.beats[$0].step } ?? 0 }
+    var current: WalkBeat? { beat.map { timeline.beats[$0] } }
+
+    /// Plays the beats of these steps, after `lead` seconds. Whatever was playing is cut off.
+    func play(steps: Range<Int>, lead: Double = 0) {
+        let indices = timeline.beats.indices.filter { steps.contains(timeline.beats[$0].step) }
+        through = steps.upperBound
+        guard let first = indices.first, let last = indices.last else { cancel(); state = .finished; return }
+        run(from: first, to: last + 1, lead: lead)
+    }
+
+    /// Pauses at once: Bee stops mid-word and the picture holds. Play says that line again from its first word.
+    func pause() {
+        guard state == .playing else { return }
+        cancel(); state = .paused
+    }
+
+    func resume() {
+        guard state == .paused, let beat else { return }
+        run(from: beat, to: to, lead: 0)
+    }
+
+    func toggle() { if state == .playing { pause() } else if state == .paused { resume() } }
+
+    private func run(from first: Int, to end: Int, lead: Double) {
+        cancel()
+        self.from = first; self.to = end
+        state = .playing
+        let t0 = timeline.beats[first].start
+        for i in first..<end {
+            let item = DispatchWorkItem { [weak self] in self?.start(i) }
+            work.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + (lead + (timeline.beats[i].start - t0)) / rate, execute: item)
+        }
+        let done = DispatchWorkItem { [weak self] in self?.state = .finished }
+        work.append(done)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (lead + (timeline.beats[end - 1].end - t0)) / rate, execute: done)
+    }
+
+    private func start(_ i: Int) {
+        beat = i
+        let b = timeline.beats[i]
+        if b.kind != .silent { Speaker.shared.playBeat(files: b.files, sentence: b.sentence) }
+    }
+
+    private func cancel() {
+        work.forEach { $0.cancel() }; work = []
+        Speaker.shared.stop()
+    }
+}
+
+/// Plays a worked example on one page: the picture lights, fills, crosses off or moves one part at a time as Bee says it, with the caption and running
+/// number under it. Pause holds the picture and Bee; Replay starts again; a step dot replays from that step. The way out (My turn, Try again) appears
+/// when it has played, and on a teach example's last steps the child answers on the tiles and the answered step plays.
 struct WalkthroughView: View {
     var example: Item
     var steps: [WalkStep]
@@ -40,29 +110,40 @@ struct WalkthroughView: View {
     var onDone: () -> Void
     var faded: FadedWalk? = nil
 
-    @State private var index = 0
+    @StateObject private var player: WalkPlayer
     /// Bee's line for a step the child slipped on, by step.
     @State private var lines: [Int: String] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var step: WalkStep { steps[min(index, steps.count - 1)] }
-    private var isLast: Bool { index >= steps.count - 1 }
-    /// The position among the child's own steps when this step is one of them.
-    private func position(_ i: Int) -> Int? { faded.flatMap { i >= $0.firstFaded ? i - $0.firstFaded : nil } }
-    /// The question waiting for the child's tap on this step, if any.
-    private var asking: StepQuestion? {
-        guard let faded, let pos = position(index), pos >= faded.answered, faded.questions.indices.contains(pos) else { return nil }
-        return faded.questions[pos]
+    @Environment(\.scenePhase) private var scenePhase
+    @AccessibilityFocusState private var playFocused: Bool
+
+    init(example: Item, steps: [WalkStep], doneTitle: String, doneId: String, onDone: @escaping () -> Void, faded: FadedWalk? = nil) {
+        self.example = example; self.steps = steps; self.doneTitle = doneTitle; self.doneId = doneId; self.onDone = onDone; self.faded = faded
+        let rate = LaunchOptions.current.walkRate ?? 1
+        _player = StateObject(wrappedValue: WalkPlayer(timeline: WalkTimeline.make(steps: steps), rate: rate))
     }
+
+    /// The steps Bee plays before the child's own: all of them for a watch-only example.
+    private var firstFaded: Int { faded?.firstFaded ?? steps.count }
+    /// The steps that have played or may: the child's answered ones count as played.
+    private var playable: Int { min(steps.count, firstFaded + (faded?.answered ?? 0)) }
+    private var step: WalkStep { steps[min(player.step, steps.count - 1)] }
+    /// The question waiting for the child's tap: the page has played every step before it.
+    private var asking: StepQuestion? {
+        guard let faded, faded.answered < faded.questions.count, player.state == .finished, player.through == firstFaded + faded.answered else { return nil }
+        return faded.questions[faded.answered]
+    }
+    private var finishedAll: Bool { player.state == .finished && player.through >= steps.count && asking == nil }
 
     var body: some View {
         VStack(spacing: 14) {
             Spacer(minLength: 0)
-            ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? step.highlight)
+            picture
             if let question = asking {
                 yourTurn(question)
             } else {
                 VStack(spacing: 6) {
-                    if let line = lines[index] {
+                    if let line = lines[player.step] {
                         Text(line).roundedFont(19, .bold).foregroundColor(Theme.ink)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -82,41 +163,72 @@ struct WalkthroughView: View {
             Spacer(minLength: 0)
             Spacer(minLength: 0)
             stepDots
-            HStack(spacing: 12) {
-                Button { index = max(0, index - 1) } label: { Image(systemName: "chevron.left").font(.system(size: 20, weight: .heavy)).frame(width: 56, height: 56) }
-                    .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
-                    .disabled(index == 0).opacity(index == 0 ? 0.4 : 1)
-                    .accessibilityLabel("Back one step").accessibilityIdentifier("walkBack")
-                // On the child's own step the worked caption states the answer, so replay says what Bee said on arrival.
-                Button { speakStep() } label: { Image(systemName: "speaker.wave.2.fill").font(.system(size: 20, weight: .heavy)).frame(width: 56, height: 56) }
-                    .buttonStyle(PressableStyle(fill: Theme.sky, edge: Color(red: 0.31, green: 0.55, blue: 0.72), foreground: Theme.ink))
-                    .accessibilityLabel("Hear this step again").accessibilityIdentifier("walkReplay")
-                if asking != nil {
-                    // The child's own step: the tiles above answer it, so there is no Next.
-                } else if isLast {
-                    Button(doneTitle) { onDone() }
-                        .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier(doneId)
-                } else {
-                    Button("Next") { index += 1 }
-                        .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier("walkNext")
-                }
-            }
+            controls
         }
-        .onAppear { speakStep() }
-        .onChange(of: index) { _ in speakStep() }
+        .onAppear { begin() }
+        .onDisappear { player.pause() }
+        .onChange(of: scenePhase) { if $0 != .active { player.pause() } }
+        .onChange(of: asking?.prompt) { prompt in
+            // Bee asks as the page stops on the child's step, the way the old page said it on arrival.
+            if let prompt { Speaker.shared.say(FixedLines.nowYou(prompt: prompt)) }
+        }
+        .accessibilityAction(.magicTap) { toggle() }
     }
 
-    private func speakStep() { Speaker.shared.say(asking.map { FixedLines.nowYou(prompt: $0.prompt) } ?? step.spoken) }
+    private var picture: some View {
+        let b = player.current
+        return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
+                            walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide)
+    }
 
-    /// The child's step: Bee says Now you, the question and four tiles. A tile that slips is answered with Bee's line and the step shown worked.
+    /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.
+    private func begin() {
+        if UIAccessibility.isVoiceOverRunning { playFocused = true; return }
+        player.play(steps: 0..<firstFaded, lead: WalkPace.steady.start)
+    }
+
+    private func toggle() {
+        switch player.state {
+        case .playing, .paused: player.toggle()
+        case .idle: player.play(steps: 0..<firstFaded)
+        case .finished: replay(from: 0)
+        }
+    }
+
+    private func replay(from first: Int) { player.play(steps: first..<max(first + 1, playable)) }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Button { replay(from: 0) } label: {
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 20, weight: .heavy)).frame(minWidth: 56, minHeight: 56).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle(fill: Theme.sky, edge: Color(red: 0.31, green: 0.55, blue: 0.72), foreground: Theme.ink))
+            .accessibilityLabel("Watch again from the start").accessibilityIdentifier("walkReplay")
+            Button { toggle() } label: {
+                Image(systemName: player.state == .playing ? "pause.fill" : "play.fill").font(.system(size: 20, weight: .heavy)).frame(minWidth: 56, minHeight: 56).contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle(fill: .white, edge: Theme.tileEdge, foreground: Theme.ink))
+            .accessibilityLabel(player.state == .playing ? "Pause" : "Play")
+            .accessibilityAddTraits(.startsMediaSession)
+            .accessibilityFocused($playFocused)
+            .accessibilityIdentifier("walkPause")
+            if finishedAll {
+                Button(doneTitle) { onDone() }
+                    .buttonStyle(PressableStyle()).roundedFont(22, .heavy).accessibilityIdentifier(doneId)
+            }
+        }
+    }
+
+    /// The child's step: Bee says Now you, the question and four tiles. A tile that slips is answered with Bee's line and the step plays.
     private func yourTurn(_ question: StepQuestion) -> some View {
         VStack(spacing: 12) {
             Badge("Your turn").accessibilityIdentifier("teachYourTurn")
             if let faded, !faded.recaps.isEmpty {
                 Text(faded.equation).roundedFont(24, .heavy).foregroundColor(Theme.ink.opacity(0.78))
                     .minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier("teachEquation")
-                if index > 0 {
-                    let done = Array(faded.recaps.prefix(index))
+                let at = firstFaded + faded.answered
+                if at > 0 {
+                    let done = Array(faded.recaps.prefix(at))
                     Text(done.joined(separator: "  \u{00B7}  ")).roundedFont(15, .bold).foregroundColor(Theme.greenEdge)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel("Done so far: " + done.joined(separator: ", "))
@@ -124,7 +236,7 @@ struct WalkthroughView: View {
                 }
             }
             HStack(spacing: 12) {
-                SpeakDot(text: question.prompt)
+                SpeakDot(text: FixedLines.nowYou(prompt: question.prompt))
                 Text(question.prompt).roundedFont(20, .heavy).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,20 +255,35 @@ struct WalkthroughView: View {
         }
     }
 
+    /// A right pick plays that step. A wrong one is answered with Bee's line first, then the step plays after it.
     private func choose(_ choice: Int) {
         guard let faded else { return }
-        let at = index
-        if let line = faded.choose(choice) { lines[at] = line; Speaker.shared.say(line) } else { DispatchQueue.main.async { Speaker.shared.say(step.spoken) } }
+        let at = firstFaded + faded.answered
+        var lead = 0.3
+        if let line = faded.choose(choice) {
+            lines[at] = line
+            Speaker.shared.say(line)
+            lead = WalkTimeline.spokenSeconds(line) + WalkPace.steady.line
+        }
+        player.play(steps: at..<(at + 1), lead: lead)
     }
 
+    /// One dot a step. Tapping one plays from that step to the end of what the child has reached; a step the child has not reached is not a button.
     private var stepDots: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             ForEach(0..<steps.count, id: \.self) { i in
-                Circle().fill(i == index ? Theme.green : Theme.tileEdge).frame(width: i == index ? 12 : 9, height: i == index ? 12 : 9)
+                let reached = i < playable
+                Button { replay(from: i) } label: {
+                    Circle().fill(i == player.step ? Theme.green : Theme.tileEdge).frame(width: i == player.step ? 12 : 9, height: i == player.step ? 12 : 9)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!reached)
+                .accessibilityLabel("Watch step \(i + 1) of \(steps.count)")
+                .accessibilityIdentifier("walkStep-\(i)")
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \(index + 1) of \(steps.count)")
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("walkSteps")
     }
 }

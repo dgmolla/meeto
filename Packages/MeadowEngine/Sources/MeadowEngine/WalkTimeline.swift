@@ -49,6 +49,12 @@ public struct WalkTimeline: Equatable {
     /// Estimated length of a line the phone's voice would read, when no clip exists.
     static func estimate(_ sentence: String) -> Double { 0.35 + 0.38 * Double(sentence.split(separator: " ").count) }
 
+    /// How long Bee takes to say a line outside the timeline (a slip line before a step plays), its sentences with the pause Speaker leaves between them.
+    public static func spokenSeconds(_ text: String, clips: SpokenClips = .bundled) -> Double {
+        let parts = SpeechText.sentences(text).map { clips.playback(for: $0)?.seconds ?? estimate($0) }
+        return parts.reduce(0, +) + SpokenClips.sentencePause * Double(max(0, parts.count - 1))
+    }
+
     public static func make(steps: [WalkStep], clips: SpokenClips = .bundled, pace: WalkPace = .steady) -> WalkTimeline {
         var beats: [WalkBeat] = []
         var cursor = 0.0

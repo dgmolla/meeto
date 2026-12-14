@@ -38,7 +38,7 @@ final class SessionLayoutUITests: XCTestCase {
         var count = 0
         while !app.staticTexts["doneTitle"].exists && count < 40 {
             count += 1
-            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2), let answer = ProblemReader.answer(app) {
                 if app.buttons["checkTapped"].exists {
@@ -58,21 +58,11 @@ final class SessionLayoutUITests: XCTestCase {
         launch(["-uitest-teach", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
         app.buttons["startButton"].tap()
-        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 5))
         TapTarget.save(app, "xxxl-teach")
-        let steps = app.descendants(matching: .any)["walkSteps"]
-        var presses = 0
-        while app.buttons["walkNext"].exists && presses < 12 {
-            presses += 1
-            let before = steps.label
-            // Each press must move the walkthrough on, which a missed touch on a clipped button would not.
-            TapTarget.assertFullTarget(app.buttons["walkNext"], in: app) {
-                let end = Date().addingTimeInterval(3)
-                while Date() < end { if steps.label != before { return true }; usleep(100_000) }
-                return false
-            }
-        }
-        XCTAssertLessThan(presses, 12, "the walkthrough ended")
+        // The controls are full targets while it plays, and the way out appears when it has.
+        for id in ["walkReplay", "walkPause", "walkStep-0"] { TapTarget.assertFullFrame(app.buttons[id], in: app) }
+        WalkWait.forTheEnd(app)
         TapTarget.assertFullTarget(app.buttons["teachDone"], in: app) { app.buttons["teachDone"].waitForNonExistence(timeout: 3) }
         var count = 0
         while !app.buttons["choice-3"].exists && count < 12 {

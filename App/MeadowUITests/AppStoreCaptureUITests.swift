@@ -24,9 +24,9 @@ extension SessionFlowTests {
         app.buttons["startButton"].tap()
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 3))
         answerCorrectly()
-        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1); shot("f8")
-        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        WalkWait.forTheEnd(app)
         XCTAssertTrue(app.buttons["teachDone"].waitForExistence(timeout: 3))
         app.buttons["teachDone"].tap()
         XCTAssertTrue(app.buttons["hintButton"].waitForExistence(timeout: 3))
@@ -35,8 +35,8 @@ extension SessionFlowTests {
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1); shot("f2")
         app.buttons["tutorReply-0"].tap(); app.buttons["tutorReply-0"].tap()
-        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 3))
-        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
+        WalkWait.forTheEnd(app)
         app.buttons["tutorReply-0"].tap()
         var count = 0
         while !app.staticTexts["doneTitle"].exists && count < 40 { count += 1; answerCorrectly() }

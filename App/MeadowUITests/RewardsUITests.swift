@@ -22,7 +22,7 @@ final class RewardsUITests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["doneTitle"].exists && guardCount < 40 {
             guardCount += 1
-            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].waitForExistence(timeout: 2) {
                 XCTAssertFalse(app.staticTexts["stickerEarned"].exists, "no sticker or flower inside the session")
