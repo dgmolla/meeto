@@ -62,7 +62,7 @@ final class WalkPlayer: ObservableObject {
     /// Pauses at once: Bee stops mid-word and the picture holds. Play says that line again from its first word.
     func pause() {
         guard state == .playing else { return }
-        cancel(); state = .paused
+        cancel(); Speaker.shared.stop(); state = .paused
     }
 
     func resume() {
@@ -93,9 +93,9 @@ final class WalkPlayer: ObservableObject {
         if b.kind != .silent { Speaker.shared.playBeat(files: b.files, sentence: b.sentence) }
     }
 
+    /// Stops the clock only. Bee is left to finish: a play that follows her slip line must not cut it off, and a beat that starts replaces what she was saying.
     private func cancel() {
         work.forEach { $0.cancel() }; work = []
-        Speaker.shared.stop()
     }
 }
 

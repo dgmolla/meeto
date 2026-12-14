@@ -105,9 +105,8 @@ final class SessionFlowTests: XCTestCase {
         // Then the worked example: a walkthrough with a highlighted step each, ending on "Try again".
         app.buttons["tutorReply-0"].tap()
         XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3), "the worked example walks through steps")
-        var steps = 1
         WalkWait.forTheEnd(app)
-        XCTAssertGreaterThanOrEqual(steps, 3, "at least three distinct steps")
+        XCTAssertTrue(app.buttons["walkStep-2"].exists, "at least three distinct steps")
         XCTAssertEqual(app.buttons["tutorReply-0"].label, "Try again")
         app.buttons["tutorReply-0"].tap()
         XCTAssertFalse(app.otherElements["tutorSheet"].exists, "back to retrying the same item")

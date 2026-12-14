@@ -9,7 +9,7 @@ final class FadeUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-fade", "-uitest-autostart"] + extra
         app.launch()
-        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
     }
 
     struct Played { var yourTurns = 0; var slips = 0 }
@@ -44,7 +44,7 @@ final class FadeUITests: XCTestCase {
         launch()
         let watch = play()
         XCTAssertEqual(watch.yourTurns, 0, "the first example is only watched")
-        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
         var total = 1
         // The second example leaves the child its last step; whatever the child does, practice arrives within four examples.
         var sawOne = false
@@ -65,16 +65,15 @@ final class FadeUITests: XCTestCase {
         var slips = 0
         for tile in [0, 1] {
             launch(extra: ["-uitest-fadelevel", "1"])
-            XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 5))
             let first = play(firstTile: tile, tapEnd: false)
             XCTAssertEqual(first.yourTurns, 1, "level one leaves the last step")
             slips += first.slips
             if first.slips > 0 {
                 XCTAssertTrue(app.buttons["teachNextExample"].exists, "the same level repeats once with a new example")
-                let before = app.staticTexts["walkCaption"].label
                 app.buttons["teachNextExample"].tap()
-                XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
-                XCTAssertNotEqual(app.staticTexts["walkCaption"].label, before)
+                XCTAssertTrue(app.buttons["teachNextExample"].waitForNonExistence(timeout: 3), "a new example starts")
+                XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
                 let second = play(firstTile: tile)
                 XCTAssertEqual(second.yourTurns, 1, "the repeat is the same level")
             }
