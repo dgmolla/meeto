@@ -33,6 +33,10 @@ public struct WalkBeat: Equatable {
     public let crossed: Int
     /// Slots sliding into the frame before them as this beat starts.
     public let slide: Range<Int>?
+    /// Slots whose dots have not slid yet: the spots are empty until the slide beat.
+    public let pendingSlide: Range<Int>?
+    /// How many blocks of the lit place Bee has counted so far, or nil when the place is lit whole.
+    public let blocks: Int?
     public var end: Double { start + duration }
 }
 
@@ -60,8 +64,12 @@ public struct WalkTimeline: Equatable {
         var cursor = 0.0
         var marked = 0..<0
         var crossed = 0
+        // The dots that slide stay out of their spots until the slide's step.
+        var pending: Range<Int>?
+        if let slideStep = steps.firstIndex(where: { if case .slide? = $0.event { return true } else { return false } }), case .slide(let r)? = steps[slideStep].event { pending = r }
 
-        func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil) {
+        func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil, blocks: Int? = nil) {
+            if slide != nil { pending = nil }
             var gap = 0.0
             if let last = beats.last {
                 switch kind {
@@ -74,18 +82,22 @@ public struct WalkTimeline: Equatable {
             let start = cursor + gap
             let duration = kind == .silent ? pace.count : (playback?.seconds ?? estimate(sentence))
             beats.append(WalkBeat(kind: kind, step: step, start: start, duration: duration, sentence: sentence, files: playback?.files ?? [],
-                                  highlight: highlight, marked: marked, crossed: crossed, slide: slide))
+                                  highlight: highlight, marked: marked, crossed: crossed, slide: slide, pendingSlide: pending, blocks: blocks))
             cursor = start + duration
         }
 
         for (i, step) in steps.enumerated() {
             let before = beats.count
             func lines() {
-                for (j, sentence) in SpeechText.sentences(step.spoken).enumerated() {
+                let sentences = SpeechText.sentences(step.spoken)
+                if step.counting?.after == 0 { counts() }
+                for (j, sentence) in sentences.enumerated() {
                     var slide: Range<Int>?
                     if j == 0, case .slide(let r)? = step.event { slide = r }
                     add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide)
+                    if step.counting?.after == j + 1 || (j == sentences.count - 1 && (step.counting?.after ?? 0) > j + 1) { counts() }
                 }
+                if sentences.isEmpty, (step.counting?.after ?? 0) > 0 { counts() }
             }
             func counts() {
                 guard let c = step.counting else { return }
@@ -97,10 +109,12 @@ public struct WalkTimeline: Equatable {
                     case .light: highlight = .dots(0..<(slot + 1))
                     case .said: break
                     }
-                    add(.count, step: i, sentence: String(n), playback: clips.playback(forNumber: n, ending: c.ends && n == c.numbers.upperBound), highlight: highlight)
+                    var blocks: Int?
+                    if case .place = step.highlight, c.style == .said { blocks = k + 1 }
+                    add(.count, step: i, sentence: String(n), playback: clips.playback(forNumber: n, ending: c.ends && n == c.numbers.upperBound), highlight: highlight, blocks: blocks)
                 }
             }
-            if step.counting?.before == true { counts(); lines() } else { lines(); counts() }
+            lines()
             if case .crossOff(let count)? = step.event {
                 for k in 1...max(1, count) { crossed = k; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
             }

@@ -40,6 +40,8 @@ final class WalkPlayer: ObservableObject {
     @Published private(set) var state = State.idle
     /// The beat last started, or nil before any has.
     @Published private(set) var beat: Int?
+    /// True from a play's start until its first beat has started: the lead-in, when the page still shows what came before.
+    @Published private(set) var leading = false
     /// The steps the last play covered, exclusive end.
     private(set) var through = 0
     private var from = 0
@@ -55,7 +57,7 @@ final class WalkPlayer: ObservableObject {
     func play(steps: Range<Int>, lead: Double = 0) {
         let indices = timeline.beats.indices.filter { steps.contains(timeline.beats[$0].step) }
         through = steps.upperBound
-        guard let first = indices.first, let last = indices.last else { cancel(); state = .finished; return }
+        guard let first = indices.first, let last = indices.last else { cancel(); leading = false; state = .finished; return }
         run(from: first, to: last + 1, lead: lead)
     }
 
@@ -66,8 +68,10 @@ final class WalkPlayer: ObservableObject {
     }
 
     func resume() {
-        guard state == .paused, let beat else { return }
-        run(from: beat, to: to, lead: 0)
+        guard state == .paused else { return }
+        // A pause before the play's first beat has started leaves the last beat of an earlier play: begin this play again, not that one.
+        let resumeAt = beat.flatMap { (from..<to).contains($0) ? $0 : nil } ?? from
+        run(from: resumeAt, to: to, lead: 0)
     }
 
     func toggle() { if state == .playing { pause() } else if state == .paused { resume() } }
@@ -75,7 +79,7 @@ final class WalkPlayer: ObservableObject {
     private func run(from first: Int, to end: Int, lead: Double) {
         cancel()
         self.from = first; self.to = end
-        state = .playing
+        state = .playing; leading = true
         let t0 = timeline.beats[first].start
         for i in first..<end {
             let item = DispatchWorkItem { [weak self] in self?.start(i) }
@@ -88,7 +92,7 @@ final class WalkPlayer: ObservableObject {
     }
 
     private func start(_ i: Int) {
-        beat = i
+        beat = i; leading = false
         let b = timeline.beats[i]
         if b.kind != .silent { Speaker.shared.playBeat(files: b.files, sentence: b.sentence) }
     }
@@ -113,6 +117,8 @@ struct WalkthroughView: View {
     @StateObject private var player: WalkPlayer
     /// Bee's line for a step the child slipped on, by step.
     @State private var lines: [Int: String] = [:]
+    /// The step the child just missed, held on screen with its question while Bee says her line; the step plays once she has.
+    @State private var slip: (question: StepQuestion, choice: Int)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var playFocused: Bool
@@ -130,6 +136,7 @@ struct WalkthroughView: View {
     private var step: WalkStep { steps[min(player.step, steps.count - 1)] }
     /// The question waiting for the child's tap: the page has played every step before it.
     private var asking: StepQuestion? {
+        if let slip, player.leading { return slip.question }
         guard let faded, faded.answered < faded.questions.count, player.state == .finished, player.through == firstFaded + faded.answered else { return nil }
         return faded.questions[faded.answered]
     }
@@ -178,7 +185,8 @@ struct WalkthroughView: View {
     private var picture: some View {
         let b = player.current
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
-                            walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide)
+                            walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
+                            walkPending: b?.pendingSlide ?? timelinePending, walkBlocks: b?.blocks)
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.
@@ -195,7 +203,10 @@ struct WalkthroughView: View {
         }
     }
 
-    private func replay(from first: Int) { player.play(steps: first..<max(first + 1, playable)) }
+    /// Before the first beat the picture is the first step's, with the dots that will slide still out of their spots.
+    private var timelinePending: Range<Int>? { player.timeline.beats.first?.pendingSlide }
+
+    private func replay(from first: Int) { slip = nil; player.play(steps: first..<max(first + 1, playable)) }
 
     private var controls: some View {
         HStack(spacing: 12) {
@@ -235,6 +246,14 @@ struct WalkthroughView: View {
                         .accessibilityIdentifier("teachRecap")
                 }
             }
+            if let slip, let line = lines[firstFaded + (faded?.answered ?? 1) - 1], player.leading {
+                Text(line).roundedFont(19, .bold).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.honey))
+                    .accessibilityIdentifier("teachLine")
+                    .id(slip.choice)
+            }
             HStack(spacing: 12) {
                 SpeakDot(text: FixedLines.nowYou(prompt: question.prompt))
                 Text(question.prompt).roundedFont(20, .heavy).foregroundColor(Theme.ink)
@@ -246,7 +265,7 @@ struct WalkthroughView: View {
                 ForEach(Array(stride(from: 0, to: question.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, question.choices.count), id: \.self) { choice in
-                            ChoiceTile(value: question.choices[choice], minHeight: 64, state: .normal) { choose(choice) }
+                            ChoiceTile(value: question.choices[choice], minHeight: 64, state: slip?.choice == choice && player.leading ? .tryAgain : .normal) { choose(choice) }
                                 .accessibilityIdentifier("teachChoice-\(choice)")
                         }
                     }
@@ -260,8 +279,10 @@ struct WalkthroughView: View {
         guard let faded else { return }
         let at = firstFaded + faded.answered
         var lead = 0.3
+        let question = faded.questions[faded.answered]
         if let line = faded.choose(choice) {
             lines[at] = line
+            slip = (question, choice)
             Speaker.shared.say(line)
             lead = WalkTimeline.spokenSeconds(line) + WalkPace.steady.line
         }

@@ -88,6 +88,24 @@ final class FadeUITests: XCTestCase {
         XCTAssertEqual(first.yourTurns, 2, "the last two steps are the child's from the start")
     }
 
+    /// A wrong pick at real speed: the question stays up with the tile gone honey while Bee says her line, then the step plays.
+    func testAWrongPickKeepsTheTilesAndHoneyLineUpUntilBeeHasSaidItThenPlaysTheStep() {
+        var seenHold = false
+        for tile in [0, 1] where !seenHold {
+            launch(extra: ["-uitest-fadelevel", "1", "-uitest-walkrate", "1"])
+            let prompt = app.staticTexts["teachPrompt"]
+            XCTAssertTrue(prompt.waitForExistence(timeout: 60), "the page holds on the child's step")
+            app.buttons["teachChoice-\(tile)"].tap()
+            guard app.staticTexts["teachLine"].waitForExistence(timeout: 1) else { app.terminate(); continue }
+            seenHold = true
+            XCTAssertTrue(app.buttons["teachChoice-\(tile)"].exists, "the tiles stay up while Bee says her line")
+            XCTAssertTrue(prompt.exists, "the question stays up")
+            XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 15), "then the step plays")
+            XCTAssertFalse(app.buttons["teachChoice-\(tile)"].exists, "a slipped step is shown worked, not asked again")
+        }
+        XCTAssertTrue(seenHold, "one of the first two tiles is not the answer")
+    }
+
     /// The tiles being the problem's own is the engine test's claim; this shows the screen asks one step for a smaller skill.
     func testASmallerSkillAsksOneStepInItsFadedExample() {
         launch(skill: "add10")

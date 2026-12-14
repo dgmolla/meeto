@@ -432,6 +432,10 @@ struct ProblemPanel: View {
     var walkMarked: Range<Int> = 0..<0
     var walkCrossed = 0
     var walkSlide: Range<Int>? = nil
+    /// Slots whose dots have not slid yet: they show as empty spots until the slide beat.
+    var walkPending: Range<Int>? = nil
+    /// How many blocks of the lit place Bee has counted so far.
+    var walkBlocks: Int? = nil
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -485,7 +489,7 @@ struct ProblemPanel: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
             layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }())
+                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks)
                 }
             }
         } else if item.kindIsCompare {
@@ -548,6 +552,7 @@ struct ProblemPanel: View {
 
     private func kind(_ slot: Int) -> DotView.Kind {
         if walk != nil {
+            if walkPending?.contains(slot) == true { return .empty }
             if walkMarked.contains(slot) { return .tapped }
             // A take-away picture in a walkthrough starts with every dot solid; the dots taken away are crossed off from the last one, one at a time.
             if item.workspace.takeAway, item.workspace.blocks.isEmpty { return slot < item.workspace.total - walkCrossed ? .filled : .away }
@@ -757,7 +762,13 @@ struct PlaceValueBlocks: View {
     var number: Int
     /// In a walkthrough: the place being talked about. The other places soften.
     var highlight: WalkPlace? = nil
+    /// In a walkthrough: how many blocks of the lit place Bee has counted so far; the rest of that place stays soft until she counts them.
+    var counted: Int? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private func softUntilCounted(_ p: WalkPlace, _ i: Int) -> Double {
+        guard highlight == p, let counted else { return 1 }
+        return i < counted ? 1 : 0.3
+    }
     private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
     private var hundreds: Int { number / 100 }
@@ -768,24 +779,27 @@ struct PlaceValueBlocks: View {
         HStack(alignment: .bottom, spacing: 10) {
             if hundreds > 0 {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
-                    ForEach(0..<hundreds, id: \.self) { _ in
+                    ForEach(0..<hundreds, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
+                            .opacity(softUntilCounted(.hundreds, i))
                     }
                 }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
             HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
-                ForEach(0..<tens, id: \.self) { _ in
+                ForEach(0..<tens, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
                         .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
+                        .opacity(softUntilCounted(.tens, i))
                 }
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             // Ones in rows of five, like every other dot picture.
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
-                ForEach(0..<ones, id: \.self) { _ in
+                ForEach(0..<ones, id: \.self) { i in
                     Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 10, height: 10)
+                        .opacity(softUntilCounted(.ones, i))
                 }
             }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * 13, alignment: .leading)
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))

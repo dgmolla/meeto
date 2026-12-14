@@ -53,16 +53,36 @@ final class WalkTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.duration, 14.7, accuracy: 0.6)
     }
 
-    func testAJoinedSentenceLastsItsClipsPlusThePieceGaps() throws {
-        let item = try example(kind: "addWithin10")
+    /// A clips set with no whole sentences, so "3 and 4 make 7." can only be said from its pieces.
+    func testAPiecedSentenceLastsItsManifestClipsPlusThePieceGaps() throws {
+        let pieced = SpokenClips(voice: clips.voice, clips: clips.clips, numbers: clips.numbers)
+        let step = WalkStep(caption: "3 and 4 make 7.", highlight: .none)
+        let timeline = WalkTimeline.make(steps: [step], clips: pieced, pace: pace)
+        let manifest = [clips.numbers.still["3"]!, clips.clips["and"]!, clips.numbers.still["4"]!, clips.clips["make"]!, clips.numbers.ending["7"]!]
+        XCTAssertEqual(timeline.beats.count, 1)
+        XCTAssertEqual(timeline.beats[0].files, manifest.map(\.file))
+        XCTAssertEqual(timeline.beats[0].duration, manifest.map(\.seconds).reduce(0, +) + 0.06 * 4, accuracy: 1e-9, "five clips, four 0.06 s gaps")
+    }
+
+    func testPlaceValueBlocksAreCountedBetweenTheKindAndHowManyThereAre() throws {
+        let item = try example(kind: "tensDigit")
+        let tens = item.workspace.blocks[0] / 10 % 10
         let timeline = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace)
-        let last = try XCTUnwrap(timeline.beats.last)
-        let playback = try XCTUnwrap(clips.playback(for: last.sentence))
-        XCTAssertEqual(last.duration, playback.seconds, accuracy: 1e-9)
-        if playback.files.count > 1 {
-            let lengths = last.files.map { f in (Array(clips.clips.values) + Array(clips.numbers.still.values) + Array(clips.numbers.ending.values)).first { $0.file == f }!.seconds }
-            XCTAssertEqual(last.duration, lengths.reduce(0, +) + SpokenClips.pieceGap * Double(lengths.count - 1), accuracy: 1e-9)
-        }
+        let step = try XCTUnwrap(timeline.beats.first { $0.sentence == "The tall sticks are tens." }?.step)
+        let beats = timeline.beats(ofStep: step)
+        XCTAssertEqual(beats.map(\.sentence).first, "The tall sticks are tens.")
+        XCTAssertEqual(beats.dropFirst().dropLast().map(\.sentence), (1...tens).map(String.init))
+        XCTAssertEqual(beats.dropFirst().dropLast().map(\.blocks), (1...tens).map { Optional($0) })
+        XCTAssertEqual(beats.last?.sentence, "There are \(tens).")
+    }
+
+    func testMakingTenKeepsTheSlidingDotsOutOfTheirSpotsUntilTheSlide() throws {
+        let item = try example(kind: "addMakeTen")
+        let a = item.workspace.groups[0], need = 10 - a
+        let timeline = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace)
+        XCTAssertTrue(timeline.beats(ofStep: 0).allSatisfy { $0.pendingSlide == a..<(a + need) })
+        XCTAssertNil(timeline.beats(ofStep: 1).first?.pendingSlide)
+        XCTAssertTrue(timeline.beats(ofStep: 2).allSatisfy { $0.pendingSlide == nil })
     }
 
     func testEveryBeatOfEveryExampleHasAClipForItsWords() throws {

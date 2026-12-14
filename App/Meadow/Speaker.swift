@@ -96,8 +96,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     func playBeat(files: [String], sentence: String) {
         guard enabled, !sentence.isEmpty else { return }
         let segment: SpeechSegment
-        if files.count == 1 { segment = .clip(sentence: sentence, file: files[0]) }
-        else if files.isEmpty { segment = .text(sentence) }
+        // Clips play only while the recorded voice is on, as `say` does; otherwise the phone's voice reads the line.
+        if !recordedVoice || files.isEmpty { segment = .text(sentence) }
+        else if files.count == 1 { segment = .clip(sentence: sentence, file: files[0]) }
         else { segment = .joined(sentence: sentence, files: files) }
         start([segment])
     }

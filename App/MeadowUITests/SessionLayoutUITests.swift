@@ -55,14 +55,20 @@ final class SessionLayoutUITests: XCTestCase {
 
     /// Every answer tile, the worked example's buttons and Help stay reachable at the largest text size, by scrolling where they do not fit.
     func testAnswersAndTheWalkthroughStayReachableAtTheLargestTextSize() {
-        launch(["-uitest-teach", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(["-uitest-teach", "-uitest-walkrate", "1", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
         app.buttons["startButton"].tap()
         XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 5))
         TapTarget.save(app, "xxxl-teach")
-        // The controls are full targets while it plays, and the way out appears when it has.
-        for id in ["walkReplay", "walkPause", "walkStep-0"] { TapTarget.assertFullFrame(app.buttons[id], in: app) }
-        WalkWait.forTheEnd(app)
+        // At real speed it is still playing: a touch just inside the Pause target must pause it, and a touch on Play must carry on.
+        for id in ["walkReplay", "walkStep-0"] { TapTarget.assertFullFrame(app.buttons[id], in: app) }
+        let pause = app.buttons["walkPause"]
+        XCTAssertEqual(pause.label, "Pause")
+        TapTarget.assertFullTarget(pause, in: app) { pause.label == "Play" }
+        TapTarget.assertFullTarget(pause, in: app) { pause.label == "Pause" }
+        pause.tap()
+        app.buttons["walkStep-1"].tap()
+        WalkWait.forTheEnd(app, timeout: 60)
         TapTarget.assertFullTarget(app.buttons["teachDone"], in: app) { app.buttons["teachDone"].waitForNonExistence(timeout: 3) }
         var count = 0
         while !app.buttons["choice-3"].exists && count < 12 {

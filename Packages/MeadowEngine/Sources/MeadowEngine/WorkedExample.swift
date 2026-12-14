@@ -34,13 +34,14 @@ public struct WalkCounting: Equatable, Codable {
     /// The first slot of the trail, so the dots counted by an earlier step keep their fill.
     public let trailFrom: Int
     public let style: Style
-    /// The numbers come before the step's line when true ("1, 2, 3, 4. This group has 4.").
-    public let before: Bool
+    /// The numbers come after this many of the step's sentences: 0 before the line ("1, 2, 3, 4. This group has 4."), 1 between two sentences
+    /// ("The tall sticks are tens. 1, 2, 3, 4. There are 4."), `Int.max` after all of them.
+    public let after: Int
     /// The last number falls in tone, as the end of the count. False where more of the count follows on the next step.
     public let ends: Bool
 
-    public init(numbers: ClosedRange<Int>, firstSlot: Int = 0, trailFrom: Int = 0, style: Style, before: Bool = false, ends: Bool = true) {
-        self.numbers = numbers; self.firstSlot = firstSlot; self.trailFrom = trailFrom; self.style = style; self.before = before; self.ends = ends
+    public init(numbers: ClosedRange<Int>, firstSlot: Int = 0, trailFrom: Int = 0, style: Style, after: Int = .max, ends: Bool = true) {
+        self.numbers = numbers; self.firstSlot = firstSlot; self.trailFrom = trailFrom; self.style = style; self.after = after; self.ends = ends
     }
 }
 
@@ -75,7 +76,7 @@ public struct WalkStep: Equatable, Codable {
 /// Walks through an example item one step at a time: every step shows part of the picture, says one short
 /// thing, and ends on the example's own result. The example is a nearby item, never the kid's current one,
 /// and every number a step mentions is part of `Item.allNumbers`, so the generator can keep the kid's own
-/// answer out of it.
+/// answer out of it. Numbers Bee only counts aloud from one are left out (see `numbers(in:)`).
 public enum WorkedExample {
     public static func steps(for ex: Item) -> [WalkStep] {
         switch ex.kind {
@@ -118,9 +119,9 @@ public enum WorkedExample {
         let answer = more ? max(g[0], g[1]) : min(g[0], g[1])
         return [
             WalkStep(caption: "This group has \(g[0]).", highlight: .group(0), running: "\(g[0])",
-                     counting: WalkCounting(numbers: 1...g[0], style: .said, before: true)),
+                     counting: WalkCounting(numbers: 1...g[0], style: .said, after: 0)),
             WalkStep(caption: "This group has \(g[1]).", highlight: .group(1), running: "\(g[1])",
-                     counting: WalkCounting(numbers: 1...g[1], style: .said, before: true)),
+                     counting: WalkCounting(numbers: 1...g[1], style: .said, after: 0)),
             WalkStep(caption: "\(answer) is \(more ? "more" : "less") than \(g[0] == answer ? g[1] : g[0]).", highlight: .group(g[0] == answer ? 0 : 1), running: "\(answer)")
         ]
     }
@@ -174,9 +175,11 @@ public enum WorkedExample {
     private static func placeValue(_ ex: Item) -> [WalkStep] {
         let n = ex.workspace.blocks.first ?? ex.operands.first ?? 0
         var out: [WalkStep] = []
-        if n >= 100 { out.append(WalkStep(caption: "The big flats are hundreds. \(there(n / 100))", highlight: .place(.hundreds), running: "\(n / 100)")) }
-        out.append(WalkStep(caption: "The tall sticks are tens. \(there(n / 10 % 10))", highlight: .place(.tens), running: "\(n / 10 % 10)"))
-        out.append(WalkStep(caption: "The little dots are ones. \(there(n % 10))", highlight: .place(.ones), running: "\(n % 10)"))
+        // Bee names the kind of block, counts that kind aloud as each block lights, then says how many.
+        func counted(_ count: Int) -> WalkCounting? { count > 0 ? WalkCounting(numbers: 1...count, style: .said, after: 1, ends: false) : nil }
+        if n >= 100 { out.append(WalkStep(caption: "The big flats are hundreds. \(there(n / 100))", highlight: .place(.hundreds), running: "\(n / 100)", counting: counted(n / 100))) }
+        out.append(WalkStep(caption: "The tall sticks are tens. \(there(n / 10 % 10))", highlight: .place(.tens), running: "\(n / 10 % 10)", counting: counted(n / 10 % 10)))
+        out.append(WalkStep(caption: "The little dots are ones. \(there(n % 10))", highlight: .place(.ones), running: "\(n % 10)", counting: counted(n % 10)))
         let place = ex.kind.hasPrefix("hundreds") ? "hundreds" : (ex.kind.hasPrefix("tens") ? "tens" : "ones")
         out.append(WalkStep(caption: "So there are \(ex.target) \(place).", highlight: .place(ex.kind.hasPrefix("hundreds") ? .hundreds : (ex.kind.hasPrefix("tens") ? .tens : .ones)), running: "\(ex.target)"))
         return out
@@ -200,12 +203,13 @@ public enum WorkedExample {
     }()
     private static let statingWords: Set<String> = ["is", "are", "equals", "makes", "make", "get", "gets", "need", "needs", "it's", "answer"]
 
-    /// Every number a step says or shows, as digits or number words, so `Item.allNumbers` can include them.
+    /// Every number a step says or shows, as digits or number words, so `Item.allNumbers` can include them. Numbers counted aloud from one
+    /// (1, 2, 3 on the dots) are left out on purpose: the generator would otherwise find no example free of the kid's own answer.
+    /// Counting on past a start (4 to 7 after 3) says the answers in between, so those stay in.
     /// "one" counts only where it states a number ("makes one"), since it is also a pronoun.
     public static func numbers(in steps: [WalkStep]) -> Set<Int> {
         var s = Set<Int>()
         for step in steps {
-            // Counting from one is only counting aloud; counting on past the start (4 to 7) says the answers in between, so those count.
             if let c = step.counting, c.firstSlot > 0, c.style == .light { s.formUnion(c.numbers) }
             for text in [step.caption, step.spoken, step.running ?? ""] {
                 var previous: String?
