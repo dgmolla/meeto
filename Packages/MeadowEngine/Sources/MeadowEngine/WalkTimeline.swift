@@ -1,0 +1,105 @@
+import Foundation
+
+/// The pauses of a walkthrough, in seconds. One pace for every skill (the captain's pick: steady).
+public struct WalkPace: Equatable {
+    /// Between two counted numbers.
+    public let count: Double
+    /// Between two lines, or a line and a number.
+    public let line: Double
+    /// Added when a new step begins.
+    public let step: Double
+    /// From the page arriving to the first beat, when it plays on its own.
+    public let start: Double
+    public static let steady = WalkPace(count: 0.35, line: 0.45, step: 0.6, start: 0.6)
+}
+
+/// One thing that happens on the page at one moment: Bee says a line or one counted number (or nothing), and the picture changes with it.
+public struct WalkBeat: Equatable {
+    public enum Kind: Equatable { case line, count, silent }
+    public let kind: Kind
+    /// The step this beat belongs to, an index into the example's steps.
+    public let step: Int
+    /// Seconds from the timeline's start.
+    public let start: Double
+    public let duration: Double
+    /// What Bee says, empty for a silent beat.
+    public let sentence: String
+    /// The clips that say it, in order; empty when none exists (the phone's voice reads the sentence).
+    public let files: [String]
+    public let highlight: WalkHighlight
+    /// Dot slots filled green by counting so far.
+    public let marked: Range<Int>
+    /// Dots crossed off so far, counted from the last dot.
+    public let crossed: Int
+    /// Slots sliding into the frame before them as this beat starts.
+    public let slide: Range<Int>?
+    public var end: Double { start + duration }
+}
+
+/// When everything in a worked example happens. Each beat starts after the clip before it ends plus the pace's pause, so the
+/// pictures can keep time with the sound from one clock; the clips' own lengths come from the manifest.
+public struct WalkTimeline: Equatable {
+    public let beats: [WalkBeat]
+    public let stepCount: Int
+    public var duration: Double { beats.last?.end ?? 0 }
+
+    public func beats(ofStep step: Int) -> [WalkBeat] { beats.filter { $0.step == step } }
+    public func firstBeat(ofStep step: Int) -> Int? { beats.firstIndex { $0.step == step } }
+
+    /// Estimated length of a line the phone's voice would read, when no clip exists.
+    static func estimate(_ sentence: String) -> Double { 0.35 + 0.38 * Double(sentence.split(separator: " ").count) }
+
+    public static func make(steps: [WalkStep], clips: SpokenClips = .bundled, pace: WalkPace = .steady) -> WalkTimeline {
+        var beats: [WalkBeat] = []
+        var cursor = 0.0
+        var marked = 0..<0
+        var crossed = 0
+
+        func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil) {
+            var gap = 0.0
+            if let last = beats.last {
+                switch kind {
+                case .silent: gap = 0
+                case .count: gap = last.kind == .count && last.step == step ? pace.count : pace.line
+                case .line: gap = pace.line
+                }
+                if last.step != step { gap = pace.line + pace.step }
+            }
+            let start = cursor + gap
+            let duration = kind == .silent ? pace.count : (playback?.seconds ?? estimate(sentence))
+            beats.append(WalkBeat(kind: kind, step: step, start: start, duration: duration, sentence: sentence, files: playback?.files ?? [],
+                                  highlight: highlight, marked: marked, crossed: crossed, slide: slide))
+            cursor = start + duration
+        }
+
+        for (i, step) in steps.enumerated() {
+            let before = beats.count
+            func lines() {
+                for (j, sentence) in SpeechText.sentences(step.spoken).enumerated() {
+                    var slide: Range<Int>?
+                    if j == 0, case .slide(let r)? = step.event { slide = r }
+                    add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide)
+                }
+            }
+            func counts() {
+                guard let c = step.counting else { return }
+                for (k, n) in c.numbers.enumerated() {
+                    let slot = c.firstSlot + k
+                    var highlight = step.highlight
+                    switch c.style {
+                    case .trail: marked = c.trailFrom..<(slot + 1); highlight = .dots(0..<(slot + 1))
+                    case .light: highlight = .dots(0..<(slot + 1))
+                    case .said: break
+                    }
+                    add(.count, step: i, sentence: String(n), playback: clips.playback(forNumber: n, ending: c.ends && n == c.numbers.upperBound), highlight: highlight)
+                }
+            }
+            if step.counting?.before == true { counts(); lines() } else { lines(); counts() }
+            if case .crossOff(let count)? = step.event {
+                for k in 1...max(1, count) { crossed = k; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
+            }
+            if beats.count == before { add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
+        }
+        return WalkTimeline(beats: beats, stepCount: steps.count)
+    }
+}

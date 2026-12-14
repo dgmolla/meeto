@@ -25,7 +25,7 @@ final class WorkedExampleTests: XCTestCase {
             let steps = WorkedExample.steps(for: ex)
             XCTAssertGreaterThanOrEqual(steps.count, 3, ex.kind)
             XCTAssertTrue(steps.dropLast().allSatisfy { $0.highlight != .none }, "every step but the closing one points at something: \(ex.kind)")
-            XCTAssertTrue(steps.allSatisfy { !$0.caption.isEmpty && !$0.spoken.isEmpty })
+            XCTAssertTrue(steps.allSatisfy { !$0.caption.isEmpty && (!$0.spoken.isEmpty || $0.counting != nil) }, "every step says a line or counts")
         }
         let expected: Set<String> = ["countObjects", "compareMore", "compareLess", "addWithin10", "addMakeTen", "fillTo", "subtractWithin10", "subtractWithin20",
                                      "tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit", "add2", "add2Regroup", "sub2", "sub2Regroup", "add3", "sub3"]
