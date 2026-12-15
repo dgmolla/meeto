@@ -27,8 +27,9 @@ header.top nav { display:flex; gap:.25rem; }
 header.top nav a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 .75rem; font-weight:700; color:var(--ink); text-decoration:none; border-radius:.75rem; }
 header.top nav a:hover { background:#fff; }
 
-/* Plain pages (privacy, support) */
-body.page { background:linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
+/* Plain pages (privacy, support). The sky colour under the gradient is what Mobile Safari tints its status bar with;
+   without it the strip above the bar shows the page's green. */
+body.page { background:var(--sky-top) linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
 main.doc { max-width:42rem; margin:0 auto; padding:1rem 1.25rem 4rem; }
 main.doc h1 { font-weight:800; font-size:2.2rem; line-height:1.1; letter-spacing:-.02em; margin:1.5rem 0 1rem; text-wrap:balance; }
 main.doc h2 { font-weight:800; font-size:1.4rem; letter-spacing:-.01em; margin:2rem 0 .5rem; }
