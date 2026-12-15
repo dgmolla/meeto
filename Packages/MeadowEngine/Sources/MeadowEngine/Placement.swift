@@ -82,8 +82,9 @@ public final class PlacementEngine {
     }
 
     /// "Let's see how far you've come": the same walk, started on the skill the first check started the kid on.
-    /// From the age guess, a behind kid would miss the start again and the walk would only drop, never asking the skills
-    /// learned since, which sit between the two starts. From the first check's start the walk climbs through them first.
+    /// From the age guess, a behind kid would miss the start again. After a miss the walk only drops to the missed skill's
+    /// prerequisites and never climbs, so a skill learned since on another branch, such as Compare, is never reached.
+    /// From the first check's start the walk climbs to those skills before any miss.
     public static func recheck(of profile: ChildProfile, graph: SkillGraph, config: Config = Config(), seed: UInt64, now: @escaping () -> Date = Date.init) throws -> PlacementEngine {
         try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, startingAt: profile.placement?.startSkillId, config: config, seed: seed, now: now)
     }

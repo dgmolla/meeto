@@ -2,9 +2,9 @@ import XCTest
 @testable import MeadowEngine
 
 /// The re-check ("let's see how far you've come") and the gain the month page and the shared week read from it.
-/// The behind kid is the case traced when the pilot's learning bar was reviewed: a 7-year-old who missed Add within 10
-/// and Make 10 at the first check, learned Make 10 and Compare since, and still misses Add within 10. Their re-check
-/// read "about the same" while the month page's figure of skills done on their own grew.
+/// The behind kid is a 7-year-old who missed Add within 10 and Make 10 at the first check, learned Make 10 and Compare
+/// since, and still misses Add within 10. The skills they learned sit below the age guess's start, and Compare is on a
+/// branch a walk from the age guess never reaches, so this kid shows whether the gain counts what was learned.
 final class RecheckTests: XCTestCase {
     func graph() throws -> SkillGraph { try SkillGraph.loadBundled() }
     let placedOn = Date(timeIntervalSince1970: 1_800_000_000)

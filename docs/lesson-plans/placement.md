@@ -84,7 +84,8 @@ That is why it can be short.
 The same "let's see where you are" check, run again after 4 weeks, is the proof of progress shown to the parent.
 It is called a re-check or "let's see how far you've come", never a retest.
 It follows the same rules, but it starts on the skill placement started the kid on, not at the age guess.
-From the age guess, a kid who was behind would miss the start again and only drop, so the skills they learned since, which sit between where they started and the age guess, would never be asked.
+From the age guess, a kid who was behind would miss the start again.
+After a miss the check only drops to the missed skill's prerequisites and never climbs, so a skill they learned since on another branch, such as Compare, would never be asked.
 The gain is the skills the kid does on their own at the re-check that placement had neither shown nor inferred.
 A skill the re-check misses or does not reach takes nothing away, so the parent never sees a drop.
 "Re-check skill gain after 4 weeks" is one of the pilot metrics in [success metrics](../research/success-metrics.md).
