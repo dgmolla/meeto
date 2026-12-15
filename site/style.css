@@ -11,14 +11,25 @@ body { margin:0; background:var(--meadow); color:var(--ink); font:18px/1.55 var(
 a { color:var(--green-dark); }
 img { max-width:100%; }
 
-/* Plain pages (privacy, support) */
-header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; max-width:62rem; margin:0 auto; padding:.5rem 1.25rem; }
+/* The top bar on every page: frosted glass over the sky. Its fill spans the window; the padding keeps the brand and
+   links in the page's 62rem column. */
+header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; padding:.5rem max(1.25rem, calc((100% - 59.5rem) / 2)); background:rgba(255,255,255,.6); -webkit-backdrop-filter:blur(20px) saturate(1.4); backdrop-filter:blur(20px) saturate(1.4); }
+/* It stays on screen only where it fits on one row: below about 24em it wraps to two and would cover a sixth of a small
+   phone. z-index 5 keeps it above the frames' flowers, bee and phone (up to 4) and under the focused skip link (10). */
+@media (min-width:24em) { html { scroll-padding-top:4rem; } header.top { position:sticky; top:0; z-index:5; } }
+/* Solid where blur is missing or unwanted: the colour the glass shows over the sky, so text stays readable over the dark phone. */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) { header.top { background:#f2f5fa; } }
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) { header.top { background:#f2f5fa; -webkit-backdrop-filter:none; backdrop-filter:none; } }
+body.landing { background:var(--sky-top); }
 .brand { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; font-weight:800; font-size:1.35rem; letter-spacing:-.01em; color:var(--ink); text-decoration:none; }
 .brand img { width:2rem; height:2rem; }
 header.top nav { display:flex; gap:.25rem; }
 header.top nav a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 .75rem; font-weight:700; color:var(--ink); text-decoration:none; border-radius:.75rem; }
-header.top nav a:hover { background:rgba(255,255,255,.6); }
-body.page { background:linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
+header.top nav a:hover { background:#fff; }
+
+/* Plain pages (privacy, support). The sky colour under the gradient is what Mobile Safari tints its status bar with;
+   without it the strip above the bar shows the page's green. */
+body.page { background:var(--sky-top) linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
 main.doc { max-width:42rem; margin:0 auto; padding:1rem 1.25rem 4rem; }
 main.doc h1 { font-weight:800; font-size:2.2rem; line-height:1.1; letter-spacing:-.02em; margin:1.5rem 0 1rem; text-wrap:balance; }
 main.doc h2 { font-weight:800; font-size:1.4rem; letter-spacing:-.01em; margin:2rem 0 .5rem; }
