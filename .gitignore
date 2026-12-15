@@ -29,6 +29,9 @@ ExportOptions*.plist.local
 .env
 .env.*
 
+# Vercel CLI link: production deploys come from the Git link
+.vercel/
+
 # Loose pictures at the repo root
 /screenshots/
 __pycache__/
