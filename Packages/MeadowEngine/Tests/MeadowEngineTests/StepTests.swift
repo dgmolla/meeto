@@ -307,6 +307,64 @@ final class StepTests: XCTestCase {
         XCTAssertEqual(s.currentStep?.number, step.number, "the child tries the same step again")
     }
 
+    /// Every line a person read, by its words, with who read it: the reviewed slip lines and the fallbacks.
+    static func readLines() -> [String: String] {
+        var out = FixedLines.fallbackReaders.filter { !$0.value.isEmpty }
+        for line in SlipLines.bundled.lines { if let who = line.reviewed, !who.isEmpty { out[line.text] = who } }
+        return out
+    }
+
+    /// The line Bee answers a wrong tile with, if it is one no person read. A worked example says no line of its own: its walkthrough plays
+    /// the worked example's own words, which this check leaves alone.
+    static func unreadLine(_ turn: TutorTurn, read: [String: String]) -> String? {
+        if turn.kind == .workedExample, turn.text.isEmpty, !turn.walkthrough.isEmpty { return nil }
+        return read[turn.text] == nil ? turn.text : nil
+    }
+
+    /// A near-miss tile is a filler with no slip line of its own; the tens step of a sum with a new ten always has one.
+    func testANearMissTileOnAStepGetsTheFallbackTheCaptainRead() throws {
+        let clock = Clock()
+        let s = try session(skill: "add2r", new: true, clock: clock)
+        while let step = s.currentStep, step.question.kind != .tens { try s.submitStep(step.question.correctChoice) }
+        let step = try XCTUnwrap(s.currentStep)
+        let tile = try XCTUnwrap(step.question.choiceSlips.firstIndex(of: .nearMiss))
+        clock.advance(10)
+        guard case .wrong(let turn) = try s.submitStep(tile) else { return XCTFail("a near-miss tile was taken as right") }
+        XCTAssertEqual(turn.kind, .question)
+        XCTAssertEqual(turn.text, FixedLines.stepSlipFallback)
+        XCTAssertEqual(FixedLines.fallbackReaders[turn.text], "captain", "the captain read the words Bee says")
+    }
+
+    /// The plan's rule that Bee answers every wrong tap with a line a person reviewed, on every step of every bigger skill.
+    /// Each wrong tile is tapped three times slowly, so each slip gets its first line, its second line and then the worked step,
+    /// and twice with no time to look, which gets the look-first lines.
+    func testBeeAnswersEveryWrongTileOnAStepWithALineAPersonRead() throws {
+        let read = Self.readLines()
+        var unread: [String: String] = [:]
+        for skill in ["add2", "add2r", "sub2", "sub2r", "add3"] {
+            for seed in UInt64(0)..<30 {
+                let clock = Clock()
+                let s = try session(skill: skill, new: true, seed: seed, clock: clock)
+                var steps = 0
+                while let step = s.currentStep, steps < 20 {
+                    steps += 1
+                    let item = try XCTUnwrap(s.currentItem)
+                    let q = step.question
+                    let wrongs = q.choices.indices.filter { $0 != q.correctChoice }
+                    func hear(_ tile: Int) throws {
+                        guard case .wrong(let turn) = try s.submitStep(tile) else { return XCTFail("a wrong tile on \(item.equation) was taken as right") }
+                        if let line = Self.unreadLine(turn, read: read) { unread[line] = "\(item.equation), \(q.kind), tile \(q.choices[tile])" }
+                    }
+                    for tile in wrongs { for _ in 0..<3 { clock.advance(10); try hear(tile) } }
+                    for _ in 0..<2 { try hear(wrongs[0]) }
+                    try s.submitStep(q.correctChoice)
+                }
+                XCTAssertGreaterThan(steps, 0, "\(skill) at seed \(seed) starts in steps")
+            }
+        }
+        XCTAssertEqual(unread, [:], "lines Bee answers a wrong tile on a step with that no person read, with where she says them")
+    }
+
     func testAFastTapOnAStepNamesNoSlip() throws {
         let clock = Clock()
         let s = try session(skill: "add2r", new: true, clock: clock)

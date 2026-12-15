@@ -38,9 +38,17 @@ public enum FixedLines {
         return closed ? "\(title) \(line)" : "\(title). \(line)"
     }
 
-    /// Bee's lines when a wrong tap on a step or in the teach step has no reviewed slip line that fits.
+    /// Bee's lines when a wrong tap on a step or in the teach step has no reviewed slip line that fits, or the one that fits would say the answer.
     public static let stepSlipFallback = "Look at the lit part of the picture, then try again."
     public static let teachSlipFallback = "Let's look at this one together."
+
+    /// Who read each fallback line before a child heard it, by its exact words, as a slip line's `reviewed` names who read it.
+    /// The words are written out again rather than taken from the constants above: a reworded fallback has no reader here
+    /// until a person reads it, and the step tests that every line Bee answers a wrong tile with was read then fail.
+    public static let fallbackReaders: [String: String] = [
+        "Look at the lit part of the picture, then try again.": "captain",
+        "Let's look at this one together.": "captain",
+    ]
 
     /// What Bee says before she asks the child to answer a step of a worked example alone.
     public static func nowYou(prompt: String) -> String { "Now you. \(prompt)" }

@@ -481,7 +481,8 @@ public final class SessionEngine {
         }
         let walk = WorkedExample.steps(for: example)
         let one = at.flatMap { walk.indices.contains($0) ? [walk[$0]] : nil } ?? walk
-        return TutorTurn(kind: .workedExample, text: "Watch this step on another one first. Then try yours again.", chips: ["Try again"], walkthrough: one, example: example)
+        // No line of its own: the screen plays the walkthrough, which speaks its step, and never shows or says a worked example's text.
+        return TutorTurn(kind: .workedExample, text: "", chips: ["Try again"], walkthrough: one, example: example)
     }
 
     private func tutorTurn(slip: Slip? = nil) throws -> TutorTurn {
