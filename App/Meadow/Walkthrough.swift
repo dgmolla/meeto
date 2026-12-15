@@ -67,11 +67,12 @@ final class WalkPlayer: ObservableObject {
         cancel(); Speaker.shared.stop(); state = .paused
     }
 
-    func resume() {
+    /// `lead` is for a pause inside a wrong pick's hold, where Bee says her line again before the step plays.
+    func resume(lead: Double = 0) {
         guard state == .paused else { return }
         // A pause before the play's first beat has started leaves the last beat of an earlier play: begin this play again, not that one.
         let resumeAt = beat.flatMap { (from..<to).contains($0) ? $0 : nil } ?? from
-        run(from: resumeAt, to: to, lead: 0)
+        run(from: resumeAt, to: to, lead: lead)
     }
 
     func toggle() { if state == .playing { pause() } else if state == .paused { resume() } }
@@ -118,7 +119,7 @@ struct WalkthroughView: View {
     /// Bee's line for a step the child slipped on, by step.
     @State private var lines: [Int: String] = [:]
     /// The step the child just missed, held on screen with its question while Bee says her line; the step plays once she has.
-    @State private var slip: (question: StepQuestion, choice: Int)?
+    @State private var slip: (question: StepQuestion, choice: Int, line: String)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var playFocused: Bool
@@ -175,6 +176,8 @@ struct WalkthroughView: View {
         .onAppear { begin() }
         .onDisappear { player.pause() }
         .onChange(of: scenePhase) { if $0 != .active { player.pause() } }
+        // The hold ends when the step's first beat starts; the line stays under that step's caption.
+        .onChange(of: player.leading) { if !$0 { slip = nil } }
         .onChange(of: asking?.prompt) { prompt in
             // Bee asks as the page stops on the child's step, the way the old page said it on arrival.
             if let prompt { Speaker.shared.say(FixedLines.nowYou(prompt: prompt)) }
@@ -183,10 +186,10 @@ struct WalkthroughView: View {
     }
 
     private var picture: some View {
-        let b = player.current
+        let b = player.timeline.shown(at: player.beat)
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
-                            walkPending: b?.pendingSlide ?? timelinePending, walkBlocks: b?.blocks)
+                            walkPending: b?.pendingSlide, walkBlocks: b?.blocks)
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.
@@ -197,14 +200,17 @@ struct WalkthroughView: View {
 
     private func toggle() {
         switch player.state {
-        case .playing, .paused: player.toggle()
+        case .playing: player.pause()
+        case .paused:
+            // Paused inside a wrong pick's hold, Bee said half her line: she says it again from its first word, and the step plays after it.
+            if let slip, player.leading {
+                Speaker.shared.say(slip.line)
+                player.resume(lead: WalkTimeline.spokenSeconds(slip.line) + WalkPace.steady.line)
+            } else { player.resume() }
         case .idle: player.play(steps: 0..<firstFaded)
         case .finished: replay(from: 0)
         }
     }
-
-    /// Before the first beat the picture is the first step's, with the dots that will slide still out of their spots.
-    private var timelinePending: Range<Int>? { player.timeline.beats.first?.pendingSlide }
 
     private func replay(from first: Int) { slip = nil; player.play(steps: first..<max(first + 1, playable)) }
 
@@ -246,8 +252,8 @@ struct WalkthroughView: View {
                         .accessibilityIdentifier("teachRecap")
                 }
             }
-            if let slip, let line = lines[firstFaded + (faded?.answered ?? 1) - 1], player.leading {
-                Text(line).roundedFont(19, .bold).foregroundColor(Theme.ink)
+            if let slip, player.leading {
+                Text(slip.line).roundedFont(19, .bold).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.honey))
@@ -271,18 +277,21 @@ struct WalkthroughView: View {
                     }
                 }
             }
+            // Not .disabled: that would grey the tiles. Taps during Bee's line are simply ignored.
+            .allowsHitTesting(!(slip != nil && player.leading))
         }
     }
 
     /// A right pick plays that step. A wrong one is answered with Bee's line first, then the step plays after it.
     private func choose(_ choice: Int) {
-        guard let faded else { return }
+        guard let faded, slip == nil || !player.leading, faded.questions.indices.contains(faded.answered) else { return }
+        slip = nil
         let at = firstFaded + faded.answered
         var lead = 0.3
         let question = faded.questions[faded.answered]
         if let line = faded.choose(choice) {
             lines[at] = line
-            slip = (question, choice)
+            slip = (question, choice, line)
             Speaker.shared.say(line)
             lead = WalkTimeline.spokenSeconds(line) + WalkPace.steady.line
         }

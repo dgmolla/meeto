@@ -100,6 +100,9 @@ final class FadeUITests: XCTestCase {
             seenHold = true
             XCTAssertTrue(app.buttons["teachChoice-\(tile)"].exists, "the tiles stay up while Bee says her line")
             XCTAssertTrue(prompt.exists, "the question stays up")
+            // A second tap while Bee talks is ignored: it must not answer the next question or crash the page.
+            app.buttons["teachChoice-\(1 - tile)"].tap()
+            XCTAssertTrue(prompt.exists, "a tap during the hold changes nothing")
             XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 15), "then the step plays")
             XCTAssertFalse(app.buttons["teachChoice-\(tile)"].exists, "a slipped step is shown worked, not asked again")
         }

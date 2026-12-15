@@ -134,6 +134,17 @@ final class WalkTimelineTests: XCTestCase {
         XCTAssertEqual(counts.last?.highlight, .dots(0..<(g[0] + g[1])))
     }
 
+    /// The picture takes everything from one beat: before the slide the spots are empty, from the slide beat on they are filled for good.
+    func testTheShownBeatFillsTheFirstFramesSpotsFromTheSlideOnAndForGood() throws {
+        let item = try example(kind: "addMakeTen")
+        let a = item.workspace.groups[0]
+        let timeline = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace)
+        XCTAssertEqual(timeline.shown(at: nil)?.pendingSlide, a..<10, "before any beat the first step's picture")
+        let slideBeat = try XCTUnwrap(timeline.firstBeat(ofStep: 1))
+        for index in slideBeat..<timeline.beats.count { XCTAssertNil(timeline.shown(at: index)?.pendingSlide, "beat \(index) has the spots filled") }
+        XCTAssertEqual(timeline.shown(at: slideBeat - 1)?.pendingSlide, a..<10)
+    }
+
     func testPaceNeverChangesTheOrderOfBeats() throws {
         let item = try example(kind: "sub2Regroup")
         let steps = WorkedExample.steps(for: item)

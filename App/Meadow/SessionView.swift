@@ -513,8 +513,23 @@ struct ProblemPanel: View {
 
     private var isTap: Bool { item.type == .workspaceTap }
 
+    /// Where a sliding dot starts, relative to the spot it fills: the next free cell of the frame after the dots already there, so before the
+    /// slide all of the second group is drawn. A frame is 111.5 pt tall with its gap and a row 45.5 pt; a cell is 44 pt plus 4 pt of spacing.
+    private func slideOrigin(_ slot: Int) -> CGSize {
+        guard let range = walkPending ?? walkSlide, range.contains(slot) else { return .zero }
+        func y(_ s: Int) -> CGFloat { CGFloat(s / 10) * 111.5 + CGFloat(s % 10 / 5) * 45.5 }
+        let v = item.workspace.total + (slot - range.lowerBound)
+        return CGSize(width: CGFloat(v % 5 - slot % 5) * 48, height: y(v) - y(slot))
+    }
+
     private func slotView(_ slot: Int) -> some View {
-        return DotView(kind: kind(slot), size: 36)
+        let waiting = walkPending?.contains(slot) == true
+        let origin = slideOrigin(slot)
+        return ZStack {
+            DotView(kind: waiting ? .empty : kind(slot), size: 36)
+            // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
+            if waiting { DotView(kind: kind(slot), size: 36).offset(origin).zIndex(1) }
+        }
             .frame(width: 44, height: 44)   // buttons.md > a hit region of at least 44x44 pt
             .contentShape(Rectangle())
             .onTapGesture { if interactive { onTap(slot) } }
@@ -523,7 +538,7 @@ struct ProblemPanel: View {
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
             .opacity(litSlot(slot) ? 1 : 0.28)
             .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
-            .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, reduceMotion: reduceMotion))
+            .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
     }
 
     // MARK: Walkthrough highlighting
@@ -552,7 +567,6 @@ struct ProblemPanel: View {
 
     private func kind(_ slot: Int) -> DotView.Kind {
         if walk != nil {
-            if walkPending?.contains(slot) == true { return .empty }
             if walkMarked.contains(slot) { return .tapped }
             // A take-away picture in a walkthrough starts with every dot solid; the dots taken away are crossed off from the last one, one at a time.
             if item.workspace.takeAway, item.workspace.blocks.isEmpty { return slot < item.workspace.total - walkCrossed ? .filled : .away }
@@ -809,15 +823,16 @@ struct PlaceValueBlocks: View {
     }
 }
 
-/// A dot that slides into the empty spot of the frame before it as its beat starts. With Reduce Motion it fades in at its place instead,
+/// A dot that slides from its place in the second frame into the empty spot of the frame before it as its beat starts. With Reduce Motion it fades in at its place instead,
 /// with no travel, so nothing flies across the picture.
 struct SlideIn: ViewModifier {
     var active: Bool
+    var from: CGSize
     var reduceMotion: Bool
     @State private var arrived = true
     func body(content: Content) -> some View {
         content
-            .offset(y: active && !arrived && !reduceMotion ? 58 : 0)
+            .offset(active && !arrived && !reduceMotion ? from : .zero)
             .opacity(active && !arrived && reduceMotion ? 0 : 1)
             .onChange(of: active) { now in
                 guard now else { return }

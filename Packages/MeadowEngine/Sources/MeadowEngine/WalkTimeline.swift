@@ -47,6 +47,10 @@ public struct WalkTimeline: Equatable {
     public let stepCount: Int
     public var duration: Double { beats.last?.end ?? 0 }
 
+    /// The beat whose picture is on screen: the one last started, or the first before any has. Everything the picture shows (what is lit, filled,
+    /// crossed off, still to slide) comes from this one beat, never partly from the first.
+    public func shown(at beat: Int?) -> WalkBeat? { beats.isEmpty ? nil : beats[min(max(beat ?? 0, 0), beats.count - 1)] }
+
     public func beats(ofStep step: Int) -> [WalkBeat] { beats.filter { $0.step == step } }
     public func firstBeat(ofStep step: Int) -> Int? { beats.firstIndex { $0.step == step } }
 
