@@ -44,12 +44,12 @@ public struct WeeklyReport: Equatable {
     public let next: String
     /// One specific, effort-based thing for the parent to say. Never about a wrong answer.
     public let praise: String
-    /// Skills done alone at the re-check beyond the first check; nil until a re-check has been done.
+    /// `ChildProfile.recheckGain`: nil until a re-check has been done.
     public let recheckGain: Int?
 
     public init(profile: ChildProfile, graph: SkillGraph, now: Date) {
         name = profile.nickname
-        if let first = profile.placement?.shown.count, let again = profile.recheck?.shown.count { recheckGain = again - first } else { recheckGain = nil }
+        recheckGain = profile.recheckGain
         week = profile.rewards.week(today: now)
         dayMinutes = DayMinutes.week(profile: profile, now: now)
         let keys = Set(Self.lastSevenDayKeys(now))
@@ -159,7 +159,7 @@ public struct MonthlyReport: Equatable {
         if let placed = placement?.date, let days = Calendar.current.dateComponents([.day], from: placed, to: now).day {
             recheckAvailable = days >= Self.recheckAfterDays
         } else { recheckAvailable = false }
-        if let first = placement?.shown.count, let again = profile.recheck?.shown.count { recheckGain = again - first } else { recheckGain = nil }
+        recheckGain = profile.recheckGain
         planNextMonth = graph.skills.filter { s in
             let st = graph.state(of: s.id, in: profile, now: now)
             return st == .current || st == .notChecked
@@ -174,5 +174,16 @@ public struct MonthlyReport: Equatable {
         talkAbout = missed >= 2
             ? "\(missed) days were missed. Would a different time of day help?"
             : "Ask what felt easy this month, and what felt tricky."
+    }
+}
+
+extension ChildProfile {
+    /// Skills the kid did alone at the re-check that the first check had neither shown nor inferred; nil until a re-check.
+    /// Each walk shows only the skills it asked and infers the ones beneath them, so comparing shown counts would lose every
+    /// skill one walk showed and the other only inferred, and a kid who learned two skills could read zero. A skill the
+    /// re-check did not reach, or missed, takes nothing away, so the gain is never below zero (the reports show no drop).
+    public var recheckGain: Int? {
+        guard let placement, let recheck else { return nil }
+        return Set(recheck.shown).subtracting(placement.shown + placement.inferred).count
     }
 }

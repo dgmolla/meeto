@@ -74,10 +74,19 @@ public final class PlacementEngine {
     private var probeCorrect = 0
     private var probeCount = 0
 
-    public init(graph: SkillGraph, ageGuess: Int?, config: Config = Config(), seed: UInt64, now: @escaping () -> Date = Date.init) throws {
+    /// `startSkillId` replaces the age guess's start when the map still has that skill; the age guess still decides `startedBelowAgeGuess`.
+    public init(graph: SkillGraph, ageGuess: Int?, startingAt startSkillId: String? = nil, config: Config = Config(), seed: UInt64, now: @escaping () -> Date = Date.init) throws {
         self.graph = graph; self.config = config; self.seed = seed; self.ageGuess = ageGuess; self.now = now
-        let start = graph.skills[Self.startIndex(ageGuess: ageGuess, skillCount: graph.skills.count)]
+        let start = startSkillId.flatMap(graph.skill) ?? graph.skills[Self.startIndex(ageGuess: ageGuess, skillCount: graph.skills.count)]
         try beginProbe(start)
+    }
+
+    /// "Let's see how far you've come": the same walk, started on the skill the first check started the kid on.
+    /// From the age guess, a behind kid would miss the start again. After a miss the walk only drops to the missed skill's
+    /// prerequisites and never climbs, so a skill learned since on another branch, such as Compare, is never reached.
+    /// From the first check's start the walk climbs to those skills before any miss.
+    public static func recheck(of profile: ChildProfile, graph: SkillGraph, config: Config = Config(), seed: UInt64, now: @escaping () -> Date = Date.init) throws -> PlacementEngine {
+        try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, startingAt: profile.placement?.startSkillId, config: config, seed: seed, now: now)
     }
 
     /// Placeholder map from the age guess to where to start, in graph order. It starts low on purpose
