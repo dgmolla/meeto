@@ -11,8 +11,7 @@ body { margin:0; background:var(--meadow); color:var(--ink); font:18px/1.55 var(
 a { color:var(--green-dark); }
 img { max-width:100%; }
 
-/* Plain pages (privacy, support) */
-/* The top bar on every page is frosted glass over the sky. Its fill spans the window; the padding keeps the brand and
+/* The top bar on every page: frosted glass over the sky. Its fill spans the window; the padding keeps the brand and
    links in the page's 62rem column. */
 header.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem 1.5rem; padding:.5rem max(1.25rem, calc((100% - 59.5rem) / 2)); background:rgba(255,255,255,.6); -webkit-backdrop-filter:blur(20px) saturate(1.4); backdrop-filter:blur(20px) saturate(1.4); }
 /* It stays on screen only where it fits on one row: below about 24em it wraps to two and would cover a sixth of a small
@@ -26,7 +25,9 @@ body.landing { background:var(--sky-top); }
 .brand img { width:2rem; height:2rem; }
 header.top nav { display:flex; gap:.25rem; }
 header.top nav a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 .75rem; font-weight:700; color:var(--ink); text-decoration:none; border-radius:.75rem; }
-header.top nav a:hover { background:rgba(255,255,255,.6); }
+header.top nav a:hover { background:#fff; }
+
+/* Plain pages (privacy, support) */
 body.page { background:linear-gradient(180deg,var(--sky-top) 0,var(--sky-mid) 14rem,var(--meadow) 30rem); }
 main.doc { max-width:42rem; margin:0 auto; padding:1rem 1.25rem 4rem; }
 main.doc h1 { font-weight:800; font-size:2.2rem; line-height:1.1; letter-spacing:-.02em; margin:1.5rem 0 1rem; text-wrap:balance; }
