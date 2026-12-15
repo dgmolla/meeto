@@ -129,8 +129,13 @@ struct GuideView: View {
 
     private func wing(root: CGPoint, length: CGFloat, width: CGFloat, angle: Double) -> some View {
         let shape = BeeWing(root: root, length: length, width: width, angle: angle)
+        // The path is already turned and placed in the box, so the fade is given as points in the box: white at
+        // the tip, blue at the root.
+        let a = angle * .pi / 180
+        let tip = UnitPoint(x: (root.x + length * CGFloat(sin(a))) / box, y: (root.y - length * CGFloat(cos(a))) / box)
+        let base = UnitPoint(x: root.x / box, y: root.y / box)
         return ZStack {
-            shape.fill(LinearGradient(colors: [wingHi.opacity(0.96), wingLo.opacity(0.78)], startPoint: .top, endPoint: .bottom))
+            shape.fill(LinearGradient(colors: [wingHi.opacity(0.96), wingLo.opacity(0.78)], startPoint: tip, endPoint: base))
             shape.stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
             Path { p in
                 p.move(to: CGPoint(x: 0, y: -10)); p.addLine(to: CGPoint(x: 0, y: -length * 0.66))
