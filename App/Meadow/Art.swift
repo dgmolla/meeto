@@ -42,19 +42,25 @@ struct Hills: View {
     }
 }
 
-/// A leaf-shaped wing: pointed at the root, round at the tip.
-private struct WingShape: Shape {
-    func path(in r: CGRect) -> Path {
+/// A clear petal wing in the bee's 200-unit drawing box: pointed at its root, round at its tip, turned about the root.
+private struct BeeWing: Shape {
+    var root: CGPoint
+    var length: CGFloat
+    var width: CGFloat
+    var angle: Double
+    func path(in _: CGRect) -> Path {
         var p = Path()
-        p.move(to: CGPoint(x: r.midX, y: r.maxY))
-        p.addCurve(to: CGPoint(x: r.midX, y: r.minY), control1: CGPoint(x: r.maxX * 1.15, y: r.maxY * 0.7), control2: CGPoint(x: r.maxX * 1.05, y: r.minY))
-        p.addCurve(to: CGPoint(x: r.midX, y: r.maxY), control1: CGPoint(x: r.minX - r.maxX * 0.05, y: r.minY), control2: CGPoint(x: r.minX - r.maxX * 0.15, y: r.maxY * 0.7))
+        p.move(to: .zero)
+        p.addCurve(to: CGPoint(x: 0, y: -length), control1: CGPoint(x: width * 0.8, y: -length * 0.25), control2: CGPoint(x: width * 0.62, y: -length))
+        p.addCurve(to: .zero, control1: CGPoint(x: -width * 0.62, y: -length), control2: CGPoint(x: -width * 0.8, y: -length * 0.25))
         p.closeSubpath()
-        return p
+        let t = CGAffineTransform(translationX: root.x, y: root.y).rotated(by: angle * .pi / 180)
+        return p.applying(t)
     }
 }
 
-/// The guide: a round, friendly bee. It speaks the tutor lines.
+/// The guide: a round, friendly bee with four clear petal wings, shiny bead eyes and flower-bud antennae.
+/// It is drawn in a 200-unit box and scaled to `size`. It speaks the tutor lines.
 /// With `animated` it hovers, flutters its wings and now and then blinks; Reduce Motion stops all three at once.
 /// The small bees on the meadow's flowers pass `animated: false`, so a grown meadow does not redraw dozens of bees.
 struct GuideView: View {
@@ -66,20 +72,27 @@ struct GuideView: View {
     @State private var blink = false
 
     private var moving: Bool { animated && !reduceMotion }
+    private let box: CGFloat = 200
+    private let butterHi = Color(red: 1, green: 0.89, blue: 0.5)
+    private let wingHi = Color.white
+    private let wingLo = Color(red: 0.827, green: 0.922, blue: 0.973)
+    private let wingRim = Color(red: 0.72, green: 0.86, blue: 0.93)
 
     var body: some View {
         ZStack {
-            Ellipse().fill(Color.black.opacity(0.12)).frame(width: size * 0.5, height: size * 0.07).blur(radius: size * 0.02).offset(y: size * 0.46)
+            Ellipse().fill(Color.black.opacity(0.11)).frame(width: 88, height: 12).position(x: 100, y: 186)
             Group {
-                wing(angle: -24, dx: -0.2)
-                wing(angle: 24, dx: 0.2)
+                wings
                 antennae
                 body_
                 face
             }
-            .offset(y: moving ? (hover ? -size * 0.025 : size * 0.025) : 0)
+            .offset(y: moving ? (hover ? -5 : 5) : 0)
             .animation(moving ? Motion.loop(Motion.hoverDuration) : nil, value: hover)
         }
+        .frame(width: box, height: box)
+        .offset(y: -14)
+        .scaleEffect(size / box)
         .frame(width: size, height: size)
         .onChange(of: moving) { now in if !now { hover = false; flutter = false; blink = false } }
         .task(id: moving) {
@@ -99,77 +112,100 @@ struct GuideView: View {
         .accessibilityLabel("Your guide, a bee")
     }
 
-    /// Two translucent wings pivoting at the top of the body.
-    private func wing(angle: Double, dx: CGFloat) -> some View {
-        let flap: Double = moving ? (flutter ? 9 : -4) : 0
-        let turn: Double = angle + (dx < 0 ? -flap : flap)
-        let lit = Color.white.opacity(0.95)
-        let shade = Color(red: 0.8, green: 0.92, blue: 0.98).opacity(0.7)
-        let edge = max(1, size * 0.012)
-        return WingShape()
-            .fill(LinearGradient(colors: [lit, shade], startPoint: .top, endPoint: .bottom))
-            .overlay(WingShape().stroke(Color.white.opacity(0.9), lineWidth: edge))
-            .frame(width: size * 0.3, height: size * 0.42)
-            .offset(y: -size * 0.21)
-            .rotationEffect(.degrees(turn))
-            .animation(moving ? Motion.loop(Motion.wingBeat) : nil, value: flutter)
-            .offset(x: size * dx, y: -size * 0.12)
-    }
-
-    private var antennae: some View {
+    /// Four wings in two pairs, as a real bee has them. Each side's two wings flutter together, turning about the
+    /// body end of the pair; the hind wing is drawn first so the fore wing overlaps it.
+    private var wings: some View {
         ZStack {
             ForEach([-1.0, 1.0], id: \.self) { side in
-                Path { p in
-                    p.move(to: CGPoint(x: 0, y: 0))
-                    p.addQuadCurve(to: CGPoint(x: side * size * 0.13, y: -size * 0.14), control: CGPoint(x: side * size * 0.02, y: -size * 0.1))
+                ZStack {
+                    wing(root: CGPoint(x: 100 + side * 24, y: 112), length: 62, width: 42, angle: side * 112)
+                    wing(root: CGPoint(x: 100 + side * 20, y: 100), length: 84, width: 52, angle: side * 58)
                 }
-                .stroke(Theme.ink.opacity(0.8), style: StrokeStyle(lineWidth: max(1, size * 0.03), lineCap: .round))
-                .frame(width: 1, height: 1)
-                .overlay(Circle().fill(Theme.ink.opacity(0.85)).frame(width: size * 0.06).offset(x: side * size * 0.13, y: -size * 0.14))
-                .offset(x: side * size * 0.12, y: -size * 0.31)
+                .rotationEffect(.degrees(moving ? (flutter ? side * 7 : side * -3) : 0), anchor: UnitPoint(x: (100 + side * 22) / box, y: 106 / box))
+                .animation(moving ? Motion.loop(Motion.wingBeat) : nil, value: flutter)
             }
+        }
+    }
+
+    private func wing(root: CGPoint, length: CGFloat, width: CGFloat, angle: Double) -> some View {
+        let shape = BeeWing(root: root, length: length, width: width, angle: angle)
+        // The path is already turned and placed in the box, so the fade is given as points in the box: white at
+        // the tip, blue at the root.
+        let a = angle * .pi / 180
+        let tip = UnitPoint(x: (root.x + length * CGFloat(sin(a))) / box, y: (root.y - length * CGFloat(cos(a))) / box)
+        let base = UnitPoint(x: root.x / box, y: root.y / box)
+        return ZStack {
+            shape.fill(LinearGradient(colors: [wingHi.opacity(0.96), wingLo.opacity(0.78)], startPoint: tip, endPoint: base))
+            shape.stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: -10)); p.addLine(to: CGPoint(x: 0, y: -length * 0.66))
+            }
+            .applying(CGAffineTransform(translationX: root.x, y: root.y).rotated(by: angle * .pi / 180))
+            .stroke(wingRim, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        }
+    }
+
+    private func line(_ points: [(CGFloat, CGFloat)], width: CGFloat, color: Color = Theme.ink) -> some View {
+        Path { p in
+            p.move(to: CGPoint(x: points[0].0, y: points[0].1))
+            p.addQuadCurve(to: CGPoint(x: points[2].0, y: points[2].1), control: CGPoint(x: points[1].0, y: points[1].1))
+        }
+        .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+    }
+
+    /// Antennae end in a coral five-petal bud with a butter centre, the meadow's own colours.
+    private var antennae: some View {
+        ZStack {
+            line([(88, 74), (84, 50), (70, 38)], width: 6.5)
+            line([(112, 74), (116, 50), (130, 38)], width: 6.5)
+            bud(at: CGPoint(x: 70, y: 38))
+            bud(at: CGPoint(x: 130, y: 38))
+        }
+    }
+
+    private func bud(at c: CGPoint) -> some View {
+        ZStack {
+            ForEach(0..<5, id: \.self) { i in
+                let a = Double(i) / 5 * 2 * .pi - .pi / 2
+                Circle().fill(Theme.petals[0]).frame(width: 8.8, height: 8.8)
+                    .position(x: c.x + 5.4 * CGFloat(cos(a)), y: c.y + 5.4 * CGFloat(sin(a)))
+            }
+            Circle().fill(butterHi).frame(width: 6.4, height: 6.4).position(x: c.x, y: c.y)
         }
     }
 
     /// The round body: warm butter, lit from the top, with its two stripes drawn inside it so they can never leave it.
     private var body_: some View {
         ZStack {
-            Ellipse().fill(LinearGradient(colors: [Color(red: 1, green: 0.89, blue: 0.5), Theme.butter], startPoint: .top, endPoint: .bottom))
-            VStack(spacing: size * 0.07) {
-                Capsule().fill(Theme.ink.opacity(0.82)).frame(height: size * 0.09)
-                Capsule().fill(Theme.ink.opacity(0.82)).frame(height: size * 0.09)
-            }.offset(y: size * 0.2)
-            Ellipse().fill(Color.white.opacity(0.55)).frame(width: size * 0.4, height: size * 0.14).blur(radius: size * 0.03).offset(x: -size * 0.1, y: -size * 0.2)
-            Ellipse().fill(LinearGradient(colors: [.clear, Color(red: 0.8, green: 0.55, blue: 0.1).opacity(0.3)], startPoint: UnitPoint(x: 0.5, y: 0.6), endPoint: .bottom))
+            Circle().fill(LinearGradient(colors: [butterHi, Theme.butter], startPoint: .top, endPoint: .bottom))
+            line([(30, 140), (100, 162), (170, 140)], width: 14, color: Theme.ink.opacity(0.82)).offset(x: -48, y: -68)
+            line([(30, 166), (100, 188), (170, 166)], width: 14, color: Theme.ink.opacity(0.82)).offset(x: -48, y: -68)
+            Ellipse().fill(Color.white.opacity(0.45)).frame(width: 32, height: 16).rotationEffect(.degrees(-30)).offset(x: -22, y: -30)
         }
-        .frame(width: size * 0.84, height: size * 0.72)
-        .clipShape(Ellipse())
-        .overlay(Ellipse().stroke(Theme.ink.opacity(0.14), lineWidth: max(1, size * 0.015)))
-        .offset(y: size * 0.04)
+        .frame(width: 104, height: 104)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Theme.ink.opacity(0.14), lineWidth: 2))
+        .position(x: 100, y: 120)
     }
 
     private var face: some View {
         ZStack {
-            HStack(spacing: size * 0.2) { eye; eye }.offset(y: -size * 0.06)
-            HStack(spacing: size * 0.4) {
-                Circle().fill(Theme.petals[0].opacity(0.5)).frame(width: size * 0.13)
-                Circle().fill(Theme.petals[0].opacity(0.5)).frame(width: size * 0.13)
-            }.offset(y: size * 0.05)
-            Path { p in
-                p.move(to: CGPoint(x: 0, y: 0))
-                p.addQuadCurve(to: CGPoint(x: size * 0.18, y: 0), control: CGPoint(x: size * 0.09, y: size * 0.09))
-            }
-            .stroke(Theme.ink, style: StrokeStyle(lineWidth: max(1, size * 0.035), lineCap: .round))
-            .frame(width: size * 0.18, height: size * 0.09).offset(y: size * 0.07)
+            eye.position(x: 83, y: 110)
+            eye.position(x: 117, y: 110)
+            Circle().fill(Theme.petals[0].opacity(0.45)).frame(width: 16).position(x: 66, y: 128)
+            Circle().fill(Theme.petals[0].opacity(0.45)).frame(width: 16).position(x: 134, y: 128)
+            line([(92, 130), (100, 137), (108, 130)], width: 4.5)
         }
     }
 
+    /// A shiny bead: round and dark, with a big and a small catchlight.
     private var eye: some View {
-        ZStack(alignment: .topTrailing) {
-            Ellipse().fill(Theme.ink).frame(width: size * 0.12, height: size * 0.16)
-            Circle().fill(Color.white).frame(width: size * 0.05).offset(x: -size * 0.01, y: size * 0.02)
+        ZStack {
+            Ellipse().fill(Theme.ink).frame(width: 20, height: 24)
+            Circle().fill(Color.white).frame(width: 7.2).offset(x: 3.4, y: -4.4)
+            Circle().fill(Color.white).frame(width: 3.2).offset(x: -3.2, y: 4.8)
         }
-        .frame(width: size * 0.12, height: size * 0.16)
+        .frame(width: 20, height: 24)
         .scaleEffect(y: blink ? 0.1 : 1)
     }
 }
