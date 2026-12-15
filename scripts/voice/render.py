@@ -174,12 +174,13 @@ def main(argv=None) -> int:
     hearing = Hearing()
 
     def stamp(job: dict) -> None:
-        """A clip finished before recipes existed was made by the finish steps in force then, from the default seed and the first clone version: record them and its recipe so a later change to a recipe is seen."""
+        """A clip finished before recipes existed was made from the default seed, the first clone version and the first finish: record them and the recipe they give.
+        The recipe is the one it was made with, never the current FINISH_VERSION's: a run stamps after it has chosen its jobs, so a clip a bump should finish again, and this run did not, must still read as not current afterwards."""
         entry = recipes.entry_of(job, clips, numbers)
         if entry and "recipe" not in entry and (CLIPS / entry["file"]).exists():
             entry["seed"] = entry.get("seed", recipes.DEFAULT_SEED)
             entry["clone"] = recipes.LEGACY_CLONE_VERSION
-            entry["recipe"] = recipes.finish_key(job, recipes.clone_key(job["spoken"], entry["seed"] + entry["take"], reference, entry["clone"]))
+            entry["recipe"] = recipes.recipe_of(job, entry, reference)
 
     for j in all_jobs:
         stamp(j)

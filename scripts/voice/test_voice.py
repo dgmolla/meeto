@@ -440,6 +440,21 @@ class Recipes(unittest.TestCase):
         self.assertEqual(recipes.estimate({"clone": 0, "finish": 0, "hear": 0})["memory_mib"], 512)
         self.assertIn("declare 7168 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
 
+    def test_a_bump_finishes_a_clip_made_before_recipes_again_from_its_take_or_leaves_it_as_it_is_without_one(self):
+        """The bug fixed here: an entry with no recipe counted as current at any FINISH_VERSION, so a bump before the shipped clips were stamped never reached them."""
+        clips, numbers = self.made(version=recipes.LEGACY_CLONE_VERSION)
+        for entry in [*clips.values(), *numbers["still"].values()]:
+            del entry["recipe"]; del entry["seed"]; del entry["clone"]
+        old = recipes.FINISH_VERSION
+        recipes.FINISH_VERSION = old + 1
+        try:
+            self.assertEqual(self.todo((clips, numbers)), {"clone": 0, "finish": 3, "hear": 3, "kept": 0, "new": 0, "current": 0})
+            for take in self.store.glob("*.wav"):
+                take.unlink()
+            self.assertEqual(self.todo((clips, numbers)), {"clone": 0, "finish": 0, "hear": 0, "kept": 3, "new": 0, "current": 0})
+        finally:
+            recipes.FINISH_VERSION = old
+
     def test_takes_live_in_the_users_library_not_the_build_folder_and_one_variable_moves_them(self):
         old = os.environ.pop("MEADOW_VOICE_TAKES", None)
         try:
@@ -537,6 +552,36 @@ class RenderRun(unittest.TestCase):
         reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
         self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference, recipes.LEGACY_CLONE_VERSION)}.wav" for t in (self.LINE, self.OTHER)))
         self.assertEqual({e["take"] for e in clips.values()}, {2})
+
+    def test_a_finish_bump_before_any_run_stamped_the_old_clips_finishes_them_again_from_their_takes(self):
+        """The bug fixed here: the run found the unstamped clips current, stamped them with the new finish and finished none of them."""
+        self.seed_old_clips(take=2)
+        old = recipes.FINISH_VERSION
+        recipes.FINISH_VERSION = old + 1
+        try:
+            rc, _ = self.render()
+        finally:
+            recipes.FINISH_VERSION = old
+        reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        self.assertEqual((rc, self.cloned), (0, []))
+        self.assertEqual(sorted(self.finished_from), sorted(f"{recipes.clone_key(t, 102, reference, recipes.LEGACY_CLONE_VERSION)}.wav" for t in (self.LINE, self.OTHER)))
+
+    def test_an_old_clip_a_bump_left_as_it_is_is_finished_again_once_its_take_is_in_the_store(self):
+        """Its stamp records the finish it was made with: one at the new version would read as current, and no later run would finish it."""
+        self.seed_old_clips(take=2)
+        reference = recipes.reference_key(self.root / "bright-friend.wav", "hi")
+        take = self.store / f"{recipes.clone_key(self.LINE, 102, reference, recipes.LEGACY_CLONE_VERSION)}.wav"
+        aside = self.root / take.name
+        take.rename(aside)
+        old = recipes.FINISH_VERSION
+        recipes.FINISH_VERSION = old + 1
+        try:
+            self.assertEqual(self.render()[0], 0)
+            aside.rename(take)
+            rc, _ = self.render()
+        finally:
+            recipes.FINISH_VERSION = old
+        self.assertEqual((rc, self.cloned, self.finished_from), (0, [], [take.name]))
 
     def test_a_shipped_clip_whose_take_is_not_in_the_store_is_left_as_it_is_not_cloned_again(self):
         self.seed_old_clips(take=2)
