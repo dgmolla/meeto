@@ -314,7 +314,8 @@ final class StepTests: XCTestCase {
         return out
     }
 
-    /// The line Bee says for a turn after a wrong tile, if it is one no person read. A worked example says no line of its own: its walkthrough plays.
+    /// The line Bee answers a wrong tile with, if it is one no person read. A worked example says no line of its own: its walkthrough plays
+    /// the worked example's own words, which this check leaves alone.
     static func unreadLine(_ turn: TutorTurn, read: [String: String]) -> String? {
         if turn.kind == .workedExample, turn.text.isEmpty, !turn.walkthrough.isEmpty { return nil }
         return read[turn.text] == nil ? turn.text : nil
@@ -337,7 +338,7 @@ final class StepTests: XCTestCase {
     /// The plan's rule that Bee answers every wrong tap with a line a person reviewed, on every step of every bigger skill.
     /// Each wrong tile is tapped three times slowly, so each slip gets its first line, its second line and then the worked step,
     /// and twice with no time to look, which gets the look-first lines.
-    func testEveryLineBeeSaysAfterAWrongTileOnAStepWasRead() throws {
+    func testBeeAnswersEveryWrongTileOnAStepWithALineAPersonRead() throws {
         let read = Self.readLines()
         var unread: [String: String] = [:]
         for skill in ["add2", "add2r", "sub2", "sub2r", "add3"] {
@@ -361,7 +362,7 @@ final class StepTests: XCTestCase {
                 XCTAssertGreaterThan(steps, 0, "\(skill) at seed \(seed) starts in steps")
             }
         }
-        XCTAssertEqual(unread, [:], "lines Bee says on a step that no person read, with where she says them")
+        XCTAssertEqual(unread, [:], "lines Bee answers a wrong tile on a step with that no person read, with where she says them")
     }
 
     func testAFastTapOnAStepNamesNoSlip() throws {

@@ -219,7 +219,7 @@ final class FadeTests: XCTestCase {
 
     /// The plan's rule that Bee answers every wrong tap with a line a person reviewed, on the faded steps of every skill's teach step.
     /// A missed step is shown worked and the child goes on, so each seed misses every step with a different wrong tile, slowly or with no time to look.
-    func testEveryLineBeeSaysAfterAWrongTileOnAFadedStepWasRead() throws {
+    func testBeeAnswersEveryWrongTileOnAFadedStepWithALineAPersonRead() throws {
         let read = StepTests.readLines()
         var unread: [String: String] = [:]
         var missed = 0
@@ -245,7 +245,7 @@ final class FadeTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(missed, 0, "the sweep taps faded steps")
-        XCTAssertEqual(unread, [:], "lines Bee says on a faded step that no person read, with where she says them")
+        XCTAssertEqual(unread, [:], "lines Bee answers a wrong tile on a faded step with that no person read, with where she says them")
     }
 
     func testTeachStepsAreRefusedOutsideTeachAndPastTheLastStep() throws {

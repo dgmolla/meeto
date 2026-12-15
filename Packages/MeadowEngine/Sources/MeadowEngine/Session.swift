@@ -482,7 +482,6 @@ public final class SessionEngine {
         let walk = WorkedExample.steps(for: example)
         let one = at.flatMap { walk.indices.contains($0) ? [walk[$0]] : nil } ?? walk
         // No line of its own: the screen plays the walkthrough, which speaks its step, and never shows or says a worked example's text.
-        // Every line Bee says after a wrong tile is one a person read, and no one read a line for this turn.
         return TutorTurn(kind: .workedExample, text: "", chips: ["Try again"], walkthrough: one, example: example)
     }
 

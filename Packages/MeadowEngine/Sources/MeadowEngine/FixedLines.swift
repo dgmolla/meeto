@@ -44,7 +44,7 @@ public enum FixedLines {
 
     /// Who read each fallback line before a child heard it, by its exact words, as a slip line's `reviewed` names who read it.
     /// The words are written out again rather than taken from the constants above: a reworded fallback has no reader here
-    /// until a person reads it, and the step tests that every line Bee says after a wrong tile was read then fail.
+    /// until a person reads it, and the step tests that every line Bee answers a wrong tile with was read then fail.
     public static let fallbackReaders: [String: String] = [
         "Look at the lit part of the picture, then try again.": "captain",
         "Let's look at this one together.": "captain",

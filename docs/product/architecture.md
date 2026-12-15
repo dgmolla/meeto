@@ -119,7 +119,8 @@ On the five bigger adding and taking-away skills (`StepList` in the engine), a t
 The first two practice problems of a new or shaky skill start in steps, and the worked example of these skills is built from the same step list, so the two never disagree.
 Steps never appear in the warm-up or the do-it-alone check.
 The lines are reviewed text in the engine's `slip-lines.json`, at most 12 words, and a line is spoken only once its `reviewed` mark names who read it.
-A wrong tile with no reviewed line of its own (a near-miss filler), or whose line would say the answer, gets a fallback line a person also read: `FixedLines.fallbackReaders` names who read each by its exact words, and engine tests fail on any line Bee can say after a wrong tile on a step, in practice or the teach step, that no person read.
+A wrong tile with no reviewed line of its own (a near-miss filler), or whose line would say the answer, gets a fallback line a person also read: `FixedLines.fallbackReaders` names who read each by its exact words, and engine tests fail when the line Bee answers a wrong tile on a step with, in practice or the teach step, is one no person read.
+The worked step that the third same-slip tap or Help opens plays the worked example's own words, which those tests do not check.
 A wrong tap faster than a tenth of the child's usual time for that kind of problem, counted from when Bee stops speaking, gets the look-first line instead.
 The Socratic rungs are written by the tutor policy (section 4), not by a fixed script.
 The screen shows what the engine says.
