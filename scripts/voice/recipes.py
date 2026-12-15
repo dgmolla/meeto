@@ -27,6 +27,9 @@ LEGACY_CLONE_VERSION = 1
 DEFAULT_SEED = 100
 # Bump when how a take is finished changes (slow-down, cut, loudness, bitrate), so every clip is finished again from its take.
 FINISH_VERSION = 1
+# The finish every clip shipped before the manifest kept a recipe was made with. Such a clip is judged, and stamped, at this version rather than the current one,
+# so a FINISH_VERSION bump finishes it again from its take instead of recording the new finish on a file that was never made with it.
+LEGACY_FINISH_VERSION = 1
 
 # Rough seconds per clip a step takes on this Mac, from the numbers task: the voice model, six ffmpeg runs at a time, and Whisper's padded 30-second window.
 SECONDS_PER_CLONE = 4.0
@@ -89,8 +92,8 @@ def clone_key(spoken: str, seed: int, reference: str, version=None) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
 
 
-def finish_key(job: dict, take_key: str) -> str:
-    body = {"version": FINISH_VERSION, "take": take_key, "kind": job["kind"], "join": job["join"]}
+def finish_key(job: dict, take_key: str, version=None) -> str:
+    body = {"version": FINISH_VERSION if version is None else version, "take": take_key, "kind": job["kind"], "join": job["join"]}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -146,15 +149,22 @@ def is_kept(entry, reseed: bool, clips_dir=None) -> bool:
     return bool(entry) and not reseed and (clips_dir is None or (Path(clips_dir) / entry["file"]).exists())
 
 
+def kept_take_key(job: dict, entry: dict, reference: str) -> str:
+    """The clone key of a manifest entry's own take: its seed (the default one when the entry has none), take and clone version."""
+    return clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference, take_version(entry))
+
+
+def recipe_of(job: dict, entry: dict, reference: str) -> str:
+    """The recipe a manifest entry's clip was made with: the one it records, or for a clip finished before recipes existed, its own take finished at LEGACY_FINISH_VERSION."""
+    return entry["recipe"] if "recipe" in entry else finish_key(job, kept_take_key(job, entry, reference), LEGACY_FINISH_VERSION)
+
+
 def is_current(job: dict, entry, clips_dir: Path, reference: str) -> bool:
-    """A clip is up to date when its file exists and its recipe is the one its own take and FINISH_VERSION give now.
-    An entry with no recipe was made by the finish steps in force before recipes: it is current, and the run stamps it."""
+    """A clip is up to date when its file exists and the recipe it was made with is the one its own take and FINISH_VERSION give now.
+    An entry with no recipe is current only while FINISH_VERSION is still LEGACY_FINISH_VERSION, and the run stamps it with that recipe."""
     if not entry or not (clips_dir / entry["file"]).exists():
         return False
-    if "recipe" not in entry:
-        return True
-    key = clone_key(job["spoken"], entry.get("seed", DEFAULT_SEED) + entry["take"], reference, take_version(entry))
-    return entry["recipe"] == finish_key(job, key)
+    return recipe_of(job, entry, reference) == finish_key(job, kept_take_key(job, entry, reference))
 
 
 def todo_jobs(jobs, clips: dict, numbers: dict, clips_dir: Path, reference: str, force: bool) -> list:
