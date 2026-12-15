@@ -93,6 +93,7 @@ On a grown-up tab page, a UI test that must land an element on screen moves the 
 - When a mistake teaches something, add one line to the matching section of this file so the next agent does not repeat it.
 - Name every local notification for a kid in `Reminders.IDs` (MeadowEngine): removing a kid cancels only the names listed there, and launch re-plans only kids still in the book, so a removed kid's stray reminder fired for days.
 - Keep the kid book in `ProfileStore`'s file (MeadowEngine), never in UserDefaults: UserDefaults puts a write on disk only later, and an app reinstalled in that window opened with a removed kid back.
+- Never compare two runs of the adaptive check by their shown counts: each run shows only the skills it asked and infers the ones beneath, so a behind kid's re-check from the age guess read zero gain after learning two skills. Count what the later run showed beyond everything the first found (`ChildProfile.recheckGain`), and start the re-check where the first run started the kid (`PlacementEngine.recheck`).
 
 ## Review points
 

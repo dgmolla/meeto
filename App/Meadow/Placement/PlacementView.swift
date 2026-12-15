@@ -18,7 +18,7 @@ final class PlacementModel: ObservableObject {
     init(graph: SkillGraph, profile: ChildProfile, seed: UInt64, isRecheck: Bool = false) throws {
         self.profile = profile
         self.isRecheck = isRecheck
-        engine = try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, seed: seed)
+        engine = isRecheck ? try PlacementEngine.recheck(of: profile, graph: graph, seed: seed) : try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, seed: seed)
     }
 
     func begin() { item = engine.currentItem; phase = .item }
