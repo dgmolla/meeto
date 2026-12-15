@@ -833,16 +833,19 @@ struct SlideIn: ViewModifier {
     var active: Bool
     var from: CGSize
     var reduceMotion: Bool
-    @State private var arrived = true
+    /// 1 while the dot sits at its start, 0 once it is in its place.
+    @State private var away: CGFloat = 0
     func body(content: Content) -> some View {
         content
-            .offset(active && !arrived && !reduceMotion ? from : .zero)
-            .opacity(active && !arrived && reduceMotion ? 0 : 1)
+            .offset(reduceMotion ? .zero : CGSize(width: from.width * away, height: from.height * away))
+            .opacity(reduceMotion && away > 0 ? 0 : 1)
             .onChange(of: active) { now in
                 guard now else { return }
-                arrived = false
-                // A turn later, so the dot starts from where it was instead of appearing already in place.
-                DispatchQueue.main.async { withAnimation(reduceMotion ? Motion.fade : Motion.move) { arrived = true } }
+                // Put at the start with no animation and let one frame draw there before the move; set in the same turn, the start is never drawn
+                // and the dot would jump to its place.
+                var jump = Transaction(); jump.disablesAnimations = true
+                withTransaction(jump) { away = 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { withAnimation(reduceMotion ? Motion.fade : Motion.move) { away = 0 } }
             }
     }
 }
