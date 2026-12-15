@@ -441,7 +441,7 @@ class Recipes(unittest.TestCase):
         self.assertIn("declare 7168 MiB", recipes.format_plan({"clone": 1, "finish": 1, "hear": 1}, 3, 2))
 
     def test_a_bump_finishes_a_clip_made_before_recipes_again_from_its_take_or_leaves_it_as_it_is_without_one(self):
-        """The bug fixed here: an entry with no recipe counted as current at any FINISH_VERSION, so a bump before the shipped clips were stamped never reached them."""
+        """An entry with no recipe is current only at the legacy finish version, so a bump before the shipped clips were stamped still reaches them."""
         clips, numbers = self.made(version=recipes.LEGACY_CLONE_VERSION)
         for entry in [*clips.values(), *numbers["still"].values()]:
             del entry["recipe"]; del entry["seed"]; del entry["clone"]
@@ -554,7 +554,7 @@ class RenderRun(unittest.TestCase):
         self.assertEqual({e["take"] for e in clips.values()}, {2})
 
     def test_a_finish_bump_before_any_run_stamped_the_old_clips_finishes_them_again_from_their_takes(self):
-        """The bug fixed here: the run found the unstamped clips current, stamped them with the new finish and finished none of them."""
+        """A run chooses its jobs before it stamps, so an unstamped clip must already read as not current then, or the bump finishes none of them."""
         self.seed_old_clips(take=2)
         old = recipes.FINISH_VERSION
         recipes.FINISH_VERSION = old + 1
