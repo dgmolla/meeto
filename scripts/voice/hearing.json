@@ -228,10 +228,6 @@
 "words": "846",
 "seconds": 1.772
 },
-"064a5e44950d91a76915afcbe4a232549ac5c521826592263b5c7eebb6f069f2": {
-"words": "Did the tens go down by one?",
-"seconds": 2.55
-},
 "06948202160fdf9d12b90ec97c09a48f4aacc2240994107b086d1819e7e574be": {
 "words": "728",
 "seconds": 1.528
@@ -495,6 +491,10 @@
 "0cd7a7f379be2e6b501d5a01c3f27d0e41466e8d05beaed483ce9ac98ed04e0b": {
 "words": "Let's work on taking away more!",
 "seconds": 2.467
+},
+"0d2a78d34b1a1d9d0c69032f0d97cd4aa10f5d3a004b0194ab80d6550faa3510": {
+"words": "Did the tens go down by one ten?",
+"seconds": 2.979
 },
 "0d4ae39ed121df5ee6a116142f59b0f75e3527fedb9a56e6cc05ebf32f109659": {
 "words": "Look at the ones!",
@@ -2232,6 +2232,10 @@
 "words": "412",
 "seconds": 1.371
 },
+"3cffec020bd3c54eac01046a4f6cc487f30732521e016a855b280269b89e1d57": {
+"words": "You traded, but forgot the tens go down by one ten.",
+"seconds": 4.3
+},
 "3d0f64ed48d2384f4dfe2b212fcd482776d1564aeedb63d2980f582174eb3a1d": {
 "words": "163",
 "seconds": 2.021
@@ -2931,10 +2935,6 @@
 "4e54ddb09485288d9c89d8ef95471cef3b28420a566eab7c52aa4d3932812fd8": {
 "words": "867?",
 "seconds": 1.824
-},
-"4e6465809a20ba071ddd7e0e510f6180e7a4655b07f102f87c29c911c11a8147": {
-"words": "You traded, but forgot the tens go down by one.",
-"seconds": 3.9
 },
 "4e6a9331abc713e4b2f22f79fd28b58c11a4dba6af21c81d1e36ae8de26193a7": {
 "words": "553!",
@@ -5376,6 +5376,10 @@
 "words": "299",
 "seconds": 1.707
 },
+"9325a20fb7a16515826b5f88d856e4c3e775302b8c373159045563ee481bfbed": {
+"words": "You traded but forgot the hundreds go down by 100.",
+"seconds": 3.9
+},
 "9336f9f33f843b90e5d091a2af437ba830c37d1f4d3ceaa12320f4fef5bcbf98": {
 "words": "87?",
 "seconds": 0.96
@@ -7707,6 +7711,10 @@
 "d2be2df5bc5caa948f4f76c49fb6c7c153ead7b45bc12a2d4af6b8e17d625971": {
 "words": "553",
 "seconds": 1.683
+},
+"d2c5d834b59417be98aa70231d6c471277545cdd3401ccb378b9bf7df4dcb43e": {
+"words": "Did the hundreds go down by 100?",
+"seconds": 2.55
 },
 "d2c714b5e569851e787c93c9f033d84401a9bd305409885594825c40c705e082": {
 "words": "148",

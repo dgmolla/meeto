@@ -17,7 +17,7 @@ public enum Slip: String, Codable, CaseIterable {
     case hundredsOffByOne
     /// Taking away: in each place the smaller digit comes from the larger, whichever is on top.
     case smallerFromLarger
-    /// Taking away: traded a ten for ones but still took the tens as if the ten were there.
+    /// Taking away: traded a ten for ones but still took the tens as if the ten were there, or the same with a hundred traded for ten tens.
     case keptTheTen
     /// The digits of the answer are the wrong way round.
     case swappedDigits
@@ -42,6 +42,27 @@ public enum Slip: String, Codable, CaseIterable {
     case nearMiss
     /// The tap came before the child could have looked. Never a choice: the engine sets it from the tap's timing.
     case tappedBeforeLooking
+}
+
+extension Slip {
+    /// Where a trade slip happened on a take-away problem, worked out from its digits as `SlipChoices.columnSlips` makes the choices:
+    /// smaller-from-larger in the first place whose top digit is smaller than the one under it, kept-the-ten in the place above,
+    /// whose trade was not taken off. Nil for every other slip and problem.
+    public func place(on item: Item) -> WalkPlace? {
+        guard self == .smallerFromLarger || self == .keptTheTen, item.workspace.takeAway else { return nil }
+        let operands = item.operands
+        guard operands.count >= 2 else { return nil }
+        let places: [WalkPlace] = [.ones, .tens, .hundreds]
+        var top = operands[0], bottom = operands[1]
+        for index in places.indices {
+            if top % 10 < bottom % 10 {
+                let at = self == .smallerFromLarger ? index : index + 1
+                return places.indices.contains(at) ? places[at] : nil
+            }
+            top /= 10; bottom /= 10
+        }
+        return nil
+    }
 }
 
 struct SlipCandidate {

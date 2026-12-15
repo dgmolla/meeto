@@ -146,7 +146,7 @@ public struct ScriptedFallbackPolicy: TutorPolicy {
         let s = script(for: context.item)
         // A wrong tap with a named slip: first it points to where to look, the same slip again names it, a third opens the example.
         if let slip = context.slip, context.slipRepeats < 3, context.priorTurns.count < 3,
-           let text = lines.text(kind: context.item.kind, slip: slip, rung: context.slipRepeats) {
+           let text = lines.text(kind: context.item.kind, slip: slip, rung: context.slipRepeats, place: slip.place(on: context.item)) {
             return TutorTurn(kind: .question, text: text, chips: context.slipRepeats <= 1 ? s.chips : ["Show me how to count", s.chips[1]])
         }
         switch min(context.priorTurns.count, 3) {

@@ -121,6 +121,7 @@ Steps never appear in the warm-up or the do-it-alone check.
 The lines are reviewed text in the engine's `slip-lines.json`, at most 12 words, and a line is spoken only once its `reviewed` mark names who read it.
 A wrong tile with no reviewed line of its own (a near-miss filler), or whose line would say the answer, gets a fallback line a person also read: `FixedLines.fallbackReaders` names who read each by its exact words, and engine tests fail when the line Bee answers a wrong tile on a step with, in practice or the teach step, is one no person read.
 The worked step that the third same-slip tap or Help opens plays the worked example's own words, which those tests do not check.
+A line that names a place (`place`, such as "Did the tens go down by one ten?") is said only for a slip that happened there. On a take-away, smaller-from-larger happened in the first place whose top digit is smaller than the one under it, and kept-the-ten in the place above it, so 652 − 381, which trades only a hundred for ten tens, hears the tens and hundreds lines. A slip on a step happened in the place the step lights.
 A wrong tap faster than a tenth of the child's usual time for that kind of problem, counted from when Bee stops speaking, gets the look-first line instead.
 The Socratic rungs are written by the tutor policy (section 4), not by a fixed script.
 The screen shows what the engine says.

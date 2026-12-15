@@ -43,7 +43,8 @@ Count them again.
 Count what is left, slowly.
 Count what is left.
 Counting
-Did the tens go down by one?
+Did the hundreds go down by one hundred?
+Did the tens go down by one ten?
 Did they make a big flat?
 Did they make a new tall stick?
 Did you add it in?
@@ -227,7 +228,8 @@ You counted the ones.
 You counted the tens.
 You filled the group, but stopped.
 You took the small number from the big one.
-You traded, but forgot the tens go down by one.
+You traded, but forgot the hundreds go down by one hundred.
+You traded, but forgot the tens go down by one ten.
 You were just one away.
 Your first day is waiting.
 Your hundreds were just one away.

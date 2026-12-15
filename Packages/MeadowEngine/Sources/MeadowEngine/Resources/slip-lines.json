@@ -678,22 +678,25 @@
    "id": "sub2Regroup.keptTheTen.r1",
    "kind": "sub2Regroup",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 1,
-   "text": "Think about the trade. Did the tens go down by one?",
+   "text": "Think about the trade. Did the tens go down by one ten?",
    "reviewed": "captain"
   },
   {
    "id": "sub2Regroup.keptTheTen.r2",
    "kind": "sub2Regroup",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 2,
-   "text": "You traded, but forgot the tens go down by one.",
+   "text": "You traded, but forgot the tens go down by one ten.",
    "reviewed": "captain"
   },
   {
    "id": "sub2Regroup.smallerFromLarger.r1",
    "kind": "sub2Regroup",
    "slip": "smallerFromLarger",
+   "place": "ones",
    "rung": 1,
    "text": "Look at the ones. Can you take the bottom from the top?",
    "reviewed": "captain"
@@ -774,24 +777,54 @@
    "id": "sub3.keptTheTen.r1",
    "kind": "sub3",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 1,
-   "text": "Think about the trade. Did the tens go down by one?",
+   "text": "Think about the trade. Did the tens go down by one ten?",
    "reviewed": "captain"
   },
   {
    "id": "sub3.keptTheTen.r2",
    "kind": "sub3",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 2,
-   "text": "You traded, but forgot the tens go down by one.",
+   "text": "You traded, but forgot the tens go down by one ten.",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.keptTheTen.hundreds.r1",
+   "kind": "sub3",
+   "slip": "keptTheTen",
+   "place": "hundreds",
+   "rung": 1,
+   "text": "Think about the trade. Did the hundreds go down by one hundred?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.keptTheTen.hundreds.r2",
+   "kind": "sub3",
+   "slip": "keptTheTen",
+   "place": "hundreds",
+   "rung": 2,
+   "text": "You traded, but forgot the hundreds go down by one hundred.",
    "reviewed": "captain"
   },
   {
    "id": "sub3.smallerFromLarger.r1",
    "kind": "sub3",
    "slip": "smallerFromLarger",
+   "place": "ones",
    "rung": 1,
    "text": "Look at the ones. Can you take the bottom from the top?",
+   "reviewed": "captain"
+  },
+  {
+   "id": "sub3.smallerFromLarger.tens.r1",
+   "kind": "sub3",
+   "slip": "smallerFromLarger",
+   "place": "tens",
+   "rung": 1,
+   "text": "Look at the tens. Can you take the bottom from the top?",
    "reviewed": "captain"
   },
   {
@@ -918,22 +951,25 @@
    "id": "subtractWithin20.keptTheTen.r1",
    "kind": "subtractWithin20",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 1,
-   "text": "Think about the trade. Did the tens go down by one?",
+   "text": "Think about the trade. Did the tens go down by one ten?",
    "reviewed": "captain"
   },
   {
    "id": "subtractWithin20.keptTheTen.r2",
    "kind": "subtractWithin20",
    "slip": "keptTheTen",
+   "place": "tens",
    "rung": 2,
-   "text": "You traded, but forgot the tens go down by one.",
+   "text": "You traded, but forgot the tens go down by one ten.",
    "reviewed": "captain"
   },
   {
    "id": "subtractWithin20.smallerFromLarger.r1",
    "kind": "subtractWithin20",
    "slip": "smallerFromLarger",
+   "place": "ones",
    "rung": 1,
    "text": "Look at the ones. Can you take the bottom from the top?",
    "reviewed": "captain"

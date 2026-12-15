@@ -464,7 +464,7 @@ public final class SessionEngine {
 
     /// Bee's reviewed line for the slip behind a tap on a step, or the plain fallback when no line fits or one would say the answer.
     private func slipTurn(item: Item, question: StepQuestion, slip: Slip?, repeats: Int, fallback: String) -> TutorTurn {
-        let text = slip.flatMap { slipLines.text(kind: item.kind, slip: $0, rung: max(repeats, 1)) } ?? fallback
+        let text = slip.flatMap { slipLines.text(kind: item.kind, slip: $0, rung: max(repeats, 1), place: question.place(of: $0, on: item)) } ?? fallback
         let turn = TutorTurn(kind: .question, text: text)
         let safe = TutorGuard.isSafe(turn, answer: String(question.answer)) && TutorGuard.isSafe(turn, answer: item.answerText)
         return safe ? turn : TutorTurn(kind: .question, text: fallback)
