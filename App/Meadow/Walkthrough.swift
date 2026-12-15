@@ -186,10 +186,12 @@ struct WalkthroughView: View {
     }
 
     private var picture: some View {
-        let b = player.timeline.shown(at: player.beat)
+        // Before the first beat starts nothing is lit, counted or crossed off yet; only the spots still to be filled are already known.
+        let shown = player.timeline.shown(at: player.beat)
+        let b = player.beat == nil ? nil : shown
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
-                            walkPending: b?.pendingSlide, walkBlocks: b?.blocks)
+                            walkPending: shown?.pendingSlide, walkBlocks: b?.blocks)
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.
