@@ -103,6 +103,7 @@ On iOS 17, on-device text recognition read nothing in a crop as tight as a short
 - Never compare two runs of the adaptive check by their shown counts: each run shows only the skills it asked and infers the ones beneath, so a behind kid's re-check from the age guess read zero gain after learning two skills. Count what the later run showed beyond everything the first found (`ChildProfile.recheckGain`), and start the re-check where the first run started the kid (`PlacementEngine.recheck`).
 
 - A walkthrough plays on its own clock, and its caption is not on screen while the page holds on the child's step: a UI test waits for `walkPause`, then `WalkWait.forTheEnd`, never for `walkCaption` or a Next button. A silent launch runs the clock 40 times faster; `-uitest-walkrate 1` plays in real time for a test that looks at a moment of it.
+- A UI test that reads a label at every beat (the big number counting up) runs the walkthrough's clock slower than real time, such as `-uitest-walkrate 0.25`: one label read can take as long as a beat, and at full speed the poll missed the first number.
 
 ## Review points
 

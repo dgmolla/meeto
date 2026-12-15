@@ -104,6 +104,15 @@ final class WalkPlayer: ObservableObject {
     }
 }
 
+/// Gives the big number the position of the number counted last, so it moves down from its dot when the answer takes its place.
+struct HandDownTarget: ViewModifier {
+    var space: Namespace.ID
+    var active: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if active { content.matchedGeometryEffect(id: "handDown", in: space, properties: .position, anchor: .center) } else { content }
+    }
+}
+
 /// Plays a worked example on one page: the picture lights, fills, crosses off or moves one part at a time as Bee says it, with the caption and running
 /// number under it. Pause holds the picture and Bee; Replay starts again; a step dot replays from that step. The way out (My turn, Try again) appears
 /// when it has played, and on a teach example's last steps the child answers on the tiles and the answered step plays.
@@ -123,6 +132,8 @@ struct WalkthroughView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var playFocused: Bool
+    /// Joins the number counted last with the answer it becomes.
+    @Namespace private var handDown
 
     init(example: Item, steps: [WalkStep], doneTitle: String, doneId: String, onDone: @escaping () -> Void, faded: FadedWalk? = nil) {
         self.example = example; self.steps = steps; self.doneTitle = doneTitle; self.doneId = doneId; self.onDone = onDone; self.faded = faded
@@ -134,7 +145,13 @@ struct WalkthroughView: View {
     private var firstFaded: Int { faded?.firstFaded ?? steps.count }
     /// The steps that have played or may: the child's answered ones count as played.
     private var playable: Int { min(steps.count, firstFaded + (faded?.answered ?? 0)) }
-    private var step: WalkStep { steps[min(player.step, steps.count - 1)] }
+    /// What the caption reads now: the line Bee is on, or the numbers she has counted. Before the first beat it shows only a line she is about
+    /// to say, never a count.
+    private var caption: String {
+        if let shown = shownBeat { return shown.caption }
+        guard let first = player.timeline.beats.first, first.kind == .line else { return "" }
+        return first.caption
+    }
     /// The question waiting for the child's tap: the page has played every step before it.
     private var asking: StepQuestion? {
         if let slip, player.leading { return slip.question }
@@ -165,25 +182,29 @@ struct WalkthroughView: View {
                             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.honey))
                             .accessibilityIdentifier("teachLine")
                     }
-                    Text(step.caption.isEmpty ? " " : step.caption).roundedFont(24, .heavy).multilineTextAlignment(.center)
+                    Text(caption.isEmpty ? " " : caption).roundedFont(24, .heavy).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .animation(nil, value: caption)   // a new line replaces the old at once: crossfading two lines drew them over each other
                         .accessibilityIdentifier("walkCaption")
-                    // The big number grows with Bee's count and is set only as she says it; the last number counted moves down to become it.
+                    // The big number counts up with Bee at once. When the answer takes the last number counted, that number moves down to it
+                    // (with Reduce Motion it fades out of its dot as the answer fades in), and nothing is drawn over the caption.
                     Text(running ?? " ").roundedFont(40, .heavy).foregroundColor(Theme.greenEdge)
                         .minimumScaleFactor(0.6).lineLimit(1)
-                        .id("\(running ?? "")\(runningMoves)")
-                        .transition(runningMoves ? (reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)) : .opacity)
+                        .modifier(HandDownTarget(space: handDown, active: runningMoves && !reduceMotion))
+                        .id(runningMoves)
+                        .transition(reduceMotion ? .opacity : .identity)
                         .accessibilityIdentifier("walkRunning")
                         .accessibilityHidden(running == nil)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 6)
-                .animation(reduceMotion ? Motion.fade : Motion.move, value: "\(running ?? "")\(runningMoves)")
             }
             Spacer(minLength: 0)
             Spacer(minLength: 0)
             stepDots
             controls
         }
+        // Only the beat where the answer takes the number's place moves anything; every other beat changes at once.
+        .animation(shownBeat?.handedDown == true ? (reduceMotion ? Motion.fade : Motion.move) : nil, value: player.beat)
         .onAppear { begin() }
         .onDisappear { player.pause() }
         .onChange(of: scenePhase) { if $0 != .active { player.pause() } }
@@ -200,9 +221,14 @@ struct WalkthroughView: View {
         // Before the first beat starts nothing is counted, crossed off or slid yet; only the first step's highlight and the spots still to fill are known.
         let shown = player.timeline.shown(at: player.beat)
         let b = player.beat == nil ? nil : shown
-        return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
+        let lit = asking?.highlight ?? b?.highlight ?? steps[0].highlight
+        var numbers = b?.numbers ?? [:], blocks = b?.blocks
+        // Numbers stay on the place they were counted on: the child's own step lights another place, and it shows none of them.
+        if case .place(let place) = lit, let counted = b?.numbersPlace, counted != place { numbers = [:]; blocks = nil }
+        let hand = b?.leadSlot.flatMap { reduceMotion ? nil : HandOff(space: handDown, slot: $0) }
+        return ProblemPanel(item: example, tapped: [], interactive: false, walk: lit,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
-                            walkPending: shown?.pendingSlide, walkBlocks: b?.blocks, walkNumbers: b?.numbers ?? [:])
+                            walkPending: shown?.pendingSlide, walkBlocks: blocks, walkNumbers: numbers, walkHand: hand)
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.

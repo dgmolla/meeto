@@ -111,6 +111,9 @@ final class FadeUITests: XCTestCase {
             XCTAssertTrue(prompt.exists && app.staticTexts["teachLine"].exists, "the hold stays up while it is paused")
             pause.tap()
             XCTAssertEqual(pause.label, "Pause")
+            // Play has Bee say the line again from its first word: about a second on, the question and her line are still up and the step has not begun.
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(prompt.exists && app.staticTexts["teachLine"].exists, "Bee says her line again before the step plays")
             XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 15), "then the step plays")
             XCTAssertFalse(app.buttons["teachChoice-\(tile)"].exists, "a slipped step is shown worked, not asked again")
         }

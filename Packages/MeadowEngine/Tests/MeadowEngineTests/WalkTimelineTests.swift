@@ -208,6 +208,59 @@ final class WalkTimelineTests: XCTestCase {
         XCTAssertEqual(last.numbers[g[0] + g[1] - 1], g[1])
     }
 
+    /// F29: the caption follows the beat. A line shows its own sentence, a count the numbers said so far in that run, and a silent beat keeps
+    /// the caption before it, so "There are 3." is not up while Bee counts the tens.
+    func testTheCaptionFollowsTheBeatAndNeverGivesTheCountAway() throws {
+        let item = try example(kind: "tensDigit") { ($0.workspace.blocks.first ?? 0) / 10 % 10 == 3 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        let kind = try XCTUnwrap(beats.firstIndex { $0.sentence == "The tall sticks are tens." })
+        XCTAssertEqual(beats[kind...].prefix(5).map(\.caption), ["The tall sticks are tens.", "1", "1, 2", "1, 2, 3", "There are 3."])
+        let swap = try XCTUnwrap(timelineWithSilentBeats().beats.first { $0.kind == .silent })
+        XCTAssertEqual(swap.caption, "Take away 2.")
+    }
+
+    private func timelineWithSilentBeats() -> WalkTimeline {
+        let steps = [WalkStep(caption: "Start with 5 dots.", highlight: .dots(0..<5), running: "5"),
+                     WalkStep(caption: "Take away 2.", highlight: .takenAway(2), running: "5 \u{2212} 2", event: .crossOff(count: 2))]
+        return WalkTimeline.make(steps: steps, clips: clips, pace: pace)
+    }
+
+    /// F33: a step's value is up from its first line, so "6 + ?" and "9 − 3" are seen; a result Bee says later waits for her words.
+    func testAStepsValueIsUpFromItsFirstLineUnlessBeeSaysItLater() throws {
+        let item = try example(kind: "subtractWithin10")
+        let steps = WorkedExample.steps(for: item)
+        let timeline = WalkTimeline.make(steps: steps, clips: clips, pace: pace)
+        let total = item.workspace.total, taken = steps[1].running
+        XCTAssertEqual(timeline.beats(ofStep: 0).first?.running, "\(total)")
+        XCTAssertEqual(timeline.beats(ofStep: 1).first?.running, taken, "\"Take away 3.\" shows its value")
+        XCTAssertEqual(timeline.beats(ofStep: 2).first?.running, taken, "\"Count what is left.\" shows its value until the count begins")
+        let fill = WalkTimeline.make(steps: WorkedExample.steps(for: try example(kind: "fillTo")), clips: clips, pace: pace)
+        XCTAssertEqual(fill.beats(ofStep: 1).first?.running, WorkedExample.steps(for: try example(kind: "fillTo"))[1].running)
+        let ten = WalkTimeline.make(steps: WorkedExample.steps(for: try example(kind: "addMakeTen")), clips: clips, pace: pace)
+        let first = try XCTUnwrap(ten.beats(ofStep: 0).first?.running)
+        XCTAssertEqual(ten.beats(ofStep: 1).first?.running, first, "the slide's own 10 waits for the dots to arrive")
+    }
+
+    /// F35: a count of one place never lands on another: the beat says which place its numbers are on.
+    func testNumbersCountedOnOnesBlocksAreMarkedAsOnesNotTens() throws {
+        let item = try example(kind: "tensDigit") { $0.workspace.blocks[0] % 10 > 0 && $0.workspace.blocks[0] / 10 % 10 > 0 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        XCTAssertEqual(beats.last { $0.kind == .count }?.numbersPlace, .ones)
+        XCTAssertEqual(beats.first { $0.kind == .count }?.numbersPlace, .tens)
+        let dots = WalkTimeline.make(steps: WorkedExample.steps(for: try example(kind: "countObjects")), clips: clips, pace: pace).beats
+        XCTAssertNil(dots.last?.numbersPlace)
+    }
+
+    /// F34: the number that moves down is the one counted last, and it is named only until it has moved.
+    func testTheLastNumberCountedKnowsItsDotUntilItMovesDown() throws {
+        let item = try example(kind: "countObjects") { $0.target == 7 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        XCTAssertEqual(beats.dropFirst().prefix(7).map(\.leadSlot), (0..<7).map { Optional($0) })
+        XCTAssertEqual(beats[8].leadSlot, 6)
+        XCTAssertNil(beats[9].leadSlot)
+        XCTAssertTrue(beats[9].handedDown)
+    }
+
     func testPaceNeverChangesTheOrderOfBeats() throws {
         let item = try example(kind: "sub2Regroup")
         let steps = WorkedExample.steps(for: item)

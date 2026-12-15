@@ -438,6 +438,8 @@ struct ProblemPanel: View {
     var walkBlocks: Int? = nil
     /// The numbers Bee has counted so far, each on the dot slot (or the block of the lit place) it landed on.
     var walkNumbers: [Int: Int] = [:]
+    /// The number counted last, which moves down to the big number when the answer takes its place; nil under Reduce Motion, where it fades instead.
+    var walkHand: HandOff? = nil
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -468,12 +470,15 @@ struct ProblemPanel: View {
         .paperCard()
     }
 
+    /// The skills whose walkthrough counts the blocks aloud, ones included.
+    private static let placeValueKinds: Set<String> = ["tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit"]
+
     /// One description of the dots for VoiceOver, instead of twenty separate elements.
     private var pictureDescription: String {
         let b = item.workspace.blocks
         if !b.isEmpty {
             // Asking for a place: VoiceOver must not read the answer aloud.
-            if ["tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit"].contains(item.kind) { return "A number shown as big flats, tall sticks and little dots" }
+            if Self.placeValueKinds.contains(item.kind) { return "A number shown as big flats, tall sticks and little dots" }
             func words(_ n: Int) -> String { n >= 100 ? "\(n / 100) hundreds, \(n / 10 % 10) tens and \(n % 10) ones" : "\(n / 10) tens and \(n % 10) ones" }
             if item.workspace.takeAway, let first = b.first { return "Start with " + words(first) }
             return b.map(words).joined(separator: ", then ")
@@ -491,7 +496,8 @@ struct ProblemPanel: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
             layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks, numbers: walkNumbers)
+                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
+                                     bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind))
                 }
             }
         } else if item.kindIsCompare {
@@ -500,7 +506,7 @@ struct ProblemPanel: View {
                 ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
                     TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { slot in
                         DotView(kind: index == 0 ? .filled : .blue, size: 18)
-                            .overlay { numeral(walkNumbers[(index == 0 ? 0 : item.workspace.groups[0]) + slot], size: 12) }
+                            .overlay { numeral(walkNumbers[(index == 0 ? 0 : item.workspace.groups[0]) + slot], slot: (index == 0 ? 0 : item.workspace.groups[0]) + slot, size: 12) }
                     }
                     .padding(4)
                     .opacity(litGroup(index) ? 1 : 0.3)
@@ -532,7 +538,7 @@ struct ProblemPanel: View {
         return ZStack {
             // Only the end-place dot slides or fades in, so the waiting dot beside it can fade out on its own.
             DotView(kind: waiting ? .empty : kind(slot), size: 36)
-                .overlay { numeral(walkNumbers[slot], size: 18) }
+                .overlay { numeral(walkNumbers[slot], slot: slot, size: 18) }
                 .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
             // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
             if waiting { DotView(kind: kind(slot), size: 36).offset(origin).transition(.opacity) }
@@ -550,10 +556,14 @@ struct ProblemPanel: View {
     }
 
     /// The number Bee said as this dot filled, kept on it.
-    @ViewBuilder private func numeral(_ n: Int?, size: CGFloat) -> some View {
+    @ViewBuilder private func numeral(_ n: Int?, slot: Int, size: CGFloat) -> some View {
         if let n {
+            // Fades out beside the answer that takes its place: the answer's matched position starts from this number, and a view removed with no
+            // transition is gone before the match can read where it was.
             Text(String(n)).roundedFont(size, .heavy).foregroundColor(Theme.ink).minimumScaleFactor(0.6).lineLimit(1)
                 .padding(.horizontal, 2).accessibilityHidden(true)
+                .handsDown(walkHand, slot: slot)
+                .transition(.opacity)
         }
     }
 
@@ -797,11 +807,16 @@ struct PlaceValueBlocks: View {
     var counted: Int? = nil
     /// In a walkthrough: the numbers Bee counted, on the blocks of the lit place by their order.
     var numbers: [Int: Int] = [:]
+    var hand: HandOff? = nil
+    /// The ones are drawn larger so the number Bee counts fits in them: only in the walkthroughs that count them, one size from the first step to the last.
+    var bigOnes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat) -> some View {
+    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, color: Color = Theme.ink) -> some View {
         Group {
             if highlight == p, let n = numbers[i] {
-                Text(String(n)).roundedFont(size, .heavy).foregroundColor(Theme.ink).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
+                Text(String(n)).roundedFont(size, .heavy).foregroundColor(color).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
+                    .handsDown(hand, slot: i)
+                    .transition(.opacity)
             }
         }
     }
@@ -811,8 +826,8 @@ struct PlaceValueBlocks: View {
     }
     private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
-    /// A little dot is drawn larger in a walkthrough, so the number Bee counts fits inside it.
-    private var oneSize: CGFloat { highlight == nil ? 10 : 15 }
+    /// 12 pt, not larger: with three digits the widest number (999) is then about 300 pt across, inside an iPhone SE's card.
+    private var oneSize: CGFloat { bigOnes ? 12 : 10 }
     private var hundreds: Int { number / 100 }
     private var tens: Int { number / 10 % 10 }
     private var ones: Int { number % 10 }
@@ -824,10 +839,10 @@ struct PlaceValueBlocks: View {
                     ForEach(0..<hundreds, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
-                            .overlay { blockNumber(.hundreds, i, size: 14) }
+                            .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
                             .opacity(softUntilCounted(.hundreds, i))
                     }
-                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
+                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
             HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
@@ -843,7 +858,7 @@ struct PlaceValueBlocks: View {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
                 ForEach(0..<ones, id: \.self) { i in
                     Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: oneSize, height: oneSize)
-                        .overlay { blockNumber(.ones, i, size: 11) }
+                        .overlay { blockNumber(.ones, i, size: 10) }
                         .opacity(softUntilCounted(.ones, i))
                 }
             }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * (oneSize + 3), alignment: .leading)
@@ -851,6 +866,19 @@ struct PlaceValueBlocks: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
+    }
+}
+
+/// Where the number counted last sits while it moves down to become the answer, matched to the big number by `handsDown`.
+struct HandOff {
+    var space: Namespace.ID
+    var slot: Int
+}
+
+extension View {
+    /// Ties this view's position to the big number that takes its place, when it is the number counted last.
+    @ViewBuilder func handsDown(_ hand: HandOff?, slot: Int) -> some View {
+        if let hand, hand.slot == slot { matchedGeometryEffect(id: "handDown", in: hand.space, properties: .position, anchor: .center) } else { self }
     }
 }
 

@@ -5,12 +5,18 @@ final class WalkthroughUITests: XCTestCase {
     var app: XCUIApplication!
 
     /// `rate` is the walkthrough's clock speed: 1 plays in real time (a test that looks at a moment of it), the default skips ahead to the end.
-    func launch(skill: String, rate: Int = 40, extra: [String] = []) {
+    func launch(skill: String, rate: Double = 40, seed: Int = 5, extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-walkrate", "\(rate)", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-walkrate", "\(rate)", "-uitest-seed", "\(seed)", "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
         app.launch()
         XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+    }
+
+    /// The big number under the picture, or nil while it is empty: it is hidden from VoiceOver (and so from the tests) until Bee has said a number.
+    func bigNumber() -> String? {
+        let number = app.staticTexts["walkRunning"]
+        return number.exists ? number.label : nil
     }
 
     var stepCount: Int {
@@ -19,19 +25,23 @@ final class WalkthroughUITests: XCTestCase {
         return n
     }
 
-    /// The caption of each step, read by playing from that step's dot and pausing on its first beat. Needs a real-time clock.
-    func captionsByStep() -> [String] {
-        (0..<stepCount).map { i in
-            app.buttons["walkStep-\(i)"].tap()
-            app.buttons["walkPause"].tap()
-            return app.staticTexts["walkCaption"].label
+    /// Every distinct caption the page shows while a walkthrough plays in real time, in order, until it ends on the child's turn. The caption follows
+    /// Bee's beat, so a step's later sentences are only seen by watching it.
+    func captionsSeen(timeout: TimeInterval = 150) -> [String] {
+        var seen: [String] = []
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end, !app.buttons["teachDone"].exists, !app.staticTexts["teachPrompt"].exists {
+            let now = app.staticTexts["walkCaption"].label
+            if now != seen.last, now != " " { seen.append(now) }
+            usleep(100_000)
         }
+        return seen
     }
 
     func testCountingPlaysOnItsOwnAndEndsOnMyTurn() {
         launch(skill: "count20")
         WalkWait.forTheEnd(app)
-        XCTAssertTrue(app.staticTexts["walkCaption"].label.hasPrefix("All counted."))
+        XCTAssertEqual(app.staticTexts["walkCaption"].label.prefix(9), "There are", "the last beat is the answer; \"All counted.\" came before it")
         XCTAssertGreaterThanOrEqual(stepCount, 3)
         XCTAssertFalse(app.staticTexts["equation"].exists, "the walkthrough is not the kid's own problem")
         XCTAssertEqual(app.buttons["teachDone"].label, "My turn")
@@ -51,10 +61,10 @@ final class WalkthroughUITests: XCTestCase {
 
     func testRegroupingExampleShowsTheTradeStepByStep() {
         launch(skill: "sub2r", rate: 1)
-        let captions = captionsByStep()
+        let captions = captionsSeen()
         XCTAssertGreaterThanOrEqual(captions.count, 4)
         XCTAssertTrue(captions.contains { $0.contains("Trade a ten for ten ones") }, captions.joined(separator: " | "))
-        XCTAssertTrue(captions.last!.contains("is left"))
+        XCTAssertTrue(captions.last!.contains("is left") || captions.last!.contains("are left"), captions.last!)
         XCTAssertFalse(captions.contains { $0.contains("worked out") }, "the old generic wording is gone")
     }
 
@@ -83,43 +93,66 @@ final class WalkthroughUITests: XCTestCase {
         XCTAssertTrue(first.hasPrefix("Start with"), first)
     }
 
-    /// The big number under the picture grows with Bee's count, one number to a beat, and holds where it is when paused. Real-time clock.
+    /// The big number under the picture grows with Bee's count, one number to a beat, and holds where it is when paused. The clock runs at a quarter speed because each label read takes about as long as a real-time beat, so a poll at full speed sometimes misses the 1.
     func testTheBigNumberCountsUpWithBeeAndHoldsWhenPaused() {
-        launch(skill: "count20", rate: 1)
+        launch(skill: "count20", rate: 0.25)
         var seen: [String] = []
-        let end = Date().addingTimeInterval(30)
+        let end = Date().addingTimeInterval(90)
         while Date() < end, seen.last != "4" {
-            let now = app.staticTexts["walkRunning"].label
-            if now != seen.last, now != " " { seen.append(now) }
+            if let now = bigNumber(), now != seen.last, now != " " { seen.append(now) }
             usleep(50_000)
         }
         XCTAssertEqual(seen, ["1", "2", "3", "4"], "one number to a beat, in order, none skipped")
         app.buttons["walkPause"].tap()
-        let held = app.staticTexts["walkRunning"].label
+        let held = bigNumber()
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertEqual(app.staticTexts["walkRunning"].label, held, "it holds while paused")
+        XCTAssertEqual(bigNumber(), held, "it holds while paused")
         app.buttons["walkPause"].tap()
         XCTAssertEqual(app.buttons["walkPause"].label, "Pause")
     }
 
-    /// A tens-and-ones number: paused in the middle of counting its tens, the big number is the count so far and the answer is not up yet.
+    /// A tens-and-ones number: paused in the middle of counting its tens, the big number and the caption are the count so far and the answer
+    /// is not up yet. The clock runs at a quarter speed, since a label read can take as long as a beat at full speed.
     func testPlaceValuePausedMidCountShowsTheCountSoFarNotTheResult() {
-        launch(skill: "place1", rate: 1)
+        launch(skill: "place1", rate: 0.25, seed: 4)
         var now = ""
-        let end = Date().addingTimeInterval(40)
+        let end = Date().addingTimeInterval(60)
         while Date() < end {
-            now = app.staticTexts["walkRunning"].label
+            now = bigNumber() ?? ""
             if now == "2" { break }
             usleep(50_000)
         }
         app.buttons["walkPause"].tap()
-        let held = app.staticTexts["walkRunning"].label
+        let held = bigNumber() ?? ""
         XCTAssertEqual(held, "2", "paused on the second number counted")
+        XCTAssertEqual(app.staticTexts["walkCaption"].label, "1, 2", "the caption is the count so far, not \"There are 7.\"")
         Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertEqual(app.staticTexts["walkRunning"].label, held)
+        XCTAssertEqual(bigNumber(), held)
         app.buttons["walkPause"].tap()
-        WalkWait.forTheEnd(app)
-        XCTAssertTrue(app.buttons["teachDone"].exists || app.staticTexts["teachPrompt"].exists, "Play carried on to the end")
+        let more = Date().addingTimeInterval(30)
+        while Date() < more, bigNumber() != "3" { usleep(50_000) }
+        XCTAssertEqual(bigNumber(), "3", "Play carried on counting")
+    }
+
+    /// 79: seven tens, then nine ones counted the same way. Bee names the kind, counts it, then says how many; the caption is that line, then the
+    /// numbers so far, and the big number counts up with her and is the answer only at "There are N."
+    func testPlaceValueCountsTheTensThenTheOnes() {
+        launch(skill: "place1", rate: 0.5, seed: 4)
+        var captions: [String] = [], running: [String] = []
+        let end = Date().addingTimeInterval(240)
+        while Date() < end, !(captions.last ?? "").hasPrefix("There are 9") {
+            let c = app.staticTexts["walkCaption"].label
+            if c != captions.last, c != " " { captions.append(c) }
+            if let r = bigNumber(), r != running.last, r != " " { running.append(r) }
+            usleep(60_000)
+        }
+        let tens = captions.firstIndex(of: "There are 7.") ?? -1, onesLine = captions.firstIndex(of: "The little dots are ones.") ?? -1
+        XCTAssertGreaterThan(tens, 0, captions.joined(separator: " | "))
+        XCTAssertGreaterThan(onesLine, tens, "the ones come after the tens")
+        XCTAssertTrue(captions[..<tens].contains { $0.hasPrefix("1, 2") }, "the tens are counted before \"There are 7.\": \(captions)")
+        XCTAssertTrue(captions[onesLine...].contains { $0.hasPrefix("1, 2") }, "the ones are counted the same way: \(captions)")
+        XCTAssertFalse(captions[..<tens].contains { $0.contains("There are") }, "no answer is given before the count")
+        XCTAssertEqual(running.last, "9")
     }
 
     func testEveryWalkthroughControlIsABigTarget() {

@@ -40,10 +40,17 @@ public struct WalkBeat: Equatable {
     /// The numbers Bee has counted so far, each on the dot slot it landed on (a place's blocks and a group's dots count from their own first
     /// slot), kept until the next count begins. The number that became the answer is no longer here.
     public let numbers: [Int: Int]
-    /// The result shown big under the picture, which grows with the count and is set only when Bee says it; nil until then.
+    /// The place the `numbers` were counted on, when they are blocks of a place; nil for dots. A picture that lights another place shows none of them.
+    public let numbersPlace: WalkPlace?
+    /// The big number under the picture: it grows with the count and shows each step's value from its first line, except a result Bee says
+    /// later in the step, which is set when she says it.
     public let running: String?
     /// The last counted number moves down to become `running` on this beat.
     public let handedDown: Bool
+    /// The slot of the number counted last while it is still in its dot, which is the one that moves down; nil once it has.
+    public let leadSlot: Int?
+    /// What the caption reads on this beat: the line Bee is saying, or the numbers she has counted so far in this count.
+    public let caption: String
     public var end: Double { start + duration }
 }
 
@@ -80,6 +87,9 @@ public struct WalkTimeline: Equatable {
         var numbers: [Int: Int] = [:]
         var running: String?
         var handedDown = false
+        var numbersPlace: WalkPlace?
+        var runNumbers: [Int] = []
+        var stepCaption = ""
         // The last number counted and where it sits, until it becomes the answer.
         var lastCounted: (slot: Int, number: Int)?
         if let slideStep = steps.firstIndex(where: { if case .slide? = $0.event { return true } else { return false } }), case .slide(let r)? = steps[slideStep].event { pending = r }
@@ -97,9 +107,16 @@ public struct WalkTimeline: Equatable {
             }
             let start = cursor + gap
             let duration = kind == .silent ? pace.count : (playback?.seconds ?? estimate(sentence))
+            let caption: String
+            switch kind {
+            case .line: caption = sentence
+            case .count: caption = runNumbers.map(String.init).joined(separator: ", ")
+            case .silent: caption = beats.last.flatMap { $0.step == step ? $0.caption : nil } ?? stepCaption
+            }
             beats.append(WalkBeat(kind: kind, step: step, start: start, duration: duration, sentence: sentence, files: playback?.files ?? [],
                                   highlight: highlight, marked: marked, crossed: crossed, slide: slide, pendingSlide: pending, blocks: blocks,
-                                  numbers: numbers, running: running, handedDown: handedDown))
+                                  numbers: numbers, numbersPlace: numbersPlace, running: running, handedDown: handedDown, leadSlot: lastCounted?.slot,
+                                  caption: caption))
             cursor = start + duration
             handedDown = false
         }
@@ -107,23 +124,32 @@ public struct WalkTimeline: Equatable {
         var previousHighlight: WalkHighlight?
         for (i, step) in steps.enumerated() {
             let before = beats.count
-            // The step's own result waits for the beat where Bee says it, and the last number counted moves down to become it.
-            // A number just counted stays up while the next step begins, until its answer is set.
-            if lastCounted == nil { running = nil }
-            if case .place = step.highlight, step.highlight != previousHighlight { numbers = [:] }
+            stepCaption = step.caption
+            if case .place = step.highlight, step.highlight != previousHighlight { numbers = [:]; numbersPlace = nil }
             previousHighlight = step.highlight
+            let sentences = SpeechText.sentences(step.spoken)
+            // A result Bee says in this step waits for her words: the last number counted, the ten the slide makes, or the number her closing
+            // sentence states. Any other value is up from the step's first beat, and the last number counted moves down to become a result.
+            var slides = false
+            if case .slide? = step.event { slides = true }
+            let counted = step.counting.map { String($0.numbers.upperBound) }
+            let waits: Bool = {
+                guard let r = step.running else { return false }
+                if slides || r == counted || r == lastCounted.map({ String($0.number) }) { return true }
+                return sentences.count > 1 && (sentences.last.map { $0.split(whereSeparator: { !$0.isNumber }).contains { $0 == r[...] } } ?? false)
+            }()
             func settle() {
                 running = step.running
                 if let last = lastCounted, running == String(last.number) { numbers[last.slot] = nil; handedDown = true; lastCounted = nil }
             }
+            if waits { if case .place = step.highlight, lastCounted == nil { running = nil } } else if step.running != nil { settle() }
             func lines() {
-                let sentences = SpeechText.sentences(step.spoken)
                 let endsOnLine = step.event == nil && (step.counting == nil || (step.counting?.after ?? 0) < sentences.count)
                 if step.counting?.after == 0 { counts() }
                 for (j, sentence) in sentences.enumerated() {
                     var slide: Range<Int>?
                     if j == 0, case .slide(let r)? = step.event { slide = r }
-                    if endsOnLine && j == sentences.count - 1 { settle() }
+                    if waits && endsOnLine && j == sentences.count - 1 { settle() }
                     add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide)
                     if step.counting?.after == j + 1 || (j == sentences.count - 1 && (step.counting?.after ?? 0) > j + 1) { counts() }
                 }
@@ -133,6 +159,8 @@ public struct WalkTimeline: Equatable {
                 guard let c = step.counting else { return }
                 // A count that continues the row or the group before it keeps those numbers; any other starts with none.
                 if !((c.style == .trail && c.trailFrom < c.firstSlot) || (c.style == .said && c.firstSlot > 0)) { numbers = [:] }
+                if case .place(let p) = step.highlight, c.style == .said { numbersPlace = p } else { numbersPlace = nil }
+                runNumbers = []
                 for (k, n) in c.numbers.enumerated() {
                     let slot = c.firstSlot + k
                     var highlight = step.highlight
@@ -142,6 +170,7 @@ public struct WalkTimeline: Equatable {
                     case .said: break
                     }
                     numbers[slot] = n
+                    runNumbers.append(n)
                     lastCounted = (slot, n)
                     running = String(n)
                     var blocks: Int?
@@ -153,15 +182,14 @@ public struct WalkTimeline: Equatable {
             if case .crossOff(let count)? = step.event {
                 for k in 1...max(1, count) {
                     crossed = k
-                    if k == max(1, count) { settle() }
                     add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight)
                 }
             } else if case .slide? = step.event {
                 // The result is set once the dots have arrived, a beat after the slide starts.
-                settle()
+                if waits { settle() }
                 add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight)
             }
-            if beats.count == before { settle(); add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
+            if beats.count == before { if waits { settle() }; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
         }
         return WalkTimeline(beats: beats, stepCount: steps.count)
     }
