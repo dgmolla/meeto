@@ -141,6 +141,13 @@ struct WalkthroughView: View {
         guard let faded, faded.answered < faded.questions.count, player.state == .finished, player.through == firstFaded + faded.answered else { return nil }
         return faded.questions[faded.answered]
     }
+    private var shownBeat: WalkBeat? { player.beat == nil ? nil : player.timeline.shown(at: player.beat) }
+    private var running: String? { shownBeat?.running }
+    /// The answer has taken the place of the last number counted, on this step's beats from there on (so it does not move again).
+    private var runningMoves: Bool {
+        guard let beat = player.beat, let shown = shownBeat else { return false }
+        return player.timeline.beats[...beat].contains { $0.step == shown.step && $0.handedDown }
+    }
     private var finishedAll: Bool { player.state == .finished && player.through >= steps.count && asking == nil }
 
     var body: some View {
@@ -158,15 +165,19 @@ struct WalkthroughView: View {
                             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.honey))
                             .accessibilityIdentifier("teachLine")
                     }
-                    Text(step.caption).roundedFont(24, .heavy).multilineTextAlignment(.center)
+                    Text(step.caption.isEmpty ? " " : step.caption).roundedFont(24, .heavy).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("walkCaption")
-                    Text(step.running ?? " ").roundedFont(40, .heavy).foregroundColor(Theme.greenEdge)
+                    // The big number grows with Bee's count and is set only as she says it; the last number counted moves down to become it.
+                    Text(running ?? " ").roundedFont(40, .heavy).foregroundColor(Theme.greenEdge)
                         .minimumScaleFactor(0.6).lineLimit(1)
+                        .id("\(running ?? "")\(runningMoves)")
+                        .transition(runningMoves ? (reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)) : .opacity)
                         .accessibilityIdentifier("walkRunning")
-                        .accessibilityHidden(step.running == nil)
+                        .accessibilityHidden(running == nil)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 6)
+                .animation(reduceMotion ? Motion.fade : Motion.move, value: "\(running ?? "")\(runningMoves)")
             }
             Spacer(minLength: 0)
             Spacer(minLength: 0)
@@ -186,12 +197,12 @@ struct WalkthroughView: View {
     }
 
     private var picture: some View {
-        // Before the first beat starts nothing is lit, counted or crossed off yet; only the spots still to be filled are already known.
+        // Before the first beat starts nothing is counted, crossed off or slid yet; only the first step's highlight and the spots still to fill are known.
         let shown = player.timeline.shown(at: player.beat)
         let b = player.beat == nil ? nil : shown
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: asking?.highlight ?? b?.highlight ?? steps[0].highlight,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
-                            walkPending: shown?.pendingSlide, walkBlocks: b?.blocks)
+                            walkPending: shown?.pendingSlide, walkBlocks: b?.blocks, walkNumbers: b?.numbers ?? [:])
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.

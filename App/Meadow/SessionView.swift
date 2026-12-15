@@ -436,6 +436,8 @@ struct ProblemPanel: View {
     var walkPending: Range<Int>? = nil
     /// How many blocks of the lit place Bee has counted so far.
     var walkBlocks: Int? = nil
+    /// The numbers Bee has counted so far, each on the dot slot (or the block of the lit place) it landed on.
+    var walkNumbers: [Int: Int] = [:]
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -489,15 +491,16 @@ struct ProblemPanel: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
             layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks)
+                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks, numbers: walkNumbers)
                 }
             }
         } else if item.kindIsCompare {
             // Two groups, each in its own ten frame, side by side so the kid can compare them.
             HStack(alignment: .top, spacing: 12) {
                 ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
-                    TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { _ in
+                    TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { slot in
                         DotView(kind: index == 0 ? .filled : .blue, size: 18)
+                            .overlay { numeral(walkNumbers[(index == 0 ? 0 : item.workspace.groups[0]) + slot], size: 12) }
                     }
                     .padding(4)
                     .opacity(litGroup(index) ? 1 : 0.3)
@@ -529,6 +532,7 @@ struct ProblemPanel: View {
         return ZStack {
             // Only the end-place dot slides or fades in, so the waiting dot beside it can fade out on its own.
             DotView(kind: waiting ? .empty : kind(slot), size: 36)
+                .overlay { numeral(walkNumbers[slot], size: 18) }
                 .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
             // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
             if waiting { DotView(kind: kind(slot), size: 36).offset(origin).transition(.opacity) }
@@ -543,6 +547,14 @@ struct ProblemPanel: View {
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
             .opacity(litSlot(slot) ? 1 : 0.28)
             .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
+    }
+
+    /// The number Bee said as this dot filled, kept on it.
+    @ViewBuilder private func numeral(_ n: Int?, size: CGFloat) -> some View {
+        if let n {
+            Text(String(n)).roundedFont(size, .heavy).foregroundColor(Theme.ink).minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.horizontal, 2).accessibilityHidden(true)
+        }
     }
 
     // MARK: Walkthrough highlighting
@@ -586,7 +598,8 @@ struct ProblemPanel: View {
             return item.kindIsCompare ? .blue : .tapped
         }
         if item.type == .workspaceTap {
-            if case .dots(let r)? = walk { return r.contains(slot) ? .tapped : .empty }
+            // A walkthrough fills a dot only as Bee counts it (`walkMarked` above); a highlight only lights it.
+            if walk != nil { return .empty }
             return tapped.contains(slot) ? .tapped : .empty
         }
         if slot < item.workspace.filled { return .filled }
@@ -782,13 +795,24 @@ struct PlaceValueBlocks: View {
     var highlight: WalkPlace? = nil
     /// In a walkthrough: how many blocks of the lit place Bee has counted so far; the rest of that place stays soft until she counts them.
     var counted: Int? = nil
+    /// In a walkthrough: the numbers Bee counted, on the blocks of the lit place by their order.
+    var numbers: [Int: Int] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat) -> some View {
+        Group {
+            if highlight == p, let n = numbers[i] {
+                Text(String(n)).roundedFont(size, .heavy).foregroundColor(Theme.ink).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
+            }
+        }
+    }
     private func softUntilCounted(_ p: WalkPlace, _ i: Int) -> Double {
         guard highlight == p, let counted else { return 1 }
         return i < counted ? 1 : 0.3
     }
     private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
+    /// A little dot is drawn larger in a walkthrough, so the number Bee counts fits inside it.
+    private var oneSize: CGFloat { highlight == nil ? 10 : 15 }
     private var hundreds: Int { number / 100 }
     private var tens: Int { number / 10 % 10 }
     private var ones: Int { number % 10 }
@@ -800,6 +824,7 @@ struct PlaceValueBlocks: View {
                     ForEach(0..<hundreds, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
+                            .overlay { blockNumber(.hundreds, i, size: 14) }
                             .opacity(softUntilCounted(.hundreds, i))
                     }
                 }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
@@ -809,17 +834,19 @@ struct PlaceValueBlocks: View {
                 ForEach(0..<tens, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
                         .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
+                        .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
                         .opacity(softUntilCounted(.tens, i))
                 }
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             // Ones in rows of five, like every other dot picture.
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
                 ForEach(0..<ones, id: \.self) { i in
-                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 10, height: 10)
+                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: oneSize, height: oneSize)
+                        .overlay { blockNumber(.ones, i, size: 11) }
                         .opacity(softUntilCounted(.ones, i))
                 }
-            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * 13, alignment: .leading)
+            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * (oneSize + 3), alignment: .leading)
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
         .padding(8)

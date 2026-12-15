@@ -83,6 +83,45 @@ final class WalkthroughUITests: XCTestCase {
         XCTAssertTrue(first.hasPrefix("Start with"), first)
     }
 
+    /// The big number under the picture grows with Bee's count, one number to a beat, and holds where it is when paused. Real-time clock.
+    func testTheBigNumberCountsUpWithBeeAndHoldsWhenPaused() {
+        launch(skill: "count20", rate: 1)
+        var seen: [String] = []
+        let end = Date().addingTimeInterval(30)
+        while Date() < end, seen.last != "4" {
+            let now = app.staticTexts["walkRunning"].label
+            if now != seen.last, now != " " { seen.append(now) }
+            usleep(50_000)
+        }
+        XCTAssertEqual(seen, ["1", "2", "3", "4"], "one number to a beat, in order, none skipped")
+        app.buttons["walkPause"].tap()
+        let held = app.staticTexts["walkRunning"].label
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(app.staticTexts["walkRunning"].label, held, "it holds while paused")
+        app.buttons["walkPause"].tap()
+        XCTAssertEqual(app.buttons["walkPause"].label, "Pause")
+    }
+
+    /// A tens-and-ones number: paused in the middle of counting its tens, the big number is the count so far and the answer is not up yet.
+    func testPlaceValuePausedMidCountShowsTheCountSoFarNotTheResult() {
+        launch(skill: "place1", rate: 1)
+        var now = ""
+        let end = Date().addingTimeInterval(40)
+        while Date() < end {
+            now = app.staticTexts["walkRunning"].label
+            if now == "2" { break }
+            usleep(50_000)
+        }
+        app.buttons["walkPause"].tap()
+        let held = app.staticTexts["walkRunning"].label
+        XCTAssertEqual(held, "2", "paused on the second number counted")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(app.staticTexts["walkRunning"].label, held)
+        app.buttons["walkPause"].tap()
+        WalkWait.forTheEnd(app)
+        XCTAssertTrue(app.buttons["teachDone"].exists || app.staticTexts["teachPrompt"].exists, "Play carried on to the end")
+    }
+
     func testEveryWalkthroughControlIsABigTarget() {
         launch(skill: "add10")
         for id in ["walkReplay", "walkPause", "walkStep-0", "walkStep-1"] {

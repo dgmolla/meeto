@@ -37,6 +37,13 @@ public struct WalkBeat: Equatable {
     public let pendingSlide: Range<Int>?
     /// How many blocks of the lit place Bee has counted so far, or nil when the place is lit whole.
     public let blocks: Int?
+    /// The numbers Bee has counted so far, each on the dot slot it landed on (a place's blocks and a group's dots count from their own first
+    /// slot), kept until the next count begins. The number that became the answer is no longer here.
+    public let numbers: [Int: Int]
+    /// The result shown big under the picture, which grows with the count and is set only when Bee says it; nil until then.
+    public let running: String?
+    /// The last counted number moves down to become `running` on this beat.
+    public let handedDown: Bool
     public var end: Double { start + duration }
 }
 
@@ -70,6 +77,11 @@ public struct WalkTimeline: Equatable {
         var crossed = 0
         // The dots that slide stay out of their spots until the slide's step.
         var pending: Range<Int>?
+        var numbers: [Int: Int] = [:]
+        var running: String?
+        var handedDown = false
+        // The last number counted and where it sits, until it becomes the answer.
+        var lastCounted: (slot: Int, number: Int)?
         if let slideStep = steps.firstIndex(where: { if case .slide? = $0.event { return true } else { return false } }), case .slide(let r)? = steps[slideStep].event { pending = r }
 
         func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil, blocks: Int? = nil) {
@@ -86,18 +98,32 @@ public struct WalkTimeline: Equatable {
             let start = cursor + gap
             let duration = kind == .silent ? pace.count : (playback?.seconds ?? estimate(sentence))
             beats.append(WalkBeat(kind: kind, step: step, start: start, duration: duration, sentence: sentence, files: playback?.files ?? [],
-                                  highlight: highlight, marked: marked, crossed: crossed, slide: slide, pendingSlide: pending, blocks: blocks))
+                                  highlight: highlight, marked: marked, crossed: crossed, slide: slide, pendingSlide: pending, blocks: blocks,
+                                  numbers: numbers, running: running, handedDown: handedDown))
             cursor = start + duration
+            handedDown = false
         }
 
+        var previousHighlight: WalkHighlight?
         for (i, step) in steps.enumerated() {
             let before = beats.count
+            // The step's own result waits for the beat where Bee says it, and the last number counted moves down to become it.
+            // A number just counted stays up while the next step begins, until its answer is set.
+            if lastCounted == nil { running = nil }
+            if case .place = step.highlight, step.highlight != previousHighlight { numbers = [:] }
+            previousHighlight = step.highlight
+            func settle() {
+                running = step.running
+                if let last = lastCounted, running == String(last.number) { numbers[last.slot] = nil; handedDown = true; lastCounted = nil }
+            }
             func lines() {
                 let sentences = SpeechText.sentences(step.spoken)
+                let endsOnLine = step.event == nil && (step.counting == nil || (step.counting?.after ?? 0) < sentences.count)
                 if step.counting?.after == 0 { counts() }
                 for (j, sentence) in sentences.enumerated() {
                     var slide: Range<Int>?
                     if j == 0, case .slide(let r)? = step.event { slide = r }
+                    if endsOnLine && j == sentences.count - 1 { settle() }
                     add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide)
                     if step.counting?.after == j + 1 || (j == sentences.count - 1 && (step.counting?.after ?? 0) > j + 1) { counts() }
                 }
@@ -105,6 +131,8 @@ public struct WalkTimeline: Equatable {
             }
             func counts() {
                 guard let c = step.counting else { return }
+                // A count that continues the row or the group before it keeps those numbers; any other starts with none.
+                if !((c.style == .trail && c.trailFrom < c.firstSlot) || (c.style == .said && c.firstSlot > 0)) { numbers = [:] }
                 for (k, n) in c.numbers.enumerated() {
                     let slot = c.firstSlot + k
                     var highlight = step.highlight
@@ -113,6 +141,9 @@ public struct WalkTimeline: Equatable {
                     case .light: highlight = .dots(0..<(slot + 1))
                     case .said: break
                     }
+                    numbers[slot] = n
+                    lastCounted = (slot, n)
+                    running = String(n)
                     var blocks: Int?
                     if case .place = step.highlight, c.style == .said { blocks = k + 1 }
                     add(.count, step: i, sentence: String(n), playback: clips.playback(forNumber: n, ending: c.ends && n == c.numbers.upperBound), highlight: highlight, blocks: blocks)
@@ -120,9 +151,17 @@ public struct WalkTimeline: Equatable {
             }
             lines()
             if case .crossOff(let count)? = step.event {
-                for k in 1...max(1, count) { crossed = k; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
+                for k in 1...max(1, count) {
+                    crossed = k
+                    if k == max(1, count) { settle() }
+                    add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight)
+                }
+            } else if case .slide? = step.event {
+                // The result is set once the dots have arrived, a beat after the slide starts.
+                settle()
+                add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight)
             }
-            if beats.count == before { add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
+            if beats.count == before { settle(); add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
         }
         return WalkTimeline(beats: beats, stepCount: steps.count)
     }

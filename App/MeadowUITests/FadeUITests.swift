@@ -103,6 +103,14 @@ final class FadeUITests: XCTestCase {
             // A second tap while Bee talks is ignored: it must not answer the next question or crash the page.
             app.buttons["teachChoice-\(1 - tile)"].tap()
             XCTAssertTrue(prompt.exists, "a tap during the hold changes nothing")
+            // Pause in the middle of Bee's line: the page holds on the question, and Play has her say it again and then plays the step.
+            let pause = app.buttons["walkPause"]
+            pause.tap()
+            XCTAssertEqual(pause.label, "Play")
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertTrue(prompt.exists && app.staticTexts["teachLine"].exists, "the hold stays up while it is paused")
+            pause.tap()
+            XCTAssertEqual(pause.label, "Pause")
             XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 15), "then the step plays")
             XCTAssertFalse(app.buttons["teachChoice-\(tile)"].exists, "a slipped step is shown worked, not asked again")
         }

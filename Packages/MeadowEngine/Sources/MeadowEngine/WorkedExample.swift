@@ -105,7 +105,7 @@ public enum WorkedExample {
         // so the step has no line of its own to speak.
         while start < n {
             let end = min(start + 5, n)
-            out.append(WalkStep(caption: start == 0 ? "Keep going along the first row, a dot at a time." : "Keep going into the next row.", spoken: "", highlight: .dots(0..<end),
+            out.append(WalkStep(caption: "", spoken: "", highlight: .dots(0..<end),
                                 counting: WalkCounting(numbers: (start + 1)...end, firstSlot: start, style: .trail, ends: end == n)))
             start = end
         }
@@ -121,7 +121,7 @@ public enum WorkedExample {
             WalkStep(caption: "This group has \(g[0]).", highlight: .group(0), running: "\(g[0])",
                      counting: WalkCounting(numbers: 1...g[0], style: .said, after: 0)),
             WalkStep(caption: "This group has \(g[1]).", highlight: .group(1), running: "\(g[1])",
-                     counting: WalkCounting(numbers: 1...g[1], style: .said, after: 0)),
+                     counting: WalkCounting(numbers: 1...g[1], firstSlot: g[0], style: .said, after: 0)),
             WalkStep(caption: "\(answer) is \(more ? "more" : "less") than \(g[0] == answer ? g[1] : g[0]).", highlight: .group(g[0] == answer ? 0 : 1), running: "\(answer)")
         ]
     }

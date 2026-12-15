@@ -145,6 +145,69 @@ final class WalkTimelineTests: XCTestCase {
         XCTAssertEqual(timeline.shown(at: slideBeat - 1)?.pendingSlide, a..<10)
     }
 
+    /// F29, the captain's number trail: each counted number sits in its dot and stays, the big number counts up with Bee, and the last
+    /// number moves down to become the answer only when she says it.
+    func testCountingSevenKeepsEachNumberInItsDotAndHandsTheLastDownAsTheAnswer() throws {
+        let item = try example(kind: "countObjects") { $0.target == 7 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        XCTAssertEqual(beats[0].numbers, [:])
+        XCTAssertNil(beats[0].running)
+        XCTAssertEqual(beats[1].numbers, [0: 1])
+        XCTAssertEqual(beats[3].numbers, [0: 1, 1: 2, 2: 3])
+        XCTAssertEqual(beats.dropFirst().prefix(7).map(\.running), ["1", "2", "3", "4", "5", "6", "7"])
+        // The numbers stay while Bee says "All counted.", and the answer is not set before "There are 7."
+        XCTAssertEqual(beats[8].numbers, [0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7])
+        XCTAssertEqual(beats[8].running, "7")
+        XCTAssertFalse(beats[8].handedDown)
+        // On "There are 7." the 7 leaves its dot to become the answer.
+        XCTAssertEqual(beats[9].numbers, [0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6])
+        XCTAssertEqual(beats[9].running, "7")
+        XCTAssertTrue(beats[9].handedDown)
+    }
+
+    func testCountingTenContinuesTheTrailOnTheSecondRow() throws {
+        let item = try example(kind: "countObjects") { $0.target == 10 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        let sixth = try XCTUnwrap(beats.first { $0.sentence == "6" })
+        XCTAssertEqual(sixth.numbers, [0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6])
+        XCTAssertEqual(sixth.marked, 0..<6)
+    }
+
+    func testPlaceValueCountsTheTensOnTheirBlocksAndSetsTheResultOnlyWhenBeeSaysIt() throws {
+        let item = try example(kind: "tensDigit") { ($0.workspace.blocks.first ?? 0) / 10 % 10 == 3 }
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        let tensKind = try XCTUnwrap(beats.first { $0.sentence == "The tall sticks are tens." })
+        XCTAssertNil(tensKind.running)
+        let counts = beats.filter { $0.kind == .count && $0.highlight == .place(.tens) }
+        XCTAssertEqual(counts.map(\.running), ["1", "2", "3"])
+        XCTAssertEqual(counts.last?.numbers, [0: 1, 1: 2, 2: 3])
+        let there = try XCTUnwrap(beats.first { $0.sentence == "There are 3." })
+        XCTAssertEqual(there.running, "3")
+        XCTAssertTrue(there.handedDown)
+        let onesKind = try XCTUnwrap(beats.first { $0.sentence == "The little dots are ones." })
+        XCTAssertEqual(onesKind.numbers, [:])
+        XCTAssertNil(onesKind.running)
+    }
+
+    func testMakingTenSetsTenOnlyAfterTheDotsHaveSlid() throws {
+        let item = try example(kind: "addMakeTen")
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        let slideAt = try XCTUnwrap(beats.firstIndex { $0.slide != nil })
+        XCTAssertNotEqual(beats[slideAt].running, "10")
+        XCTAssertEqual(beats[slideAt + 1].running, "10")
+        XCTAssertEqual(beats[slideAt + 1].kind, .silent)
+    }
+
+    func testComparingNumbersEachGroupsDotsFromItsOwnFirstSlot() throws {
+        let item = try example(kind: "compareMore")
+        let g = item.workspace.groups
+        let beats = WalkTimeline.make(steps: WorkedExample.steps(for: item), clips: clips, pace: pace).beats
+        let last = try XCTUnwrap(beats.last { $0.step == 1 && $0.kind == .count })
+        XCTAssertEqual(last.numbers[0], 1)
+        XCTAssertEqual(last.numbers[g[0]], 1)
+        XCTAssertEqual(last.numbers[g[0] + g[1] - 1], g[1])
+    }
+
     func testPaceNeverChangesTheOrderOfBeats() throws {
         let item = try example(kind: "sub2Regroup")
         let steps = WorkedExample.steps(for: item)
