@@ -20,6 +20,7 @@ These come from the captain and the product docs. They win over generic design a
 - A wrong answer is honey (warm yellow), never red. No loss language, no locks, no grey-out.
 - The engine grades answers. The tutor never chats freely with a child.
 - The line Bee answers a wrong tile on a step with, in practice or the teach step, is one a person read: a slip line with its `reviewed` mark in `slip-lines.json`, or a fallback named in `FixedLines.fallbackReaders`. A fallback with no such record was taken for unread although the captain had read it; the engine's step and teach sweeps now fail on an answer line with no reader. The worked step that a third same-slip tap or Help opens plays the worked example's own words, which those sweeps do not check.
+- A slip line that names a place (the tens, the hundreds) carries `place` in `slip-lines.json`, so it is said only for a slip that happened there: a kind-wide line naming the tens told a child who kept a hundred to look at the tens.
 - Every tap target is at least 44 pt. Dynamic Type has caps, so layouts must survive the largest allowed size. Every control has a VoiceOver label. Motion respects Reduce Motion.
 - A 44 pt target needs its frame inside the button's label (with `contentShape`): a `.frame(minHeight: 44)` after the button only spaces the layout, and the target stays as tall as its text.
 - Give that label frame `minWidth: 44` as well as `minHeight: 44`: text also shrinks at the smallest text size, where a short word such as Back is under 44 pt wide.
