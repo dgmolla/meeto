@@ -219,28 +219,32 @@ final class FadeTests: XCTestCase {
 
     /// The plan's rule that Bee answers every wrong tap with a line a person reviewed, on the faded steps of every skill's teach step.
     /// A missed step is shown worked and the child goes on, so each seed misses every step with a different wrong tile, slowly or with no time to look.
+    /// A missed example never moves the level on, so the sweep starts a shaky skill at each level: started new, it only ever met the last step,
+    /// and a near-miss tile on the tens step of a sum with a new ten, which gets the teach fallback, was never tapped.
     func testBeeAnswersEveryWrongTileOnAFadedStepWithALineAPersonRead() throws {
         let read = StepTests.readLines()
         var unread: [String: String] = [:]
         var missed = 0
         for skill in try SkillGraph.loadBundled().skills {
-            for seed in UInt64(0)..<24 {
-                let clock = Clock()
-                let s = try teachSession(skill.id, seed: seed, clock: clock)
-                var examples = 0
-                while s.phase == .teach, let example = s.teach, examples < 8 {
-                    examples += 1
-                    while s.teachAnswered < example.questions.count {
-                        let q = example.questions[s.teachAnswered]
-                        let wrongs = q.choices.indices.filter { $0 != q.correctChoice }
-                        guard !wrongs.isEmpty else { try s.submitTeachStep(q.correctChoice); continue }
-                        let tile = wrongs[Int(seed / 2) % wrongs.count]
-                        if seed % 2 == 0 { clock.advance(10) }
-                        guard case .missed(let turn) = try s.submitTeachStep(tile) else { return XCTFail("a wrong tile on \(example.item.equation) was taken as right") }
-                        missed += 1
-                        if let line = StepTests.unreadLine(turn, read: read) { unread[line] = "\(skill.id) teach, \(example.item.equation), \(q.kind), tile \(q.choices[tile])" }
+            for level in 0...SessionConfig().maxFadeLevel {
+                for seed in UInt64(0)..<24 {
+                    let clock = Clock()
+                    let s = try teachSession(skill.id, seed: seed, shakyAt: level, clock: clock)
+                    var examples = 0
+                    while s.phase == .teach, let example = s.teach, examples < 8 {
+                        examples += 1
+                        while s.teachAnswered < example.questions.count {
+                            let q = example.questions[s.teachAnswered]
+                            let wrongs = q.choices.indices.filter { $0 != q.correctChoice }
+                            guard !wrongs.isEmpty else { try s.submitTeachStep(q.correctChoice); continue }
+                            let tile = wrongs[Int(seed / 2) % wrongs.count]
+                            if seed % 2 == 0 { clock.advance(10) }
+                            guard case .missed(let turn) = try s.submitTeachStep(tile) else { return XCTFail("a wrong tile on \(example.item.equation) was taken as right") }
+                            missed += 1
+                            if let line = StepTests.unreadLine(turn, read: read) { unread[line] = "\(skill.id) teach, \(example.item.equation), \(q.kind), tile \(q.choices[tile])" }
+                        }
+                        try s.finishTeachExample()
                     }
-                    try s.finishTeachExample()
                 }
             }
         }
