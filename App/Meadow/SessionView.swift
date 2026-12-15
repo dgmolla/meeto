@@ -514,12 +514,13 @@ struct ProblemPanel: View {
     private var isTap: Bool { item.type == .workspaceTap }
 
     /// Where a sliding dot starts, relative to the spot it fills: the next free cell of the frame after the dots already there, so before the
-    /// slide all of the second group is drawn. A frame is 111.5 pt tall with its gap and a row 45.5 pt; a cell is 44 pt plus 4 pt of spacing.
+    /// slide all of the second group is drawn.
     private func slideOrigin(_ slot: Int) -> CGSize {
         guard let range = walkPending ?? walkSlide, range.contains(slot) else { return .zero }
-        func y(_ s: Int) -> CGFloat { CGFloat(s / 10) * 111.5 + CGFloat(s % 10 / 5) * 45.5 }
-        let v = item.workspace.total + (slot - range.lowerBound)
-        return CGSize(width: CGFloat(v % 5 - slot % 5) * 48, height: y(v) - y(slot))
+        let cell = CGSize(width: 44, height: 44)
+        let from = TenFrames<EmptyView>.origin(ofSlot: item.workspace.total + (slot - range.lowerBound), cell: cell)
+        let to = TenFrames<EmptyView>.origin(ofSlot: slot, cell: cell)
+        return CGSize(width: from.x - to.x, height: from.y - to.y)
     }
 
     private func slotView(_ slot: Int) -> some View {
@@ -528,8 +529,10 @@ struct ProblemPanel: View {
         return ZStack {
             DotView(kind: waiting ? .empty : kind(slot), size: 36)
             // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
-            if waiting { DotView(kind: kind(slot), size: 36).offset(origin).zIndex(1) }
+            if waiting { DotView(kind: kind(slot), size: 36).offset(origin).transition(.opacity) }
         }
+            // With Reduce Motion the waiting dot fades out as the dot at its end place fades in, with no travel.
+            .animation(reduceMotion ? Motion.fade : nil, value: waiting)
             .frame(width: 44, height: 44)   // buttons.md > a hit region of at least 44x44 pt
             .contentShape(Rectangle())
             .onTapGesture { if interactive { onTap(slot) } }
