@@ -527,7 +527,9 @@ struct ProblemPanel: View {
         let waiting = walkPending?.contains(slot) == true
         let origin = slideOrigin(slot)
         return ZStack {
+            // Only the end-place dot slides or fades in, so the waiting dot beside it can fade out on its own.
             DotView(kind: waiting ? .empty : kind(slot), size: 36)
+                .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
             // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
             if waiting { DotView(kind: kind(slot), size: 36).offset(origin).transition(.opacity) }
         }
@@ -541,7 +543,6 @@ struct ProblemPanel: View {
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
             .opacity(litSlot(slot) ? 1 : 0.28)
             .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
-            .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
     }
 
     // MARK: Walkthrough highlighting
