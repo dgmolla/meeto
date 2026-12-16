@@ -248,7 +248,7 @@ final class WalkTimelineTests: XCTestCase {
             let timeline = WalkTimeline.make(steps: steps, clips: clips, pace: pace)
             var checked = 0
             for i in 1..<steps.count where steps[i].highlight == steps[i - 1].highlight {
-                if case .place = steps[i].highlight, let before = timeline.beats(ofStep: i - 1).last?.running {
+                if case .place = steps[i].highlight, let before = steps[i - 1].running {
                     checked += 1
                     XCTAssertEqual(timeline.beats(ofStep: i).first?.running, before, "\(kind) step \(i) keeps \(before)")
                 }
