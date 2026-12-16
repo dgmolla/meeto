@@ -25,18 +25,24 @@ final class WalkthroughUITests: XCTestCase {
         return n
     }
 
-    /// Every distinct caption the page shows while a walkthrough plays in real time, in order, until it ends on the child's turn. The caption follows
-    /// Bee's beat, so a step's later sentences are only seen by watching it.
-    func captionsSeen(timeout: TimeInterval = 150) -> [String] {
-        var seen: [String] = []
+    /// Every distinct reading of something on the page while a walkthrough plays, in order, until it ends on the child's turn.
+    func seen(timeout: TimeInterval, _ read: () -> String?) -> [String] {
+        var out: [String] = []
         let end = Date().addingTimeInterval(timeout)
         while Date() < end, !app.buttons["teachDone"].exists, !app.staticTexts["teachPrompt"].exists {
-            let now = app.staticTexts["walkCaption"].label
-            if now != seen.last, now != " " { seen.append(now) }
-            usleep(100_000)
+            if let now = read(), now != out.last, now != " " { out.append(now) }
+            usleep(50_000)
         }
-        return seen
+        return out
     }
+
+    /// Every distinct caption the page shows while a walkthrough plays in real time, in order. The caption follows Bee's beat, so a step's later
+    /// sentences are only seen by watching it.
+    func captionsSeen(timeout: TimeInterval = 150) -> [String] { seen(timeout: timeout) { app.staticTexts["walkCaption"].label } }
+
+    /// Every distinct reading of the blocks' picture (VoiceOver's value for it). The clock runs at a quarter speed, since a cross-off lasts a fraction
+    /// of a second and a poll at full speed misses some.
+    func blocksSeen(timeout: TimeInterval = 400) -> [String] { seen(timeout: timeout) { app.otherElements["walkBlocks"].value as? String } }
 
     func testCountingPlaysOnItsOwnAndEndsOnMyTurn() {
         launch(skill: "count20")
@@ -68,20 +74,9 @@ final class WalkthroughUITests: XCTestCase {
         XCTAssertFalse(captions.contains { $0.contains("worked out") }, "the old generic wording is gone")
     }
 
-    /// Every distinct reading of the blocks' picture (VoiceOver's value for it) while the walkthrough plays, until it ends on the child's turn.
-    func blocksSeen(timeout: TimeInterval = 150) -> [String] {
-        var seen: [String] = []
-        let end = Date().addingTimeInterval(timeout)
-        while Date() < end, !app.buttons["teachDone"].exists, !app.staticTexts["teachPrompt"].exists {
-            if let now = app.otherElements["walkBlocks"].value as? String, now != seen.last { seen.append(now) }
-            usleep(60_000)
-        }
-        return seen
-    }
-
     /// MDW-210 piece 2: ten ones join into a new ten as Bee says to trade, and the new ten sits in the tens, marked as new, for the steps after.
     func testAddingWithANewTenJoinsTheOnesAndTheTenMovesToTheTens() {
-        launch(skill: "add2r", rate: 1)
+        launch(skill: "add2r", rate: 0.25)
         let seen = blocksSeen()
         guard let way = seen.firstIndex(where: { $0.contains("a new ten on the way") }) else { return XCTFail(seen.joined(separator: " | ")) }
         let made = seen.firstIndex { $0.contains("1 new ten made") && !$0.contains("on the way") }
@@ -93,7 +88,7 @@ final class WalkthroughUITests: XCTestCase {
 
     /// A ten breaks into ten ones as Bee says to trade, and the ones that are taken away are crossed off one at a time, never all at once.
     func testTakingAwayWithATradeBreaksATenThenCrossesTheOnesOffOneAtATime() {
-        launch(skill: "sub2r", rate: 1)
+        launch(skill: "sub2r", rate: 0.25)
         let seen = blocksSeen()
         guard let way = seen.firstIndex(where: { $0.contains("ten new ones on the way") }) else { return XCTFail(seen.joined(separator: " | ")) }
         XCTAssertTrue(seen[(way + 1)...].contains { $0.contains("10 new ones made") && !$0.contains("on the way") }, seen.joined(separator: " | "))

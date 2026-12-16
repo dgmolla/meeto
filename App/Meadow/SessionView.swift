@@ -871,7 +871,7 @@ struct PlaceValueBlocks: View {
         if dimmed { return 0.3 }
         return highlight == nil || highlight == p || alsoLit.contains(p) ? 1 : 0.3
     }
-    /// A block is crossed off (soft with a line through it) when it is among the last of its place that were taken away.
+    /// A block is crossed off (soft, with an × on it) when it is among the last of its place that were taken away.
     private func isCrossed(_ p: WalkPlace, _ i: Int, of count: Int) -> Bool { i >= count - (crossed[p] ?? 0) }
     private func isFresh(_ p: WalkPlace, _ i: Int, of count: Int) -> Bool { i >= count - (fresh[p] ?? 0) }
     private func edge(_ p: WalkPlace, _ i: Int, of count: Int) -> some View {
@@ -905,7 +905,12 @@ struct PlaceValueBlocks: View {
             Group {
                 switch t.shape {
                 case .tens:
-                    HStack(alignment: .bottom, spacing: 3) { ForEach(0..<t.count, id: \.self) { _ in stick(new: true) } }
+                    // Ten new sticks in two rows of five, so they stay inside the width of the hundreds' column.
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(stride(from: 0, to: t.count, by: 5)), id: \.self) { row in
+                            HStack(alignment: .bottom, spacing: 3) { ForEach(row..<min(row + 5, t.count), id: \.self) { _ in stick(new: true) } }
+                        }
+                    }
                         .modifier(Joined(id: "new-tens", space: newBlock, on: t.count == 1))
                 case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: true))
                 case .ones:
@@ -943,14 +948,20 @@ struct PlaceValueBlocks: View {
                 }
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
-            HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
-                ForEach(0..<tens, id: \.self) { i in
-                    stick(new: isFresh(.tens, i, of: tens))
-                        .modifier(Joined(id: "new-tens", space: newBlock, on: i == tens - 1 && (fresh[.tens] ?? 0) == 1))
-                        .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
-                        .overlay { edge(.tens, i, of: tens) }
-                        .opacity(fade(.tens, i, of: tens))
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+            // Rows of nine: a take-away that trades a hundred for ten tens holds up to 18 sticks, and nine across is the widest row that still fits
+            // an iPhone SE's card beside the hundreds and the ones.
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(stride(from: 0, to: tens, by: 9)), id: \.self) { row in
+                    HStack(alignment: .bottom, spacing: 3) {
+                        ForEach(row..<min(row + 9, tens), id: \.self) { i in
+                            stick(new: isFresh(.tens, i, of: tens))
+                                .modifier(Joined(id: "new-tens", space: newBlock, on: i == tens - 1 && (fresh[.tens] ?? 0) == 1))
+                                .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
+                                .overlay { edge(.tens, i, of: tens) }
+                                .opacity(fade(.tens, i, of: tens))
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                        }
+                    }
                 }
                 transitView(in: .tens)
             }

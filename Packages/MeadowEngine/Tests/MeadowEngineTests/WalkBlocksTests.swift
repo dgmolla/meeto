@@ -28,7 +28,7 @@ extension WalkTimelineTests {
         XCTAssertEqual(made.counts[0].tens, 4)
         XCTAssertEqual(made.counts[0].ones, 2)
         XCTAssertEqual(made.transit, .init(shape: .ones, count: 10, area: .tens))
-        // 352 - 127 trades a ten only; 305 - 168 trades a hundred for ten tens, then a ten for ten ones.
+        // 305 - 168 trades a hundred for ten tens, then a ten for ten ones.
         let hundred = WalkTrade(direction: .breakUp, from: .hundreds, to: .tens)
         let both = WalkBlocks.layout(numbers: [305], trades: [WalkTradeProgress(trade: hundred, stage: .moved), WalkTradeProgress(trade: tenBreak, stage: .moved)])
         XCTAssertEqual([both.counts[0].hundreds, both.counts[0].tens, both.counts[0].ones], [2, 9, 15])
@@ -151,5 +151,31 @@ extension WalkTimelineTests {
         XCTAssertEqual(layout.spoken(crossed: [.ones: 7]), "3 hundreds, 4 tens and 12 ones, 10 new ones made, 7 ones crossed off")
         let moving = WalkBlocks.layout(numbers: [352], trades: [WalkTradeProgress(trade: tenBreak, stage: .made)])
         XCTAssertEqual(moving.spoken(), "3 hundreds, 4 tens and 2 ones, with ten new ones on the way")
+    }
+
+    /// The step check plays one step of an example: the trades of the steps before it are already done, so the ones Bee crosses off are there.
+    func testAStepPlayedAloneStartsWithTheTradesBeforeItDone() throws {
+        let item = try example(kind: "sub2Regroup")
+        let all = WorkedExample.steps(for: item)
+        let onesStep = try XCTUnwrap(all.firstIndex { $0.blocks?.crossOff ?? 0 > 0 })
+        let timeline = WalkTimeline.make(steps: [all[onesStep]], clips: pieced(), pace: pace)
+        XCTAssertEqual(timeline.initial.trades.map(\.stage), [.moved])
+        XCTAssertEqual(timeline.beats[0].picture.trades.map(\.stage), [.moved])
+        let ones = item.operands[0] % 10 + 10
+        let layout = WalkBlocks.layout(numbers: item.workspace.blocks, trades: timeline.initial.trades)
+        XCTAssertEqual(layout.counts[0].ones, ones, "the ten ones Bee says are there to cross off")
+        // A step that starts the example has nothing before it.
+        XCTAssertEqual(WalkTimeline.make(steps: all, clips: clips, pace: pace).initial, .rest)
+    }
+
+    /// The child's own step is drawn as the steps before it left the blocks, not as the last beat played.
+    func testSettledBeforeAStepIsWhatTheStepsBeforeItLeft() throws {
+        let item = try example(kind: "add2Regroup")
+        let steps = WorkedExample.steps(for: item)
+        let timeline = WalkTimeline.make(steps: steps, clips: clips, pace: pace)
+        let tradeStep = try XCTUnwrap(steps.firstIndex { $0.blocks?.trade != nil })
+        XCTAssertEqual(timeline.settled(before: tradeStep).trades, [])
+        XCTAssertEqual(timeline.settled(before: tradeStep + 1).trades.map(\.stage), [.moved])
+        XCTAssertNil(timeline.settled(before: tradeStep + 1).trading, "the places the trade lit are not lit for a step after it")
     }
 }

@@ -62,6 +62,8 @@ public struct WalkBeat: Equatable {
 public struct WalkTimeline: Equatable {
     public let beats: [WalkBeat]
     public let stepCount: Int
+    /// The blocks before any beat: the trades the first step's earlier steps made, none for a whole example.
+    public let initial: WalkPicture
     public var duration: Double { beats.last?.end ?? 0 }
 
     /// The beat whose picture is on screen: the one last started, or the first before any has. Everything the picture shows (what is lit, filled,
@@ -70,7 +72,7 @@ public struct WalkTimeline: Equatable {
 
     /// The blocks' picture as the steps before this one left them: what the page shows before this step's first beat has started.
     public func settled(before step: Int) -> WalkPicture {
-        guard let i = beats.lastIndex(where: { $0.step < step }) else { return .rest }
+        guard let i = beats.lastIndex(where: { $0.step < step }) else { return initial }
         var picture = beats[i].cues.last?.picture ?? beats[i].picture
         picture.group = nil; picture.focusNew = false; picture.trading = nil
         return picture
@@ -107,6 +109,8 @@ public struct WalkTimeline: Equatable {
 
         // The blocks' picture as the beat before ended; a new step starts with every number lit and nothing new singled out.
         var picture = WalkPicture.rest
+        picture.trades = (steps.first?.blocks?.prior ?? []).map { WalkTradeProgress(trade: $0, stage: .moved) }
+        let initial = picture
 
         func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil, blocks: Int? = nil,
                  blockStep: WalkBlockStep? = nil, tradeHere: Bool = false) {
@@ -214,7 +218,7 @@ public struct WalkTimeline: Equatable {
             }
             if beats.count == before { if waits { settle() }; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
         }
-        return WalkTimeline(beats: beats, stepCount: steps.count)
+        return WalkTimeline(beats: beats, stepCount: steps.count, initial: initial)
     }
 
     /// What the blocks do while Bee says this sentence: the trade moves, each number she says lights its own blocks, the new ten is lit as she says it,

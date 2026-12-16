@@ -22,8 +22,12 @@ public struct WalkBlockStep: Equatable, Codable {
     public let focus: [WalkFocus]
     /// How many blocks of the lit place are crossed off as Bee says take away.
     public let crossOff: Int
+    /// The trades the steps before this one made. A timeline that starts at this step (the step check plays one step of an example) begins with them done.
+    public let prior: [WalkTrade]
 
-    public init(trade: WalkTrade? = nil, focus: [WalkFocus] = [], crossOff: Int = 0) { self.trade = trade; self.focus = focus; self.crossOff = crossOff }
+    public init(trade: WalkTrade? = nil, focus: [WalkFocus] = [], crossOff: Int = 0, prior: [WalkTrade] = []) {
+        self.trade = trade; self.focus = focus; self.crossOff = crossOff; self.prior = prior
+    }
 }
 
 /// How far a trade has got. Before `made` the blocks are as they were.

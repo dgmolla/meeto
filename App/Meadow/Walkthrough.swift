@@ -239,8 +239,12 @@ struct WalkthroughView: View {
         var numbers = b?.numbers ?? [:], blocks = b?.blocks
         // Numbers stay on the place they were counted on: the child's own step lights another place, and it shows none of them.
         if case .place(let place) = lit, let counted = b?.numbersPlace, counted != place { numbers = [:]; blocks = nil }
-        // Before a play's first beat the blocks are as the steps before it left them.
-        let blocksNow = player.picture ?? player.timeline.settled(before: player.fromStep)
+        // The blocks are as the steps before the one about to play (or being asked) left them while no beat of it has started: the child's own step,
+        // a slip line, and the lead-in of a play. Otherwise they are the beat's own picture.
+        let blocksNow: WalkPicture
+        if let faded, asking != nil { blocksNow = player.timeline.settled(before: firstFaded + faded.answered) }
+        else if player.leading || player.beat == nil { blocksNow = player.timeline.settled(before: player.fromStep) }
+        else { blocksNow = player.picture ?? player.timeline.initial }
         let hand = b?.leadSlot.flatMap { reduceMotion ? nil : HandOff(space: handDown, slot: $0) }
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: lit,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
