@@ -168,7 +168,7 @@ extension WalkTimelineTests {
         XCTAssertEqual(WalkTimeline.make(steps: all, clips: clips, pace: pace).initial, .rest)
     }
 
-    /// The child's own step is drawn as the steps before it left the blocks, not as the last beat played.
+    /// `settled(before:)` is the blocks as the steps before a step left them, with nothing lit for it.
     func testSettledBeforeAStepIsWhatTheStepsBeforeItLeft() throws {
         let item = try example(kind: "add2Regroup")
         let steps = WorkedExample.steps(for: item)

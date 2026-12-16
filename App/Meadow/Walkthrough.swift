@@ -59,13 +59,17 @@ final class WalkPlayer: ObservableObject {
         guard let b = current else { return nil }
         return cue > 0 && cue <= b.cues.count ? b.cues[cue - 1].picture : b.picture
     }
-    /// The first step of the play now or last started: what the page shows before its first beat starts.
-    private(set) var fromStep = 0
+    /// The blocks as the play's first beat starts, with no trade or number lit yet: what the page shows during the lead-in.
+    var leadPicture: WalkPicture {
+        var picture = timeline.beats.indices.contains(from) ? timeline.beats[from].picture : timeline.initial
+        picture.group = nil; picture.focusNew = false; picture.trading = nil
+        return picture
+    }
 
     /// Plays the beats of these steps, after `lead` seconds. Whatever was playing is cut off.
     func play(steps: Range<Int>, lead: Double = 0) {
         let indices = timeline.beats.indices.filter { steps.contains(timeline.beats[$0].step) }
-        through = steps.upperBound; fromStep = steps.lowerBound
+        through = steps.upperBound
         guard let first = indices.first, let last = indices.last else { cancel(); leading = false; state = .finished; return }
         run(from: first, to: last + 1, lead: lead)
     }
@@ -239,11 +243,11 @@ struct WalkthroughView: View {
         var numbers = b?.numbers ?? [:], blocks = b?.blocks
         // Numbers stay on the place they were counted on: the child's own step lights another place, and it shows none of them.
         if case .place(let place) = lit, let counted = b?.numbersPlace, counted != place { numbers = [:]; blocks = nil }
-        // The blocks are as the steps before the one about to play (or being asked) left them while no beat of it has started: the child's own step,
-        // a slip line, and the lead-in of a play. Otherwise they are the beat's own picture.
+        // Until the play's first beat starts, the blocks are as that beat starts (a wrong pick has moved the answered count on, and a resume restarts the
+        // paused beat); while the child is asked their own step they are as the steps before it left them. Otherwise they are the beat's own picture.
         let blocksNow: WalkPicture
-        if let faded, asking != nil { blocksNow = player.timeline.settled(before: firstFaded + faded.answered) }
-        else if player.leading || player.beat == nil { blocksNow = player.timeline.settled(before: player.fromStep) }
+        if player.leading { blocksNow = player.leadPicture }
+        else if let faded, asking != nil { blocksNow = player.timeline.settled(before: firstFaded + faded.answered) }
         else { blocksNow = player.picture ?? player.timeline.initial }
         let hand = b?.leadSlot.flatMap { reduceMotion ? nil : HandOff(space: handDown, slot: $0) }
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: lit,
