@@ -182,7 +182,7 @@ If a later version adds anything that leaves the device, this table and `site/pr
 
 ## Screenshots plan
 
-The set is already made and lives in this folder, with one exception: `ipad-5.png` shows the kid page without its Reports card (the open defect MDW-79), so retake iPad frame 5 after that fix and before upload. See [README.md](README.md) for the frames, the capture steps and the compose script.
+The set is already made and lives in this folder. See [README.md](README.md) for the frames, the capture steps and the compose script.
 
 | Device | Files | Size |
 | --- | --- | --- |
