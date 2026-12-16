@@ -41,6 +41,10 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.tap()
         field.typeText(name)
+        // typeText can return before the app has taken in every key: on a busy iPhone SE at the largest text size the field
+        // still read "Maria Gu" as Save was tapped, and that tap saved nothing.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", name), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 5), .completed, "the field holds \(name) before Save")
         app.buttons["saveProfile"].tap()
         XCTAssertTrue(app.buttons["family-open-\(name)"].waitForExistence(timeout: 3), "\(name) was added")
     }
