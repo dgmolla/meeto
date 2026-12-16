@@ -114,6 +114,38 @@ public struct SpokenClips: Equatable {
         return Playback(files: entries.map(\.file), seconds: entries.map(\.seconds).reduce(0, +) + Self.pieceGap * Double(entries.count - 1))
     }
 
+    /// When each part of a sentence with numbers is said, in seconds from the sentence's start, stretched to `duration` (the beat's own length).
+    /// Said from its pieces the times are the manifest's; a sentence said whole has no word times, so each part gets its share of the clip by an
+    /// estimated length (a number about as long as 1.5 words), which nobody has measured.
+    public struct PartTime: Equatable { public let part: SpeechText.Part; public let start: Double; public let end: Double }
+    public func partTimes(of sentence: String, duration: Double) -> [PartTime]? {
+        guard let parts = SpeechText.parts(sentence) else { return nil }
+        let k = Self.key(sentence)
+        // The manifest's own length of each piece, when the sentence is said from its pieces.
+        var lengths: [Double]? = nil
+        if clips[k] == nil, sentences[k] == nil {
+            lengths = parts.compactMap { part -> Double? in
+                switch part {
+                case .words(let text): return clips[text]?.seconds
+                case .number(let n, let ending): return (ending ? numbers.ending : numbers.still)[String(n)]?.seconds
+                }
+            }
+            if lengths?.count != parts.count { lengths = nil }
+        }
+        let pieced = lengths != nil
+        let lengths2 = lengths ?? parts.map { if case .words(let t) = $0 { return Double(t.split(separator: " ").count) } else { return 1.5 } }
+        let gap = pieced ? Self.pieceGap : 0
+        let total = lengths2.reduce(0, +) + gap * Double(lengths2.count - 1)
+        let scale = pieced || total == 0 ? 1 : duration / total
+        var at = 0.0, out: [PartTime] = []
+        for (part, length) in zip(parts, lengths2) {
+            let end = at + length * scale
+            out.append(PartTime(part: part, start: at, end: end))
+            at = end + gap
+        }
+        return out
+    }
+
     /// The clip of one counted number: still while more numbers follow, ending on the last.
     public func playback(forNumber n: Int, ending: Bool) -> Playback? {
         guard let e = (ending ? numbers.ending : numbers.still)[String(n)] else { return nil }

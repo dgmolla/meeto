@@ -51,6 +51,9 @@ public struct WalkBeat: Equatable {
     public let leadSlot: Int?
     /// What the caption reads on this beat: the line Bee is saying, or the numbers she has counted so far in this count.
     public let caption: String
+    /// The blocks as this beat starts (trades so far, blocks crossed off, the number lit), and the changes a moment into the beat as Bee says its words.
+    public let picture: WalkPicture
+    public let cues: [WalkCue]
     public var end: Double { start + duration }
 }
 
@@ -64,6 +67,14 @@ public struct WalkTimeline: Equatable {
     /// The beat whose picture is on screen: the one last started, or the first before any has. Everything the picture shows (what is lit, filled,
     /// crossed off, still to slide) comes from this one beat, never partly from the first.
     public func shown(at beat: Int?) -> WalkBeat? { beats.isEmpty ? nil : beats[min(max(beat ?? 0, 0), beats.count - 1)] }
+
+    /// The blocks' picture as the steps before this one left them: what the page shows before this step's first beat has started.
+    public func settled(before step: Int) -> WalkPicture {
+        guard let i = beats.lastIndex(where: { $0.step < step }) else { return .rest }
+        var picture = beats[i].cues.last?.picture ?? beats[i].picture
+        picture.group = nil; picture.focusNew = false; picture.trading = nil
+        return picture
+    }
 
     public func beats(ofStep step: Int) -> [WalkBeat] { beats.filter { $0.step == step } }
     public func firstBeat(ofStep step: Int) -> Int? { beats.firstIndex { $0.step == step } }
@@ -94,7 +105,11 @@ public struct WalkTimeline: Equatable {
         var lastCounted: (slot: Int, number: Int)?
         if let slideStep = steps.firstIndex(where: { if case .slide? = $0.event { return true } else { return false } }), case .slide(let r)? = steps[slideStep].event { pending = r }
 
-        func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil, blocks: Int? = nil) {
+        // The blocks' picture as the beat before ended; a new step starts with every number lit and nothing new singled out.
+        var picture = WalkPicture.rest
+
+        func add(_ kind: WalkBeat.Kind, step: Int, sentence: String, playback: SpokenClips.Playback?, highlight: WalkHighlight, slide: Range<Int>? = nil, blocks: Int? = nil,
+                 blockStep: WalkBlockStep? = nil, tradeHere: Bool = false) {
             if slide != nil { pending = nil }
             var gap = 0.0
             if let last = beats.last {
@@ -113,10 +128,12 @@ public struct WalkTimeline: Equatable {
             case .count: caption = runNumbers.map(String.init).joined(separator: ", ")
             case .silent: caption = beats.last.flatMap { $0.step == step ? $0.caption : nil } ?? stepCaption
             }
+            let began = picture
+            let cues = kind == .line ? blockCues(sentence: sentence, duration: duration, highlight: highlight, step: blockStep, tradeHere: tradeHere, picture: &picture, clips: clips) : []
             beats.append(WalkBeat(kind: kind, step: step, start: start, duration: duration, sentence: sentence, files: playback?.files ?? [],
                                   highlight: highlight, marked: marked, crossed: crossed, slide: slide, pendingSlide: pending, blocks: blocks,
                                   numbers: numbers, numbersPlace: numbersPlace, running: running, handedDown: handedDown, leadSlot: lastCounted?.slot,
-                                  caption: caption))
+                                  caption: caption, picture: began, cues: cues))
             cursor = start + duration
             handedDown = false
         }
@@ -128,6 +145,7 @@ public struct WalkTimeline: Equatable {
             let litNewPlace = step.highlight != previousHighlight
             if case .place = step.highlight, litNewPlace { numbers = [:]; numbersPlace = nil }
             previousHighlight = step.highlight
+            picture.group = nil; picture.focusNew = false; picture.trading = step.blocks?.trade
             let sentences = SpeechText.sentences(step.spoken)
             // A result Bee says in this step waits for her words: the last number counted, the ten the slide makes, or the number her closing
             // sentence states. Any other value is up from the step's first beat, and the last number counted moves down to become a result.
@@ -149,11 +167,13 @@ public struct WalkTimeline: Equatable {
             func lines() {
                 let endsOnLine = step.event == nil && (step.counting == nil || (step.counting?.after ?? 0) < sentences.count)
                 if step.counting?.after == 0 { counts() }
+                // The trade happens on the sentence that says it (the one that begins "Trade"), or the last one.
+                let tradeSentence = sentences.firstIndex { $0.hasPrefix("Trade") } ?? sentences.count - 1
                 for (j, sentence) in sentences.enumerated() {
                     var slide: Range<Int>?
                     if j == 0, case .slide(let r)? = step.event { slide = r }
                     if waits && endsOnLine && j == sentences.count - 1 { settle() }
-                    add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide)
+                    add(.line, step: i, sentence: sentence, playback: clips.playback(for: sentence), highlight: step.highlight, slide: slide, blockStep: step.blocks, tradeHere: j == tradeSentence)
                     if step.counting?.after == j + 1 || (j == sentences.count - 1 && (step.counting?.after ?? 0) > j + 1) { counts() }
                 }
                 if sentences.isEmpty, (step.counting?.after ?? 0) > 0 { counts() }
@@ -195,5 +215,45 @@ public struct WalkTimeline: Equatable {
             if beats.count == before { if waits { settle() }; add(.silent, step: i, sentence: "", playback: nil, highlight: step.highlight) }
         }
         return WalkTimeline(beats: beats, stepCount: steps.count)
+    }
+
+    /// What the blocks do while Bee says this sentence: the trade moves, each number she says lights its own blocks, the new ten is lit as she says it,
+    /// and the blocks to take away are crossed off one at a time from "take away" to the number after it. Updates `picture` to how the sentence leaves it.
+    private static func blockCues(sentence: String, duration: Double, highlight: WalkHighlight, step: WalkBlockStep?, tradeHere: Bool, picture: inout WalkPicture,
+                                  clips: SpokenClips) -> [WalkCue] {
+        guard let step else { return [] }
+        var cues: [(Double, (inout WalkPicture) -> Void)] = []
+        if tradeHere, let trade = step.trade {
+            cues.append((duration * 0.35, { $0.trades.append(WalkTradeProgress(trade: trade, stage: .made)) }))
+            cues.append((duration * 0.75, { $0.trades[$0.trades.count - 1].stage = .moved }))
+        }
+        if let times = clips.partTimes(of: sentence, duration: duration) {
+            var numberIndex = 0
+            for (i, time) in times.enumerated() {
+                switch time.part {
+                case .number:
+                    let focus = numberIndex < step.focus.count ? step.focus[numberIndex] : .all
+                    numberIndex += 1
+                    if !step.focus.isEmpty { cues.append((time.start, { if case .number(let n) = focus { $0.group = n } else { $0.group = nil }; $0.focusNew = false })) }
+                case .words(let text):
+                    if !step.focus.isEmpty, text.contains("new ten") || text.contains("new hundred") { cues.append((time.start, { $0.focusNew = true; $0.group = nil })) }
+                    // "take away" before a number crosses off from the words to the end of that number; the step's own opening words do not.
+                    if step.crossOff > 0, i > 0, text.contains("take away"), case .place(let place) = highlight {
+                        let span = (times[min(i + 1, times.count - 1)].end - time.start)
+                        for k in 0..<step.crossOff {
+                            cues.append((time.start + span * Double(k) / Double(step.crossOff), { $0.crossed[place] = k + 1 }))
+                        }
+                    }
+                }
+            }
+        } else if step.crossOff > 0, case .place(let place) = highlight {
+            cues.append((duration * 0.5, { $0.crossed[place] = step.crossOff }))
+        }
+        var out: [WalkCue] = []
+        for (offset, change) in cues.sorted(by: { $0.0 < $1.0 }) {
+            change(&picture)
+            out.append(WalkCue(offset: offset, picture: picture))
+        }
+        return out
     }
 }

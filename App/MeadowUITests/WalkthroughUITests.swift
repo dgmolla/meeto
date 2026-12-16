@@ -68,6 +68,40 @@ final class WalkthroughUITests: XCTestCase {
         XCTAssertFalse(captions.contains { $0.contains("worked out") }, "the old generic wording is gone")
     }
 
+    /// Every distinct reading of the blocks' picture (VoiceOver's value for it) while the walkthrough plays, until it ends on the child's turn.
+    func blocksSeen(timeout: TimeInterval = 150) -> [String] {
+        var seen: [String] = []
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end, !app.buttons["teachDone"].exists, !app.staticTexts["teachPrompt"].exists {
+            if let now = app.otherElements["walkBlocks"].value as? String, now != seen.last { seen.append(now) }
+            usleep(60_000)
+        }
+        return seen
+    }
+
+    /// MDW-210 piece 2: ten ones join into a new ten as Bee says to trade, and the new ten sits in the tens, marked as new, for the steps after.
+    func testAddingWithANewTenJoinsTheOnesAndTheTenMovesToTheTens() {
+        launch(skill: "add2r", rate: 1)
+        let seen = blocksSeen()
+        guard let way = seen.firstIndex(where: { $0.contains("a new ten on the way") }) else { return XCTFail(seen.joined(separator: " | ")) }
+        let made = seen.firstIndex { $0.contains("1 new ten made") && !$0.contains("on the way") }
+        XCTAssertNotNil(made, seen.joined(separator: " | "))
+        XCTAssertGreaterThan(made ?? 0, way, "the stick is made before it sits in the tens")
+        XCTAssertFalse(seen[..<way].contains { $0.contains("new ten") }, "nothing is new before the trade")
+        XCTAssertTrue(seen.last!.contains("1 new ten made"), "the new ten stays for the steps after: \(seen.last!)")
+    }
+
+    /// A ten breaks into ten ones as Bee says to trade, and the ones that are taken away are crossed off one at a time, never all at once.
+    func testTakingAwayWithATradeBreaksATenThenCrossesTheOnesOffOneAtATime() {
+        launch(skill: "sub2r", rate: 1)
+        let seen = blocksSeen()
+        guard let way = seen.firstIndex(where: { $0.contains("ten new ones on the way") }) else { return XCTFail(seen.joined(separator: " | ")) }
+        XCTAssertTrue(seen[(way + 1)...].contains { $0.contains("10 new ones made") && !$0.contains("on the way") }, seen.joined(separator: " | "))
+        let crossed = seen.compactMap { $0.components(separatedBy: ", ").first { $0.hasSuffix("ones crossed off") || $0 == "1 one crossed off" } }
+        XCTAssertGreaterThanOrEqual(crossed.count, 2, "more than one ones block is crossed, one at a time: \(seen.joined(separator: " | "))")
+        XCTAssertTrue(crossed[0].hasPrefix("1 one"), crossed.joined(separator: ", "))
+    }
+
     func testPauseHoldsThePageAndPlayCarriesOn() {
         launch(skill: "count20", rate: 1)
         let pause = app.buttons["walkPause"]

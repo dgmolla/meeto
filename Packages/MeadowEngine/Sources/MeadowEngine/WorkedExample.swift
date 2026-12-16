@@ -66,10 +66,13 @@ public struct WalkStep: Equatable, Codable {
     public let counting: WalkCounting?
     /// What moves on this step.
     public let event: WalkEvent?
+    /// A place-by-place step's trade, the numbers it names and the blocks it crosses off.
+    public let blocks: WalkBlockStep?
 
-    public init(caption: String, spoken: String? = nil, highlight: WalkHighlight, running: String? = nil, counting: WalkCounting? = nil, event: WalkEvent? = nil) {
+    public init(caption: String, spoken: String? = nil, highlight: WalkHighlight, running: String? = nil, counting: WalkCounting? = nil, event: WalkEvent? = nil,
+                blocks: WalkBlockStep? = nil) {
         self.caption = caption; self.spoken = spoken ?? caption; self.highlight = highlight; self.running = running
-        self.counting = counting; self.event = event
+        self.counting = counting; self.event = event; self.blocks = blocks
     }
 }
 
@@ -187,7 +190,27 @@ public enum WorkedExample {
 
     /// Adding or taking away place by place, with the trades: the step check's own list, so the two never disagree.
     private static func byPlace(_ ex: Item) -> [WalkStep] {
-        StepList.steps(for: ex).map { WalkStep(caption: $0.caption, highlight: $0.highlight, running: String($0.answer)) }
+        let adds = ex.kind.hasPrefix("add"), subtrahend = ex.operands.count > 1 ? ex.operands[1] : 0
+        let places: [WalkPlace] = [.ones, .tens, .hundreds]
+        // A two-digit take-away keeps its tens in the 10s digit and has no hundreds.
+        func digit(_ n: Int, _ place: WalkPlace) -> Int { place == .ones ? n % 10 : (place == .tens ? n / 10 % 10 : n / 100) }
+        return StepList.steps(for: ex).map { q in
+            var block: WalkBlockStep?
+            switch q.kind {
+            case .newTen: block = WalkBlockStep(trade: WalkTrade(direction: .join, from: .ones, to: .tens))
+            case .newHundred: block = WalkBlockStep(trade: WalkTrade(direction: .join, from: .tens, to: .hundreds))
+            case .tradeTen: block = WalkBlockStep(trade: WalkTrade(direction: .breakUp, from: .tens, to: .ones))
+            case .tradeHundred:
+                // Trading a hundred for ten tens when the tens are short, or before the ones need the ten: the tens receive it either way.
+                block = WalkBlockStep(trade: WalkTrade(direction: .breakUp, from: .hundreds, to: .tens))
+            case .ones, .tens, .hundreds:
+                if case .place(let p) = q.highlight, places.contains(p) {
+                    block = adds ? WalkBlockStep(focus: [.number(0), .number(1)]) : WalkBlockStep(crossOff: digit(subtrahend, p))
+                }
+            case .total: break
+            }
+            return WalkStep(caption: q.caption, highlight: q.highlight, running: String(q.answer), blocks: block)
+        }
     }
 
     private static func fallback(_ ex: Item) -> [WalkStep] {
