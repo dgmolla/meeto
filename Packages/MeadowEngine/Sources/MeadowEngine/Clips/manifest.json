@@ -875,26 +875,6 @@
    "clone": 1,
    "recipe": "cb2a506c335246177c62"
   },
-  "Keep going along the first row, a dot at a time.": {
-   "file": "7da8ff948ed6.m4a",
-   "seconds": 4.26,
-   "take": 0,
-   "tempo": 0.96,
-   "wpm": 140,
-   "seed": 100,
-   "clone": 1,
-   "recipe": "6dcd186c37e0c3421714"
-  },
-  "Keep going into the next row.": {
-   "file": "116641318755.m4a",
-   "seconds": 2.3,
-   "take": 0,
-   "tempo": 1.0,
-   "wpm": 131,
-   "seed": 100,
-   "clone": 1,
-   "recipe": "7280fd97a43b53e940f4"
-  },
   "Let's look at the objects together.": {
    "file": "2e101bd2885c.m4a",
    "seconds": 2.44,

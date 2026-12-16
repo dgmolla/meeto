@@ -12,7 +12,7 @@ final class QuestionClarityUITests: XCTestCase {
         var guardCount = 0
         while !app.staticTexts["equation"].exists && guardCount < 12 {
             guardCount += 1
-            if app.buttons["walkNext"].waitForExistence(timeout: 3) { app.buttons["walkNext"].tap() }
+            if app.buttons["walkPause"].waitForExistence(timeout: 3) && !app.buttons["teachDone"].exists { WalkWait.forTheEnd(app) }
             else if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap() }
         }
         XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5))

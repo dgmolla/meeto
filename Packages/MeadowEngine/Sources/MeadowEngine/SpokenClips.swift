@@ -96,6 +96,30 @@ public struct SpokenClips: Equatable {
     /// Seconds of silence between the clips of one joined sentence: enough to keep two words apart, short enough that it reads as one sentence.
     public static let pieceGap = 0.06
 
+    /// What a beat of a walkthrough plays: the clip files in order and how long they last together (the gap between pieced clips counted), or nil when any is missing.
+    public struct Playback: Equatable { public let files: [String]; public let seconds: Double }
+
+    /// The clips that say one sentence and their length, picked as `segments` picks them: the fixed clip, the whole-sentence clip, then the pieces.
+    public func playback(for sentence: String) -> Playback? {
+        let k = Self.key(sentence)
+        if let e = clips[k] ?? sentences[k] { return Playback(files: [e.file], seconds: e.seconds) }
+        guard let parts = SpeechText.parts(sentence) else { return nil }
+        var entries: [Entry] = []
+        for part in parts {
+            switch part {
+            case .words(let text): guard let e = clips[text] else { return nil }; entries.append(e)
+            case .number(let n, let ending): guard let e = (ending ? numbers.ending : numbers.still)[String(n)] else { return nil }; entries.append(e)
+            }
+        }
+        return Playback(files: entries.map(\.file), seconds: entries.map(\.seconds).reduce(0, +) + Self.pieceGap * Double(entries.count - 1))
+    }
+
+    /// The clip of one counted number: still while more numbers follow, ending on the last.
+    public func playback(forNumber n: Int, ending: Bool) -> Playback? {
+        guard let e = (ending ? numbers.ending : numbers.still)[String(n)] else { return nil }
+        return Playback(files: [e.file], seconds: e.seconds)
+    }
+
     /// A line as parts in order. One voice speaks a whole line: it plays Bee's clips only when every sentence has one, and
     /// otherwise the phone voice reads every sentence. With `recorded` off nothing plays from a clip.
     public func segments(for text: String, recorded: Bool = SpokenClips.recordedVoiceIsLive) -> [SpeechSegment] {

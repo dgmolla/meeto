@@ -72,3 +72,18 @@ enum TapTarget {
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     }
 }
+
+/// A walkthrough plays on its own, so a test that only needs it over waits for the way out to appear.
+enum WalkWait {
+    /// The buttons that end a walkthrough: My turn, Next one, and Try again on the hint rung.
+    static let doneIds = ["teachDone", "teachNextExample", "tutorReply-0"]
+
+    /// Waits until the walkthrough has played and its way out shows, or until the child's own step asks a question.
+    static func forTheEnd(_ app: XCUIApplication, timeout: TimeInterval = 40) {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if doneIds.contains(where: { app.buttons[$0].exists }) || app.staticTexts["teachPrompt"].exists { return }
+            usleep(100_000)
+        }
+    }
+}

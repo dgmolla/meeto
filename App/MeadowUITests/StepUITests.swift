@@ -9,8 +9,8 @@ final class StepUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", seed, "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
-        while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+        WalkWait.forTheEnd(app)
         app.buttons["teachDone"].tap()
         if extra.contains("-uitest-nosteps") {
             XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 5), "the first practice problem is one tap")

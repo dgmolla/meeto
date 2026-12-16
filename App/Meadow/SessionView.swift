@@ -427,6 +427,19 @@ struct ProblemPanel: View {
     /// Set only inside a walkthrough: which part of the picture the current step points at.
     /// A walkthrough shows the picture alone; the walkthrough view carries the words.
     var walk: WalkHighlight? = nil
+    /// Walkthrough only: the dot slots Bee has counted so far (they fill green), the dots crossed off so far (from the last dot), and the slots
+    /// sliding into the frame before them as this beat starts.
+    var walkMarked: Range<Int> = 0..<0
+    var walkCrossed = 0
+    var walkSlide: Range<Int>? = nil
+    /// Slots whose dots have not slid yet: they show as empty spots until the slide beat.
+    var walkPending: Range<Int>? = nil
+    /// How many blocks of the lit place Bee has counted so far.
+    var walkBlocks: Int? = nil
+    /// The numbers Bee has counted so far, each on the dot slot (or the block of the lit place) it landed on.
+    var walkNumbers: [Int: Int] = [:]
+    /// The number counted last, which moves down to the big number when the answer takes its place; nil under Reduce Motion, where it fades instead.
+    var walkHand: HandOff? = nil
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -457,12 +470,15 @@ struct ProblemPanel: View {
         .paperCard()
     }
 
+    /// The skills whose walkthrough counts the blocks aloud, ones included.
+    private static let placeValueKinds: Set<String> = ["tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit"]
+
     /// One description of the dots for VoiceOver, instead of twenty separate elements.
     private var pictureDescription: String {
         let b = item.workspace.blocks
         if !b.isEmpty {
             // Asking for a place: VoiceOver must not read the answer aloud.
-            if ["tensDigit", "onesDigit", "hundredsDigit", "tens3Digit", "ones3Digit"].contains(item.kind) { return "A number shown as big flats, tall sticks and little dots" }
+            if Self.placeValueKinds.contains(item.kind) { return "A number shown as big flats, tall sticks and little dots" }
             func words(_ n: Int) -> String { n >= 100 ? "\(n / 100) hundreds, \(n / 10 % 10) tens and \(n % 10) ones" : "\(n / 10) tens and \(n % 10) ones" }
             if item.workspace.takeAway, let first = b.first { return "Start with " + words(first) }
             return b.map(words).joined(separator: ", then ")
@@ -480,15 +496,17 @@ struct ProblemPanel: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
             layout {
                 ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }())
+                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
+                                     bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind))
                 }
             }
         } else if item.kindIsCompare {
             // Two groups, each in its own ten frame, side by side so the kid can compare them.
             HStack(alignment: .top, spacing: 12) {
                 ForEach(Array(item.workspace.groups.enumerated()), id: \.offset) { index, count in
-                    TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { _ in
+                    TenFrames(total: count, cell: CGSize(width: 22, height: 26), spacing: 2) { slot in
                         DotView(kind: index == 0 ? .filled : .blue, size: 18)
+                            .overlay { numeral(walkNumbers[(index == 0 ? 0 : item.workspace.groups[0]) + slot], slot: (index == 0 ? 0 : item.workspace.groups[0]) + slot, size: 12) }
                     }
                     .padding(4)
                     .opacity(litGroup(index) ? 1 : 0.3)
@@ -504,8 +522,29 @@ struct ProblemPanel: View {
 
     private var isTap: Bool { item.type == .workspaceTap }
 
+    /// Where a sliding dot starts, relative to the spot it fills: the next free cell of the frame after the dots already there, so before the
+    /// slide all of the second group is drawn.
+    private func slideOrigin(_ slot: Int) -> CGSize {
+        guard let range = walkPending ?? walkSlide, range.contains(slot) else { return .zero }
+        let cell = CGSize(width: 44, height: 44)
+        let from = TenFrames<EmptyView>.origin(ofSlot: item.workspace.total + (slot - range.lowerBound), cell: cell)
+        let to = TenFrames<EmptyView>.origin(ofSlot: slot, cell: cell)
+        return CGSize(width: from.x - to.x, height: from.y - to.y)
+    }
+
     private func slotView(_ slot: Int) -> some View {
-        return DotView(kind: kind(slot), size: 36)
+        let waiting = walkPending?.contains(slot) == true
+        let origin = slideOrigin(slot)
+        return ZStack {
+            // Only the end-place dot slides or fades in, so the waiting dot beside it can fade out on its own.
+            DotView(kind: waiting ? .empty : kind(slot), size: 36)
+                .overlay { numeral(walkNumbers[slot], slot: slot, size: 18) }
+                .modifier(SlideIn(active: walkSlide?.contains(slot) ?? false, from: origin, reduceMotion: reduceMotion))
+            // Before the slide the dot waits in the second frame, drawn here at that offset so it can move into the empty spot.
+            if waiting { DotView(kind: kind(slot), size: 36).offset(origin).transition(.opacity) }
+        }
+            // With Reduce Motion the waiting dot fades out as the dot at its end place fades in, with no travel.
+            .animation(reduceMotion ? Motion.fade : nil, value: waiting)
             .frame(width: 44, height: 44)   // buttons.md > a hit region of at least 44x44 pt
             .contentShape(Rectangle())
             .onTapGesture { if interactive { onTap(slot) } }
@@ -514,6 +553,18 @@ struct ProblemPanel: View {
             .accessibilityHidden(!isTap)   // non-tap pictures are described once
             .opacity(litSlot(slot) ? 1 : 0.28)
             .modifier(Pulse(active: pointsAtDots && litSlot(slot) && !reduceMotion))
+    }
+
+    /// The number Bee said as this dot filled, kept on it.
+    @ViewBuilder private func numeral(_ n: Int?, slot: Int, size: CGFloat) -> some View {
+        if let n {
+            // Fades out beside the answer that takes its place: the answer's matched position starts from this number, and a view removed with no
+            // transition is gone before the match can read where it was.
+            Text(String(n)).roundedFont(size, .heavy).foregroundColor(Theme.ink).minimumScaleFactor(0.6).lineLimit(1)
+                .padding(.horizontal, 2).accessibilityHidden(true)
+                .handsDown(walkHand, slot: slot)
+                .transition(.opacity)
+        }
     }
 
     // MARK: Walkthrough highlighting
@@ -541,6 +592,11 @@ struct ProblemPanel: View {
 
 
     private func kind(_ slot: Int) -> DotView.Kind {
+        if walk != nil {
+            if walkMarked.contains(slot) { return .tapped }
+            // A take-away picture in a walkthrough starts with every dot solid; the dots taken away are crossed off from the last one, one at a time.
+            if item.workspace.takeAway, item.workspace.blocks.isEmpty { return slot < item.workspace.total - walkCrossed ? .filled : .away }
+        }
         if let groups = Optional(item.workspace.groups), !groups.isEmpty {
             let firstGroup = slot < groups[0]
             if firstGroup { return .filled }
@@ -552,7 +608,8 @@ struct ProblemPanel: View {
             return item.kindIsCompare ? .blue : .tapped
         }
         if item.type == .workspaceTap {
-            if case .dots(let r)? = walk { return r.contains(slot) ? .tapped : .empty }
+            // A walkthrough fills a dot only as Bee counts it (`walkMarked` above); a highlight only lights it.
+            if walk != nil { return .empty }
             return tapped.contains(slot) ? .tapped : .empty
         }
         if slot < item.workspace.filled { return .filled }
@@ -746,9 +803,31 @@ struct PlaceValueBlocks: View {
     var number: Int
     /// In a walkthrough: the place being talked about. The other places soften.
     var highlight: WalkPlace? = nil
+    /// In a walkthrough: how many blocks of the lit place Bee has counted so far; the rest of that place stays soft until she counts them.
+    var counted: Int? = nil
+    /// In a walkthrough: the numbers Bee counted, on the blocks of the lit place by their order.
+    var numbers: [Int: Int] = [:]
+    var hand: HandOff? = nil
+    /// The ones are drawn larger so the number Bee counts fits in them: only in the walkthroughs that count them, one size from the first step to the last.
+    var bigOnes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, color: Color = Theme.ink) -> some View {
+        Group {
+            if highlight == p, let n = numbers[i] {
+                Text(String(n)).roundedFont(size, .heavy).foregroundColor(color).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
+                    .handsDown(hand, slot: i)
+                    .transition(.opacity)
+            }
+        }
+    }
+    private func softUntilCounted(_ p: WalkPlace, _ i: Int) -> Double {
+        guard highlight == p, let counted else { return 1 }
+        return i < counted ? 1 : 0.3
+    }
     private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
+    /// 12 pt, not larger: with three digits the widest number (999) is then about 300 pt across, inside an iPhone SE's card.
+    private var oneSize: CGFloat { bigOnes ? 12 : 10 }
     private var hundreds: Int { number / 100 }
     private var tens: Int { number / 10 % 10 }
     private var ones: Int { number % 10 }
@@ -757,29 +836,71 @@ struct PlaceValueBlocks: View {
         HStack(alignment: .bottom, spacing: 10) {
             if hundreds > 0 {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
-                    ForEach(0..<hundreds, id: \.self) { _ in
+                    ForEach(0..<hundreds, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
                             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
+                            .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
+                            .opacity(softUntilCounted(.hundreds, i))
                     }
-                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: the widest number (999) stays about 270 pt, so it fits a 375 pt phone
+                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
             HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
-                ForEach(0..<tens, id: \.self) { _ in
+                ForEach(0..<tens, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
                         .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
+                        .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
+                        .opacity(softUntilCounted(.tens, i))
                 }
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             // Ones in rows of five, like every other dot picture.
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(10), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
-                ForEach(0..<ones, id: \.self) { _ in
-                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: 10, height: 10)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                ForEach(0..<ones, id: \.self) { i in
+                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: oneSize, height: oneSize)
+                        .overlay { blockNumber(.ones, i, size: 10) }
+                        .opacity(softUntilCounted(.ones, i))
                 }
-            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * 13, alignment: .leading)
+            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * (oneSize + 3), alignment: .leading)
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
+    }
+}
+
+/// Where the number counted last sits while it moves down to become the answer, matched to the big number by `handsDown`.
+struct HandOff {
+    var space: Namespace.ID
+    var slot: Int
+}
+
+extension View {
+    /// Ties this view's position to the big number that takes its place, when it is the number counted last.
+    @ViewBuilder func handsDown(_ hand: HandOff?, slot: Int) -> some View {
+        if let hand, hand.slot == slot { matchedGeometryEffect(id: "handDown", in: hand.space, properties: .position, anchor: .center) } else { self }
+    }
+}
+
+/// A dot that slides from its place in the second frame into the empty spot of the frame before it as its beat starts. With Reduce Motion it fades in at its place instead,
+/// with no travel, so nothing flies across the picture.
+struct SlideIn: ViewModifier {
+    var active: Bool
+    var from: CGSize
+    var reduceMotion: Bool
+    /// 1 while the dot sits at its start, 0 once it is in its place.
+    @State private var away: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .offset(reduceMotion ? .zero : CGSize(width: from.width * away, height: from.height * away))
+            .opacity(reduceMotion && away > 0 ? 0 : 1)
+            .onChange(of: active) { now in
+                guard now else { return }
+                // Put at the start with no animation and let one frame draw there before the move; set in the same turn, the start is never drawn
+                // and the dot would jump to its place.
+                var jump = Transaction(); jump.disablesAnimations = true
+                withTransaction(jump) { away = 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { withAnimation(reduceMotion ? Motion.fade : Motion.move) { away = 0 } }
+            }
     }
 }

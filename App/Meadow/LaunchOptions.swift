@@ -48,6 +48,8 @@ struct LaunchOptions {
     var fade = false
     /// `-uitest-fadelevel <n>`: Maya's record for today's skill already has this fade level (UI tests only).
     var fadeLevel: Int?
+    /// `-uitest-walkrate <n>`: a walkthrough's clock runs n times faster (UI tests only). Without it a silent launch runs 40 times faster, so a flow test that only needs the walkthrough to end does not wait out its clips.
+    var walkRate: Double?
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -65,6 +67,8 @@ struct LaunchOptions {
         var o = LaunchOptions()
         o.resetProfile = args.contains("-uitest-reset")
         o.silent = args.contains("-uitest-silent")
+        if let i = args.firstIndex(of: "-uitest-walkrate"), args.indices.contains(i + 1), let rate = Double(args[i + 1]), rate > 0 { o.walkRate = rate }
+        else if o.silent { o.walkRate = 40 }
         o.noProfiles = args.contains("-uitest-noprofiles")
         o.uncheckedProfile = args.contains("unchecked") && args.contains("-uitest-profile")
         o.twoMisses = args.contains("-uitest-misses")

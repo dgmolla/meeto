@@ -9,12 +9,12 @@ final class FadeUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-fade", "-uitest-autostart"] + extra
         app.launch()
-        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
     }
 
     struct Played { var yourTurns = 0; var slips = 0 }
 
-    /// Plays the example on screen: Next through what Bee shows, then one tap of tile `firstTile` on each of the child's steps. Returns once the button that ends the example is on screen.
+    /// Plays the example on screen: what Bee plays, then one tap of tile `firstTile` on each of the child's steps. Returns once the button that ends the example is on screen.
     func play(firstTile: Int = 0, tapEnd: Bool = true) -> Played {
         var played = Played()
         for _ in 0..<40 {
@@ -30,7 +30,7 @@ final class FadeUITests: XCTestCase {
                 }
                 XCTAssertFalse(app.staticTexts["teachPrompt"].exists && app.staticTexts["teachPrompt"].label == prompt, "one tap answers the step")
             }
-            if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap(); continue }
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }
         }
         if tapEnd {
@@ -44,7 +44,7 @@ final class FadeUITests: XCTestCase {
         launch()
         let watch = play()
         XCTAssertEqual(watch.yourTurns, 0, "the first example is only watched")
-        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
         var total = 1
         // The second example leaves the child its last step; whatever the child does, practice arrives within four examples.
         var sawOne = false
@@ -65,16 +65,15 @@ final class FadeUITests: XCTestCase {
         var slips = 0
         for tile in [0, 1] {
             launch(extra: ["-uitest-fadelevel", "1"])
-            XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 5))
             let first = play(firstTile: tile, tapEnd: false)
             XCTAssertEqual(first.yourTurns, 1, "level one leaves the last step")
             slips += first.slips
             if first.slips > 0 {
                 XCTAssertTrue(app.buttons["teachNextExample"].exists, "the same level repeats once with a new example")
-                let before = app.staticTexts["walkCaption"].label
                 app.buttons["teachNextExample"].tap()
-                XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
-                XCTAssertNotEqual(app.staticTexts["walkCaption"].label, before)
+                XCTAssertTrue(app.buttons["teachNextExample"].waitForNonExistence(timeout: 3), "a new example starts")
+                XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
                 let second = play(firstTile: tile)
                 XCTAssertEqual(second.yourTurns, 1, "the repeat is the same level")
             }
@@ -89,6 +88,38 @@ final class FadeUITests: XCTestCase {
         XCTAssertEqual(first.yourTurns, 2, "the last two steps are the child's from the start")
     }
 
+    /// A wrong pick at real speed: the question stays up with the tile gone honey while Bee says her line, then the step plays.
+    func testAWrongPickKeepsTheTilesAndHoneyLineUpUntilBeeHasSaidItThenPlaysTheStep() {
+        var seenHold = false
+        for tile in [0, 1] where !seenHold {
+            launch(extra: ["-uitest-fadelevel", "1", "-uitest-walkrate", "1"])
+            let prompt = app.staticTexts["teachPrompt"]
+            XCTAssertTrue(prompt.waitForExistence(timeout: 60), "the page holds on the child's step")
+            app.buttons["teachChoice-\(tile)"].tap()
+            guard app.staticTexts["teachLine"].waitForExistence(timeout: 1) else { app.terminate(); continue }
+            seenHold = true
+            XCTAssertTrue(app.buttons["teachChoice-\(tile)"].exists, "the tiles stay up while Bee says her line")
+            XCTAssertTrue(prompt.exists, "the question stays up")
+            // A second tap while Bee talks is ignored: it must not answer the next question or crash the page.
+            app.buttons["teachChoice-\(1 - tile)"].tap()
+            XCTAssertTrue(prompt.exists, "a tap during the hold changes nothing")
+            // Pause in the middle of Bee's line: the page holds on the question, and Play has her say it again and then plays the step.
+            let pause = app.buttons["walkPause"]
+            pause.tap()
+            XCTAssertEqual(pause.label, "Play")
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertTrue(prompt.exists && app.staticTexts["teachLine"].exists, "the hold stays up while it is paused")
+            pause.tap()
+            XCTAssertEqual(pause.label, "Pause")
+            // Play has Bee say the line again from its first word: about a second on, the question and her line are still up and the step has not begun.
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(prompt.exists && app.staticTexts["teachLine"].exists, "Bee says her line again before the step plays")
+            XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 15), "then the step plays")
+            XCTAssertFalse(app.buttons["teachChoice-\(tile)"].exists, "a slipped step is shown worked, not asked again")
+        }
+        XCTAssertTrue(seenHold, "one of the first two tiles is not the answer")
+    }
+
     /// The tiles being the problem's own is the engine test's claim; this shows the screen asks one step for a smaller skill.
     func testASmallerSkillAsksOneStepInItsFadedExample() {
         launch(skill: "add10")
@@ -101,10 +132,7 @@ final class FadeUITests: XCTestCase {
     /// The child's step at the largest text size on a small phone: the tiles are full targets and the page scrolls to them.
     func testTheChildsStepFitsOrScrollsAtTheLargestTextSize() {
         launch(extra: ["-uitest-fadelevel", "2", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        var guardCount = 0
-        while !app.staticTexts["teachPrompt"].exists, app.buttons["walkNext"].exists, guardCount < 10 {
-            app.buttons["walkNext"].tap(); guardCount += 1
-        }
+        WalkWait.forTheEnd(app)
         XCTAssertTrue(app.staticTexts["teachPrompt"].waitForExistence(timeout: 3), "the child's step asks a question")
         TapTarget.save(app, "xxxl-your-turn")
         for tile in 0..<4 {
@@ -117,7 +145,7 @@ final class FadeUITests: XCTestCase {
         guard let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] else { throw XCTSkip("no screenshot dir") }
         let device = ProcessInfo.processInfo.environment["MEADOW_DEVICE"] ?? "dev"
         launch()
-        app.buttons["walkNext"].tap()
+        XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 3))
         TapTarget.save(app, "after-\(device)-fade-watch")
         app.terminate()
         launch(extra: ["-uitest-fadelevel", "2"])
@@ -130,7 +158,7 @@ final class FadeUITests: XCTestCase {
                     if app.staticTexts["teachLine"].waitForExistence(timeout: 1) { TapTarget.save(app, "after-\(device)-fade-slip"); slipped = true; break }
                     if !app.staticTexts["teachPrompt"].exists { break }
                 }
-            } else if app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
+            } else if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app) }
             else { break }
         }
         XCTAssertTrue(saved && slipped, "the pictures were taken")
