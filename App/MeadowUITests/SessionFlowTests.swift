@@ -68,9 +68,10 @@ final class SessionFlowTests: XCTestCase {
     func progress() -> String { (app.otherElements["progressBar"].value as? String) ?? "" }
 
     /// Answers correctly through warm-up and the teach step until practice begins, or fails the calling test.
-    /// A reset session gets there in four steps (a warm-up answer, two walkthrough steps, the teach step's Done), so the
-    /// limit leaves ample room. On iOS 17.5 Apple's test automation library can crash the app, and a stopped app answers
-    /// every query with nothing, so each step first checks that the app is still running.
+    /// A reset session gets there in three steps (a warm-up answer, the worked example played to its end, the teach
+    /// step's Done), and a step can find a screen mid-change, so the limit leaves ample room. On iOS 17.5 Apple's test
+    /// automation library can crash the app, and a stopped app answers every query with nothing, so each step first
+    /// checks that the app is still running.
     func reachPractice(file: StaticString = #filePath, line: UInt = #line) {
         let limit = 20
         for step in 0...limit {
