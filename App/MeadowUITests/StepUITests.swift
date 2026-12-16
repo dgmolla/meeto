@@ -27,7 +27,10 @@ final class StepUITests: XCTestCase {
         let item = app.staticTexts["equation"].label
         var slipped = 0
         for index in 0..<4 {
-            app.buttons["stepChoice-\(index)"].tap()
+            let tile = app.buttons["stepChoice-\(index)"]
+            // Once a slip opens the talk-through, the tiles can sit under it, a scroll away, as a child on a small phone meets them.
+            TapTarget.scrollOnScreen(tile, coveredBy: app.otherElements["tutorSheet"], in: app)
+            tile.tap()
             let end = Date().addingTimeInterval(2)
             while Date() < end {
                 if !prompt.exists || prompt.label != old || app.staticTexts["equation"].label != item { return slipped }
