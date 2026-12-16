@@ -85,6 +85,8 @@ The review-capture tests (`testCapture…ForReview`) skip unless `MEADOW_SCREENS
 
 On a grown-up tab page, a UI test that must land an element on screen moves the page with held drags no longer than the distance left, as `ProfilesTests.scrollOnScreen` does: one slow swipe flings, and on an iPhone SE it carried a Plan row past the top of the screen. Count what sits under the floating tab bar as off screen. A sheet over a sheet is the exception: there a slow drag moved the sheet instead of its content, so `TapTarget.bringOnScreen` swipes both ways. Run a test that scrolls on the SE as well as a Pro: the gate and CI never run UI tests.
 
+On iOS 17, on-device text recognition read nothing in a crop as tight as a short word at the smallest text size (the quiet hours "to"), yet read the same pixels with a margin around them: `ScreenText` frames each crop in its own background before reading, so keep that border.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
