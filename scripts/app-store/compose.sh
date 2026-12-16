@@ -9,9 +9,11 @@ CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 for d in iphone ipad; do for f in 1 2 3 4 5 6 7 8; do
   [ -f "$RAW/$d/f$f.png" ] || { echo "compose: missing capture $RAW/$d/f$f.png" >&2; exit 1; }
 done; done
-# Frame 5 ends in a footnote the sheet cuts mid-line: trim the capture above it.
-python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f5.png" "$RAW/ipad/crop-f5.png" 38
-for i in 6 7; do python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f$i.png" "$RAW/ipad/crop-f$i.png"; done
+[ -f "$RAW/ipad/day.txt" ] || { echo "compose: missing $RAW/ipad/day.txt (the capture tests write it)" >&2; exit 1; }
+# On iPad the plan editor is a sheet over the kid page: show the sheet, not the page behind it.
+python3 -I "$HERE/crop_sheet.py" "$RAW/ipad/f7.png" "$RAW/ipad/crop-f7.png"
+# The iPad status bar shows the capture's own date beside the pinned time: write the day the frames show.
+for i in 1 2 3 4 5 6 8; do python3 -I "$HERE/status_date.py" "$RAW/ipad/f$i.png" "$RAW/ipad/dated-f$i.png" "$(cat "$RAW/ipad/day.txt")"; done
 PROFILE="$(mktemp -d)"; trap 'rm -rf "$PROFILE"' EXIT
 dims() { [ "$1" = iphone ] && echo 1320,2868 || echo 2064,2752; }
 # Render beside the output and move into place, so a failed render never replaces a committed frame.

@@ -58,8 +58,8 @@ const fr = FR[f - 1];
 document.body.insertAdjacentHTML('beforeend', `<h1 style="top:${D.top}px;font-size:${D.head}px;line-height:1.04;padding:0 ${D.W * .07}px">${fr.h}</h1>` +
   (fr.s ? `<p class="sub" style="top:${D.top + (f === 1 ? (d === 'iphone' ? 3.1 : 2.1) : 2.1) * D.head * 1.04 + 20}px;font-size:${D.sub}px">${fr.s}</p>` : ''));
 // The raw capture sits in a plain dark frame and runs off the bottom edge, the way a held phone would be cropped.
-const sheet = d === 'ipad' && f >= 5 && f <= 7;   // a cropped grown-up sheet ends inside the frame, so it is a whole rounded card
-const src = `${raw}/${d}/${sheet ? 'crop-' : ''}f${f}.png`;
+const sheet = d === 'ipad' && f === 7;   // the cropped plan sheet ends inside the frame, so it is a whole rounded card
+const src = `${raw}/${d}/${sheet ? 'crop-' : d === 'ipad' ? 'dated-' : ''}f${f}.png`;   // compose.sh writes the crop- and dated- copies
 const bottomR = sheet ? 64 + D.bezel : 0, inner = sheet ? 64 : D.radius - D.bezel;
 const left = (D.W - D.devW) / 2;
 document.body.insertAdjacentHTML('beforeend', `<div class="dev" style="left:${left}px;top:${D.devTop + (f === 1 ? 60 : 0)}px;width:${D.devW}px;padding:${D.bezel}px;border-radius:${sheet ? inner + D.bezel : D.radius}px ${sheet ? inner + D.bezel : D.radius}px ${bottomR}px ${bottomR}px">

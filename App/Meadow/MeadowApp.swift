@@ -183,7 +183,7 @@ struct RootView: View {
             if options.resetProfile, !options.fade, options.fadeLevel == nil { config.maxTeachExamples = 1 }
             let model = try SessionModel(skill: skill, graph: graph, profile: profile,
                                          seed: options.seed ?? UInt64(Date().timeIntervalSince1970 / 86_400),
-                                         config: config)
+                                         config: config, now: { AppClock.lesson })
             model.onCompleted = { persist($0) }
             session = model
         } catch { loadError = Self.tryAgain }

@@ -1,4 +1,5 @@
 import Foundation
+import MeadowEngine
 
 /// Launch arguments used by the UI tests. Nothing here changes behavior in a normal launch.
 struct LaunchOptions {
@@ -13,6 +14,8 @@ struct LaunchOptions {
     var uncheckedProfile = false
     /// `-uitest-clock-hour <h>`: pretend it is this hour today, for the parent loop (UI tests only).
     var clockHour: Int?
+    /// `-uitest-clock-day <yyyy-mm-dd>`: pretend today is this day, at the real time or the pinned hour (UI tests and the App Store capture only).
+    var clockDay: PinnedDay?
     /// `-uitest-misses`: Maya has a daily plan and missed the two days before today (UI tests only).
     var twoMisses = false
     /// `-uitest-teach`: the target skill is new, so its session opens with the teach step (UI tests and screenshots only).
@@ -82,6 +85,7 @@ struct LaunchOptions {
         if let i = args.firstIndex(of: "-uitest-passed"), i + 1 < args.count { o.passedCount = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-clock-hour"), i + 1 < args.count { o.clockHour = Int(args[i + 1]) }
+        if let i = args.firstIndex(of: "-uitest-clock-day"), i + 1 < args.count { o.clockDay = PinnedDay(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-skill"), i + 1 < args.count { o.skillId = args[i + 1] }
         if let i = args.firstIndex(of: "-uitest-seed"), i + 1 < args.count { o.seed = UInt64(args[i + 1]) }
         return o
