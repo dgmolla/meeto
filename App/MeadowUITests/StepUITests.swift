@@ -4,15 +4,19 @@ import XCTest
 final class StepUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(skill: String = "add2r", extra: [String] = []) {
+    func launch(skill: String = "add2r", seed: String = "5", extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", seed, "-uitest-skill", skill, "-uitest-teach", "-uitest-autostart"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["walkNext"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
         while app.buttons["walkNext"].exists { app.buttons["walkNext"].tap() }
         app.buttons["teachDone"].tap()
-        XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 5), "the first practice problem is worked in steps")
+        if extra.contains("-uitest-nosteps") {
+            XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 5), "the first practice problem is one tap")
+        } else {
+            XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 5), "the first practice problem is worked in steps")
+        }
     }
 
     /// Taps tiles in order until the step moves on, the way a child who is not sure would. Returns how many tiles slipped.
@@ -134,5 +138,26 @@ final class StepUITests: XCTestCase {
         let item = app.staticTexts["equation"].label
         while app.staticTexts["equation"].label == item, app.staticTexts["stepPrompt"].exists { answerStep() }
         XCTAssertNotEqual(buds.value as? String, start, "the problem finished and filled one bud")
+    }
+
+    /// On three-digit taking away, Bee's line for a trade slip names the place where it happened, in the words the captain read
+    /// ("go down by one ten or down by one hundred"), and the steps open at that place. At seed 38 the first problem is 654 − 383,
+    /// whose only trade is a hundred for ten tens: 371 kept the hundred, and 331 took the smaller tens digit from the larger.
+    func testATradeSlipOnAHundredTradeNamesThePlaceItHappened() {
+        let taps = [("371", "Think about the trade. Did the hundreds go down by one hundred?", "Hundreds:", "kept-hundred"),
+                    ("331", "Look at the tens. Can you take the bottom from the top?", "Trade a hundred for ten tens.", "smaller-tens")]
+        for (tile, line, step, name) in taps {
+            launch(skill: "add3", seed: "38", extra: ["-uitest-nosteps"])
+            XCTAssertEqual(ProblemReader.numbers(app.staticTexts["equation"].label), [654, 383])
+            guard let choice = (0..<4).map({ app.buttons["choice-\($0)"] }).first(where: { $0.label == tile }) else { return XCTFail("no \(tile) tile") }
+            choice.tap()
+            XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 3), "\(tile) opens the steps")
+            XCTAssertEqual(app.staticTexts["tutorText"].label, line, "\(tile) gets the line for its place")
+            XCTAssertTrue(app.staticTexts["stepPrompt"].label.contains(step), "\(tile) opens the step for its place: \(app.staticTexts["stepPrompt"].label)")
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name; shot.lifetime = .keepAlways
+            add(shot)
+            app.terminate()
+        }
     }
 }

@@ -75,11 +75,31 @@ final class StepTests: XCTestCase {
         XCTAssertEqual(StepList.startIndex(for: .keptTheTen, in: tens), 3, "the hundreds were not brought down")
         let both = try sub(305, 168)
         XCTAssertEqual(both.map(\.kind), [.tradeHundred, .tradeTen, .ones, .tens, .hundreds, .total])
-        XCTAssertEqual(StepList.startIndex(for: .smallerFromLarger, in: both), 0)
+        XCTAssertEqual(StepList.startIndex(for: .smallerFromLarger, in: both), 1, "the ones were short: their trade, not the hundred traded first for the empty tens")
         XCTAssertEqual(StepList.startIndex(for: .keptTheTen, in: both), 3, "the ten was kept in the tens, even though a hundred was traded first")
-        for step in tens + both where step.kind == .tradeHundred || step.kind == .hundreds {
-            for case let slip? in step.choiceSlips { XCTAssertTrue([.tensOffByOne, .hundredsOffByOne, .nearMiss].contains(slip), "\(step.kind) offers \(slip)") }
+    }
+
+    /// Bee's line for a trade slip on a step names the place that step lights (MDW-87): the hundreds when a kept hundred is tapped on the
+    /// hundreds step, the tens when the tens are not traded on 652 - 381, never the tens or ones line kind-wide.
+    func testATradeSlipOnAThreeDigitStepGetsTheLineForThatStepsPlace() throws {
+        func sub(_ a: Int, _ b: Int) -> Item {
+            Item(id: "s-\(a)", skillId: "add3", kind: "sub3", type: .multipleChoice, prompt: "How many are left?", equation: "\(a) \u{2212} \(b) = ?",
+                 workspace: Workspace(filled: a - b, total: a, takeAway: true, blocks: [a]), choices: [a - b, 1, 2, 3], correctChoice: 0, target: a - b,
+                 choiceSlips: [nil, .countedOneOff, .tensOffByOne, .hundredsOffByOne])
         }
+        func line(_ item: Item, _ kind: StepKind, _ value: Int) throws -> String? {
+            let step = try XCTUnwrap(StepList.steps(for: item).first { $0.kind == kind }, "\(item.equation) has a \(kind) step")
+            let index = try XCTUnwrap(step.choices.firstIndex(of: value), "\(item.equation) \(kind) offers \(value)")
+            let slip = try XCTUnwrap(step.choiceSlips[index])
+            return SlipLines.bundled.text(kind: item.kind, slip: slip, rung: 1, place: step.place(of: slip, on: item))
+        }
+        let tens = sub(652, 381)
+        XCTAssertEqual(try line(tens, .tradeHundred, 5), "Look at the tens. Can you take the bottom from the top?", "5 tens, not traded")
+        XCTAssertEqual(try line(tens, .hundreds, 3), "Think about the trade. Did the hundreds go down by one hundred?", "the traded hundred kept")
+        let both = sub(305, 168)
+        XCTAssertEqual(try line(both, .tradeTen, 5), "Look at the ones. Can you take the bottom from the top?", "5 ones, not traded")
+        XCTAssertEqual(try line(both, .tens, 4), "Think about the trade. Did the tens go down by one ten?", "the ten traded to the ones kept")
+        XCTAssertEqual(try line(both, .hundreds, 2), "Think about the trade. Did the hundreds go down by one hundred?", "the hundred traded to the tens kept")
     }
 
     func testEveryStepHasFourDistinctTilesAndEveryWrongOneNamesASlip() throws {
@@ -117,8 +137,9 @@ final class StepTests: XCTestCase {
             for item in try items(generator) {
                 for step in StepList.steps(for: item) where step.kind != .total {
                     for case let slip? in step.choiceSlips where slip != .nearMiss {
-                        XCTAssertNotNil(SlipLines.bundled.text(kind: item.kind, slip: slip, rung: 1), "\(item.kind) \(slip)")
-                        XCTAssertNotNil(SlipLines.bundled.text(kind: item.kind, slip: slip, rung: 2), "\(item.kind) \(slip)")
+                        let place = step.place(of: slip, on: item)
+                        XCTAssertNotNil(SlipLines.bundled.text(kind: item.kind, slip: slip, rung: 1, place: place), "\(item.equation) \(step.kind) \(slip)")
+                        XCTAssertNotNil(SlipLines.bundled.text(kind: item.kind, slip: slip, rung: 2, place: place), "\(item.equation) \(step.kind) \(slip)")
                     }
                 }
             }
@@ -265,6 +286,65 @@ final class StepTests: XCTestCase {
         guard case .wrong(let second) = try s.submitStep(again) else { return XCTFail() }
         XCTAssertEqual(second.text, SlipLines.bundled.text(kind: item.kind, slip: .leftOutNewTen, rung: 2))
         XCTAssertNotEqual(second.text, first.text)
+    }
+
+    /// The first practice problem of a not-new three-digit session that takes away with both trade slips among its choices, trading only a hundred
+    /// for ten tens (654 - 383) or only a ten for ones (542 - 128).
+    func sessionWithATakeAway(tradingOnlyInTheTens: Bool) throws -> (SessionEngine, Item, Clock) {
+        for seed in UInt64(0)..<400 {
+            let clock = Clock()
+            let s = try session(skill: "add3", new: false, seed: seed, clock: clock)
+            clock.advance(10)   // long enough that the tap is not a tap before looking
+            guard let item = s.currentItem, item.kind == "sub3", item.choiceSlips.contains(.keptTheTen), item.choiceSlips.contains(.smallerFromLarger) else { continue }
+            let a = item.operands[0], b = item.operands[1]
+            let onesShort = a % 10 < b % 10, tensShort = a / 10 % 10 < b / 10 % 10 + (onesShort ? 1 : 0)
+            if tradingOnlyInTheTens ? (!onesShort && tensShort) : (onesShort && !tensShort) { return (s, item, clock) }
+        }
+        XCTFail("no seed gives such a take-away"); throw EngineError.invalidPhase
+    }
+
+    func tap(_ s: SessionEngine, _ slip: Slip, on item: Item) throws -> TutorTurn {
+        let index = try XCTUnwrap(item.choiceSlips.firstIndex(of: slip))
+        guard case .wrong(let turn?) = try s.submit(.choice(index)) else { throw EngineError.invalidPhase }
+        return turn
+    }
+
+    func tapStep(_ s: SessionEngine, _ slip: Slip, clock: Clock) throws -> TutorTurn {
+        let step = try XCTUnwrap(s.currentStep)
+        let index = try XCTUnwrap(step.question.choiceSlips.firstIndex(of: slip), "\(step.question.kind) offers \(slip)")
+        clock.advance(10)
+        guard case .wrong(let turn) = try s.submitStep(index) else { throw EngineError.invalidPhase }
+        return turn
+    }
+
+    /// 652 - 381 = 271 trades only a hundred for ten tens: 371 kept the hundred, and Bee points at the hundreds, never the tens (MDW-87).
+    func testAKeptHundredIsNamedAsTheHundredsAndOpensTheHundredsStep() throws {
+        let (s, item, clock) = try sessionWithATakeAway(tradingOnlyInTheTens: true)
+        XCTAssertEqual(try tap(s, .keptTheTen, on: item).text, "Think about the trade. Did the hundreds go down by one hundred?", item.equation)
+        let step = try XCTUnwrap(s.currentStep)
+        XCTAssertEqual(step.question.kind, .hundreds)
+        XCTAssertEqual(step.question.highlight, .place(.hundreds), "the lit place is the one Bee names")
+        XCTAssertEqual(try tapStep(s, .keptTheTen, clock: clock).text, "You traded, but forgot the hundreds go down by one hundred.", "the same slip again names it")
+    }
+
+    /// On 652 - 381 the smaller digit came from the larger in the tens (331): Bee points at the tens and the tens' trade opens.
+    func testSmallerFromLargerInTheTensIsNamedAsTheTensAndOpensTheirTrade() throws {
+        let (s, item, clock) = try sessionWithATakeAway(tradingOnlyInTheTens: true)
+        XCTAssertEqual(try tap(s, .smallerFromLarger, on: item).text, "Look at the tens. Can you take the bottom from the top?", item.equation)
+        let step = try XCTUnwrap(s.currentStep)
+        XCTAssertEqual(step.question.kind, .tradeHundred)
+        XCTAssertEqual(step.question.highlight, .place(.tens))
+        XCTAssertEqual(try tapStep(s, .smallerFromLarger, clock: clock).text, "You took the small number from the big one. Trade first.", "the same slip again names it")
+    }
+
+    /// A take-away that trades only a ten for ones keeps the lines Bee said before: the tens for a kept ten, the ones for smaller from larger.
+    func testATenForOnesTradeKeepsTheTensAndOnesLines() throws {
+        var (s, item, _) = try sessionWithATakeAway(tradingOnlyInTheTens: false)
+        XCTAssertEqual(try tap(s, .keptTheTen, on: item).text, "Think about the trade. Did the tens go down by one ten?", item.equation)
+        XCTAssertEqual(s.currentStep?.question.kind, .tens)
+        (s, item, _) = try sessionWithATakeAway(tradingOnlyInTheTens: false)
+        XCTAssertEqual(try tap(s, .smallerFromLarger, on: item).text, "Look at the ones. Can you take the bottom from the top?", item.equation)
+        XCTAssertEqual(s.currentStep?.question.kind, .tradeTen)
     }
 
     /// The step example is the same operation and has this kind of step, whichever way the mixed skill's generator falls.

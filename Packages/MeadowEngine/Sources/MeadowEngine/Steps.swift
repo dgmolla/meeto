@@ -25,6 +25,13 @@ public struct StepQuestion: Equatable, Codable {
     public let caption: String
 
     public var answer: Int { choices[correctChoice] }
+
+    /// Where a slip on this step happened: the place the step lights, or on a step that lights none (putting the places together)
+    /// wherever it happened on the whole problem.
+    public func place(of slip: Slip, on item: Item) -> WalkPlace? {
+        if case .place(let place) = highlight { return place }
+        return slip.place(on: item)
+    }
 }
 
 /// The steps of a bigger problem, place by place. The worked example of these kinds is built from this list too,
@@ -49,8 +56,9 @@ public enum StepList {
         case .hundredsOffByOne: return first(.hundreds)
         case .countedOneOff, .addedInstead, .subtractedInstead: return first(.ones)
         case .smallerFromLarger:
-            // The first trade is where the smaller digit stopped the child.
-            return steps.firstIndex { $0.kind == .tradeTen || $0.kind == .tradeHundred } ?? first(.ones)
+            // The trade in the place where the smaller digit stopped the child: the ones whenever they are short, even when the empty tens
+            // trade a hundred first (305 - 168), so the lit place is the one Bee's line names.
+            return first(.tradeTen, .tradeHundred, .ones)
         case .keptTheTen:
             // The ten that was kept is the one a ten-for-ones trade took, so the tens step is where it shows, even when a hundred was traded first
             // (305 - 168). Only a take-away whose sole trade is a hundred for ten tens keeps the hundred instead.
@@ -148,7 +156,7 @@ public enum StepList {
         if three, at < bt {
             out.append(question(item, .tradeHundred, prompt: "\(units(at, "tens")) \(at == 1 ? "is" : "are") not enough to take away \(bt). Trade a hundred for ten tens. How many tens now?", recap: "\(at + 10) tens",
                                 caption: "\(units(at, "tens")) \(at == 1 ? "is" : "are") not enough to take away \(bt). Trade a hundred for ten tens.", highlight: .tens, answer: at + 10,
-                                candidates: [SlipCandidate(value: at, slip: .tensOffByOne)] + pair(at + 10, .tensOffByOne)))
+                                candidates: [SlipCandidate(value: at, slip: .smallerFromLarger)] + pair(at + 10, .tensOffByOne)))
             at += 10; ah -= 1; tradedHundred = true
         }
         let tens = at - bt
@@ -157,7 +165,7 @@ public enum StepList {
                             caption: "Take away the tens: \(at) take away \(bt) leaves \(tens).", highlight: .tens, answer: tens, candidates: tensCandidates))
         if three {
             let hundreds = ah - bh
-            let candidates = pair(hundreds, .hundredsOffByOne)
+            let candidates = (tradedHundred ? [SlipCandidate(value: hundreds + 1, slip: .keptTheTen)] : []) + pair(hundreds, .hundredsOffByOne)
             out.append(question(item, .hundreds, prompt: "Hundreds: \(ah) take away \(bh) leaves how many?", recap: "Hundreds: \(hundreds)",
                                 caption: "Take away the hundreds: \(ah) take away \(bh) leaves \(hundreds).", highlight: .hundreds, answer: hundreds, candidates: candidates))
         }

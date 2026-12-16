@@ -7,9 +7,16 @@ public struct SlipLine: Codable, Equatable {
     /// The problem kind, or "any" for a line that fits every kind.
     public let kind: String
     public let slip: Slip
+    /// The place the line names, when it names one ("Did the tens go down by one ten?"). Such a line is said only for a slip that happened
+    /// in that place: on 652 - 381 the kept ten is a kept hundred, and the tens line would point the child at the wrong place.
+    public let place: WalkPlace?
     public let rung: Int
     public let text: String
     public let reviewed: String?
+
+    public init(id: String, kind: String, slip: Slip, place: WalkPlace? = nil, rung: Int, text: String, reviewed: String?) {
+        self.id = id; self.kind = kind; self.slip = slip; self.place = place; self.rung = rung; self.text = text; self.reviewed = reviewed
+    }
 }
 
 /// The reviewed lines, read from content in the engine's resources. No model writes them at run time.
@@ -28,9 +35,11 @@ public struct SlipLines: Equatable {
     public static let bundled: SlipLines = (try? loadBundled()) ?? SlipLines(lines: [])
 
     /// The reviewed line for a slip on a kind of problem at a rung, or the kind-free one. Nil when there is none.
-    public func text(kind: String, slip: Slip, rung: Int) -> String? {
+    /// `place` is where the slip happened: a line that names a place is said only there, and the line for that place comes before one that names none.
+    public func text(kind: String, slip: Slip, rung: Int, place: WalkPlace? = nil) -> String? {
         let r = min(max(rung, 1), 2)
-        let reviewed = lines.filter { $0.slip == slip && $0.rung == r && !($0.reviewed ?? "").isEmpty }
-        return (reviewed.first { $0.kind == kind } ?? reviewed.first { $0.kind == "any" })?.text
+        let reviewed = lines.filter { $0.slip == slip && $0.rung == r && !($0.reviewed ?? "").isEmpty && ($0.place == nil || $0.place == place) }
+        let own = reviewed.filter { $0.kind == kind }
+        return (own.first { $0.place != nil } ?? own.first ?? reviewed.first { $0.kind == "any" })?.text
     }
 }
