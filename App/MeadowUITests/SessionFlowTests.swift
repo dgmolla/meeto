@@ -46,24 +46,9 @@ final class SessionFlowTests: XCTestCase {
     func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let sheet = app.otherElements["tutorSheet"]
         guard sheet.exists else { return element.tap() }
-        let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
-        func shown() -> CGRect {
-            let area = scroll.exists ? scroll.frame.intersection(app.windows.firstMatch.frame) : app.windows.firstMatch.frame
-            return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, sheet.frame.minY) - area.minY)
-        }
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        for _ in 0..<4 where scroll.exists && !isInside(element.frame, shown()) {
-            let area = shown()
-            // Positive drags the problem up. Capped so both ends stay inside the problem, and held before letting go so it
-            // stops where it is let go instead of flicking on.
-            let distance = max(-area.height * 0.6, min(area.height * 0.6, element.frame.midY - area.midY))
-            origin.withOffset(CGVector(dx: area.midX, dy: area.midY + distance / 2))
-                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: area.midX, dy: area.midY - distance / 2)),
-                       withVelocity: .slow, thenHoldForDuration: 0.5)
-        }
+        TapTarget.scrollOnScreen(element, coveredBy: sheet, in: app, file: file, line: line)
         let frame = element.frame
-        XCTAssertTrue(isInside(frame, shown()), "\(element.identifier) \(frame) is above the talk-through, inside \(shown())", file: file, line: line)
-        origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     func answerWrong() {
