@@ -29,6 +29,8 @@ Sizes: `iphone-N.png` 1320 x 2868 (6.9 inch), `ipad-N.png` 2064 x 2752 (13 inch)
    `-only-testing:MeadowUITests/SessionFlowTests/testCaptureAppStoreLessonFramesForReview` plus
    `-only-testing:MeadowUITests/ParentLoopUITests/testCaptureAppStoreGrownUpFramesForReview`.
 2. `scripts/app-store/compose.sh <raw> docs/release/app-store` (needs Google Chrome and Pillow). On iPad the
-   grown-up pages are cropped to their floating sheet first.
+   plan editor (frame 7) is cropped to its floating sheet first, and the status bar gets the day the frames show
+   (the capture pins Saturday 9 January 2027 and writes it to `day.txt`), since the simulator's override fixes only
+   the time there.
 
 Headlines live in `scripts/app-store/compose.html`.

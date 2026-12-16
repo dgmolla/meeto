@@ -26,10 +26,11 @@ final class SessionModel: ObservableObject {
     var onCompleted: ((ChildProfile) -> Void)?
     private let engine: SessionEngine
 
-    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64, config: SessionConfig = SessionConfig()) throws {
+    init(skill: Skill, graph: SkillGraph, profile: ChildProfile, seed: UInt64, config: SessionConfig = SessionConfig(),
+         now: @escaping () -> Date = Date.init) throws {
         self.skill = skill
         self.graph = graph
-        self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed)
+        self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed, now: now)
         sync()
         Speaker.shared.onSpeakingChange = { [weak self] speaking in
             Task { @MainActor in speaking ? self?.engine.beeIsSpeaking() : self?.engine.beeStoppedSpeaking() }
