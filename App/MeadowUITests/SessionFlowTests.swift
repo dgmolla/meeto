@@ -30,13 +30,40 @@ final class SessionFlowTests: XCTestCase {
     func answerCorrectly() {
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
         if app.buttons["checkTapped"].exists {
-            for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
-            app.buttons["checkTapped"].tap()
+            for slot in 0..<answer { press(app.otherElements["slot-\(slot)"].firstMatch) }
+            press(app.buttons["checkTapped"])
         } else {
             let tile = app.buttons["\(answer)"]
             XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
-            tile.tap()
+            press(tile)
         }
+    }
+
+    /// Presses an answer the way a finger does. While the talk-through is open the problem scrolls above it and its answers
+    /// are one scroll away, so a covered answer is first dragged above the sheet and then touched at its center. On iOS 17.5
+    /// `tap()` on a tile with only its top edge above the sheet touched the sheet instead and pressed nothing, though
+    /// `isHittable` read true; on iOS 26.5 the same `tap()` pressed it.
+    func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let sheet = app.otherElements["tutorSheet"]
+        guard sheet.exists else { return element.tap() }
+        let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+        func shown() -> CGRect {
+            let area = scroll.exists ? scroll.frame.intersection(app.windows.firstMatch.frame) : app.windows.firstMatch.frame
+            return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, sheet.frame.minY) - area.minY)
+        }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<4 where scroll.exists && !isInside(element.frame, shown()) {
+            let area = shown()
+            // Positive drags the problem up. Capped so both ends stay inside the problem, and held before letting go so it
+            // stops where it is let go instead of flicking on.
+            let distance = max(-area.height * 0.6, min(area.height * 0.6, element.frame.midY - area.midY))
+            origin.withOffset(CGVector(dx: area.midX, dy: area.midY + distance / 2))
+                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: area.midX, dy: area.midY - distance / 2)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        let frame = element.frame
+        XCTAssertTrue(isInside(frame, shown()), "\(element.identifier) \(frame) is above the talk-through, inside \(shown())", file: file, line: line)
+        origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     func answerWrong() {

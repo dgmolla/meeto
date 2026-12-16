@@ -91,6 +91,8 @@ On a grown-up tab page, a UI test that must land an element on screen moves the 
 
 On iOS 17, on-device text recognition read nothing in a crop as tight as a short word at the smallest text size (the quiet hours "to"), yet read the same pixels with a margin around them: `ScreenText` frames each crop in its own background before reading, so keep that border.
 
+On iOS 17.5, `tap()` on an answer tile with only its top edge above the open talk-through touched the sheet at the tile's center and pressed nothing, though `isHittable` read true; iOS 26.5 pressed it. Drag a covered answer above the sheet before touching it, as `SessionFlowTests.press` does, and count what sits under the sheet as off screen.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
