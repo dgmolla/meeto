@@ -95,6 +95,8 @@ On iOS 17, on-device text recognition read nothing in a crop as tight as a short
 
 On iOS 17.5, `tap()` on an answer tile with only its top edge above the open talk-through touched the sheet at the tile's center and pressed nothing, though `isHittable` read true; iOS 26.5 pressed it. On an iPhone SE the talk-through a slip opens leaves the lower step tiles a scroll away, and `tap()` does not scroll to them: it touched the sliver at the sheet's edge and pressed nothing, so the step tests failed with "no tile moved the step on". Drag a covered answer above the sheet before touching it, as `SessionFlowTests.press` and `StepUITests.answerStep` do with `TapTarget.scrollOnScreen`, which counts what sits under the sheet as off screen.
 
+A UI test loop that waits for an element to appear gets a step limit and checks that the app is still running, as `SessionFlowTests.reachPractice` does: on iOS 17.5 Apple's test automation library sometimes crashes the app (a null `strcmp` in XCTAutomationSupport when the system throttles the app's logging), a stopped app answers every query with nothing, and a loop with no limit polled it for ten minutes until the run was cancelled.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.

@@ -67,13 +67,25 @@ final class SessionFlowTests: XCTestCase {
 
     func progress() -> String { (app.otherElements["progressBar"].value as? String) ?? "" }
 
-    /// Answers correctly through warm-up and the teach step until practice begins.
-    func reachPractice() {
-        while !app.buttons["hintButton"].exists || app.staticTexts["From yesterday"].exists {
+    /// Answers correctly through warm-up and the teach step until practice begins, or fails the calling test.
+    /// A reset session gets there in four steps (a warm-up answer, two walkthrough steps, the teach step's Done), so the
+    /// limit leaves ample room. On iOS 17.5 Apple's test automation library sometimes crashes the app, once at Start's
+    /// tap; a stopped app answers every query with nothing, so without the state check and the limit this polled it
+    /// until the run was cancelled.
+    func reachPractice(file: StaticString = #filePath, line: UInt = #line) {
+        let limit = 20
+        for step in 0...limit {
+            guard app.state == .runningForeground else {
+                let what = app.state == .notRunning ? "stopped running" : "left the foreground"
+                return XCTFail("Meadow \(what) after \(step) steps from Start, before practice began", file: file, line: line)
+            }
+            if app.buttons["hintButton"].exists && !app.staticTexts["From yesterday"].exists { return }
+            if step == limit { break }
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
             if app.staticTexts["equation"].exists { answerCorrectly() } else { _ = app.staticTexts["equation"].waitForExistence(timeout: 2) }
         }
+        XCTFail("practice did not begin within \(limit) steps of Start: no Help button showed past the From yesterday warm-up", file: file, line: line)
     }
 
     // MARK: Flows
