@@ -35,6 +35,17 @@ extension WalkTimelineTests {
         XCTAssertEqual(both.fresh, [.tens: 10, .ones: 10])
     }
 
+    /// The review's ask for the walkthrough's card to hold still: 152 + 263 makes a new hundred from 11 tens, so the last number's tens all leave.
+    func testPicturesListEveryLayoutTheTradesPassThroughOnceEach() {
+        let hundredJoin = WalkTrade(direction: .join, from: .tens, to: .hundreds)
+        let pictures = WalkBlocks.pictures(numbers: [152, 263], trades: [hundredJoin, hundredJoin])
+        XCTAssertEqual(pictures.count, 5, "the start, then made and moved for each trade, none repeated")
+        XCTAssertEqual(pictures.first?.counts.map(\.tens), [5, 6])
+        XCTAssertEqual(pictures[1].counts.map(\.tens), [1, 0], "ten tens leave: the last number's six first, then four of the first's")
+        XCTAssertEqual(pictures[2].counts.map(\.hundreds), [1, 3])
+        XCTAssertEqual(WalkBlocks.pictures(numbers: [152, 263], trades: []).count, 1)
+    }
+
     // MARK: Timeline
 
     func testAddingWithANewTenJoinsTheOnesWhileBeeSaysTradeThenTheTenSitsInTheTens() throws {

@@ -81,7 +81,6 @@ public struct WalkBlockLayout: Equatable {
     public struct Transit: Equatable {
         /// The kind of block drawn, how many, and the place's area it sits in on the way.
         public let shape: WalkPlace, count: Int, area: WalkPlace
-        public init(shape: WalkPlace, count: Int, area: WalkPlace) { self.shape = shape; self.count = count; self.area = area }
     }
     public var counts: [WalkCounts]
     /// Blocks a finished trade added to the end of the last number's place; they are drawn as new.
@@ -109,6 +108,22 @@ public enum WalkBlocks {
             case (.join, .moved): out.counts[last][t.to] += 1; out.fresh[t.to, default: 0] += 1; out.transit = nil
             case (.breakUp, .moved): out.counts[last][t.to] += 10; out.fresh[t.to, default: 0] += 10; out.transit = nil
             }
+        }
+        return out
+    }
+}
+
+extension WalkBlocks {
+    /// Every picture the trades pass through, the start, each trade's made and moved stages, without repeats: the card is sized to the largest of them.
+    public static func pictures(numbers: [Int], trades: [WalkTrade]) -> [WalkBlockLayout] {
+        var out = [layout(numbers: numbers, trades: [])]
+        var done: [WalkTradeProgress] = []
+        for t in trades {
+            for stage in [WalkTradeStage.made, .moved] {
+                let next = layout(numbers: numbers, trades: done + [WalkTradeProgress(trade: t, stage: stage)])
+                if !out.contains(next) { out.append(next) }
+            }
+            done.append(WalkTradeProgress(trade: t, stage: .moved))
         }
         return out
     }
