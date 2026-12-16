@@ -517,12 +517,15 @@ struct ProblemPanel: View {
             let lit: WalkPlace? = { if case .place(let p)? = walk { return p } else { return nil } }()
             // A trade lights both places it moves blocks between; the new ten, as Bee says it, lights the place it sits in.
             let tradePlaces = walkPicture?.trading.map { [$0.from, $0.to] } ?? (walkPicture?.focusNew == true ? walkPicture?.trades.last.map { [$0.trade.to] } ?? [] : [])
+            let tradeRoom = walkPicture == nil ? [] : WorkedExample.steps(for: item).compactMap(\.blocks?.trade).map {
+                WalkBlockLayout.Transit(shape: $0.to, count: $0.direction == .join ? 1 : 10, area: $0.from)
+            }
             layout {
                 ForEach(Array(blocks.enumerated()), id: \.offset) { index, n in
                     let last = index == blocks.count - 1
                     PlaceValueBlocks(number: n, highlight: lit, counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
                                      bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind), alsoLit: tradePlaces,
-                                     counts: traded.counts[index], fresh: last ? traded.fresh : [:], transit: last ? traded.transit : nil,
+                                     counts: traded.counts[index], fresh: last ? traded.fresh : [:], transit: last ? traded.transit : nil, reserve: last ? tradeRoom : [],
                                      crossed: walkPicture?.crossed ?? [:], dimmed: walkPicture?.group.map { $0 != index } ?? (walkPicture?.focusNew == true && !last),
                                      newOnly: last && walkPicture?.focusNew == true)
                 }
@@ -846,6 +849,8 @@ struct PlaceValueBlocks: View {
     var fresh: [WalkPlace: Int] = [:]
     /// Blocks on their way between two places: drawn in the first place's area, then gone once they are in the other.
     var transit: WalkBlockLayout.Transit? = nil
+    /// Every transit the example's trades will make through this number's places, so their room is kept from the start.
+    var reserve: [WalkBlockLayout.Transit] = []
     /// Blocks crossed off in each place, counted from its last.
     var crossed: [WalkPlace: Int] = [:]
     /// Another number's blocks are the ones Bee is saying: this number's soften.
@@ -900,26 +905,31 @@ struct PlaceValueBlocks: View {
             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
     }
     /// The blocks on their way, in the area of the place they are leaving: a new ten stick, or ten new ones, each fading with Reduce Motion.
+    /// Where a trade of the example will come through this area, the room it needs is kept the whole time, drawn invisible, so the card, the caption
+    /// and the buttons do not move when the blocks arrive or leave.
     @ViewBuilder private func transitView(in area: WalkPlace) -> some View {
         if let t = transit, t.area == area {
-            Group {
-                switch t.shape {
-                case .tens:
-                    // Ten new sticks in two rows of five, so they stay inside the width of the hundreds' column.
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(stride(from: 0, to: t.count, by: 5)), id: \.self) { row in
-                            HStack(alignment: .bottom, spacing: 3) { ForEach(row..<min(row + 5, t.count), id: \.self) { _ in stick(new: true) } }
-                        }
-                    }
-                        .modifier(Joined(id: "new-tens", space: newBlock, on: t.count == 1))
-                case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: true))
-                case .ones:
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
-                        ForEach(0..<t.count, id: \.self) { _ in dot(new: true) }
-                    }.frame(width: CGFloat(5) * (oneSize + 3), alignment: .leading)
+            transitBlocks(t, joined: true)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+        } else if let room = reserve.filter({ $0.area == area }).max(by: { $0.count < $1.count }) {
+            transitBlocks(room, joined: false).hidden().accessibilityHidden(true)
+        }
+    }
+    @ViewBuilder private func transitBlocks(_ t: WalkBlockLayout.Transit, joined: Bool) -> some View {
+        switch t.shape {
+        case .tens:
+            // Ten new sticks in two rows of five, so they stay inside the width of the hundreds' column.
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(stride(from: 0, to: t.count, by: 5)), id: \.self) { row in
+                    HStack(alignment: .bottom, spacing: 3) { ForEach(row..<min(row + 5, t.count), id: \.self) { _ in stick(new: true) } }
                 }
             }
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+            .modifier(Joined(id: "new-tens", space: newBlock, on: joined && t.count == 1))
+        case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: joined))
+        case .ones:
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                ForEach(0..<t.count, id: \.self) { _ in dot(new: true) }
+            }.frame(width: CGFloat(5) * (oneSize + 3), alignment: .leading)
         }
     }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }

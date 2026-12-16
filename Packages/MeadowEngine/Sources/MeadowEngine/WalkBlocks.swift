@@ -81,6 +81,7 @@ public struct WalkBlockLayout: Equatable {
     public struct Transit: Equatable {
         /// The kind of block drawn, how many, and the place's area it sits in on the way.
         public let shape: WalkPlace, count: Int, area: WalkPlace
+        public init(shape: WalkPlace, count: Int, area: WalkPlace) { self.shape = shape; self.count = count; self.area = area }
     }
     public var counts: [WalkCounts]
     /// Blocks a finished trade added to the end of the last number's place; they are drawn as new.
