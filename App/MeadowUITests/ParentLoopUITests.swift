@@ -26,8 +26,7 @@ final class ParentLoopUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["loopNotSetUp"].exists || app.staticTexts["loopNotSetUp"].exists, "no plan yet")
         app.buttons["openPlan"].tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5))
-        let field = app.textFields["planReward"]
-        field.tap(); field.typeText(reward)
+        if !reward.isEmpty { TypedText.enter(reward, into: app.textFields["planReward"]) }
         app.buttons["planSave"].tap()
         XCTAssertTrue(app.staticTexts["kidPageTitle"].waitForExistence(timeout: 5))
     }
@@ -260,7 +259,7 @@ final class ParentLoopUITests: XCTestCase {
 
         // Save and Cancel still work at this size.
         let field = app.textFields["planReward"]
-        field.tap(); field.typeText("Pick a story")
+        TypedText.enter("Pick a story", into: field)
         save.tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForNonExistence(timeout: 5), "Save closes the plan")
         app.buttons["openPlan"].tap()
@@ -329,7 +328,7 @@ final class ParentLoopUITests: XCTestCase {
         openMayaPage(); shot("pl1-kid-page-not-set-up")
         app.buttons["openPlan"].tap()
         XCTAssertTrue(app.staticTexts["planTitle"].waitForExistence(timeout: 5)); shot("pl2-plan-editor")
-        let field = app.textFields["planReward"]; field.tap(); field.typeText("Pick tonight's story")
+        TypedText.enter("Pick tonight's story", into: app.textFields["planReward"])
         app.buttons["planSave"].tap()
         XCTAssertTrue(app.staticTexts["missCardText"].waitForExistence(timeout: 5)); shot("pl3-miss-card")
         launch(hour: 20, extra: ["-uitest-misses"])
