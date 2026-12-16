@@ -187,7 +187,7 @@ struct WalkthroughView: View {
                         .animation(nil, value: caption)   // a new line replaces the old at once: crossfading two lines drew them over each other
                         .accessibilityIdentifier("walkCaption")
                     // The big number counts up with Bee at once. When the answer takes the last number counted, that number moves down to it
-                    // (with Reduce Motion it fades out of its dot as the answer fades in), and nothing is drawn over the caption.
+                    // (with Reduce Motion it fades out of its dot as the answer fades in). No second copy stays over the caption; the moving number passes over it on its way down.
                     Text(running ?? " ").roundedFont(40, .heavy).foregroundColor(Theme.greenEdge)
                         .minimumScaleFactor(0.6).lineLimit(1)
                         .modifier(HandDownTarget(space: handDown, active: runningMoves && !reduceMotion))

@@ -241,6 +241,22 @@ final class WalkTimelineTests: XCTestCase {
         XCTAssertEqual(ten.beats(ofStep: 1).first?.running, first, "the slide's own 10 waits for the dots to arrive")
     }
 
+    /// F33: a trade step lights the same place as the step before, so the total Bee is talking about (the 12) stays up through it.
+    func testATradeStepKeepsTheTotalOfTheStepBefore() throws {
+        for kind in ["add2Regroup", "add3"] {
+            let steps = WorkedExample.steps(for: try example(kind: kind))
+            let timeline = WalkTimeline.make(steps: steps, clips: clips, pace: pace)
+            var checked = 0
+            for i in 1..<steps.count where steps[i].highlight == steps[i - 1].highlight {
+                if case .place = steps[i].highlight, let before = timeline.beats(ofStep: i - 1).last?.running {
+                    checked += 1
+                    XCTAssertEqual(timeline.beats(ofStep: i).first?.running, before, "\(kind) step \(i) keeps \(before)")
+                }
+            }
+            XCTAssertGreaterThan(checked, 0, "\(kind) has a step that lights the same place again")
+        }
+    }
+
     /// F35: a count of one place never lands on another: the beat says which place its numbers are on.
     func testNumbersCountedOnOnesBlocksAreMarkedAsOnesNotTens() throws {
         let item = try example(kind: "tensDigit") { $0.workspace.blocks[0] % 10 > 0 && $0.workspace.blocks[0] / 10 % 10 > 0 }

@@ -125,7 +125,8 @@ public struct WalkTimeline: Equatable {
         for (i, step) in steps.enumerated() {
             let before = beats.count
             stepCaption = step.caption
-            if case .place = step.highlight, step.highlight != previousHighlight { numbers = [:]; numbersPlace = nil }
+            let litNewPlace = step.highlight != previousHighlight
+            if case .place = step.highlight, litNewPlace { numbers = [:]; numbersPlace = nil }
             previousHighlight = step.highlight
             let sentences = SpeechText.sentences(step.spoken)
             // A result Bee says in this step waits for her words: the last number counted, the ten the slide makes, or the number her closing
@@ -142,7 +143,9 @@ public struct WalkTimeline: Equatable {
                 running = step.running
                 if let last = lastCounted, running == String(last.number) { numbers[last.slot] = nil; handedDown = true; lastCounted = nil }
             }
-            if waits { if case .place = step.highlight, lastCounted == nil { running = nil } } else if step.running != nil { settle() }
+            // The big number clears only when a step lights a different place than the one before; a trade step lights the same place and
+            // keeps the total Bee is still talking about (the 12 in 'Trade ten ones for a new ten.').
+            if waits { if case .place = step.highlight, litNewPlace, lastCounted == nil { running = nil } } else if step.running != nil { settle() }
             func lines() {
                 let endsOnLine = step.event == nil && (step.counting == nil || (step.counting?.after ?? 0) < sentences.count)
                 if step.counting?.after == 0 { counts() }
