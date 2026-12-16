@@ -35,6 +35,35 @@ enum TapTarget {
         XCTAssertLessThan(top.frame.minY, before - 10, "the page scrolled to its end", file: file, line: line)
     }
 
+    /// Drags the page until `element` is wholly inside what the screen shows of it: its scroll view, cut at `cover` where
+    /// that floats over the page's end (the grown-up pages' tab bar, the talk-through over a problem). Each drag holds
+    /// before letting go, so it stops without a flick, and is as long as the distance that centres the element: one slow
+    /// swipe carried a Plan row's top 110 to 130 pt above the screen on an iPhone SE. A page that fits without a scroll
+    /// view is the window, cut at `cover`, and is not dragged.
+    static func scrollOnScreen(_ element: XCUIElement, coveredBy cover: XCUIElement, in app: XCUIApplication,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+        func shown() -> CGRect {
+            let window = app.windows.firstMatch.frame
+            let area = scroll.exists ? scroll.frame.intersection(window) : window
+            guard cover.exists else { return area }
+            return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, cover.frame.minY) - area.minY)
+        }
+        // Within half a point: frames read on a 3x screen land on thirds of a point.
+        func fits() -> Bool { shown().insetBy(dx: -0.5, dy: -0.5).contains(element.frame) }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<6 where scroll.exists && !fits() {
+            let area = shown()
+            // Positive drags the page up. Capped so both ends of the drag stay inside the area, away from its edges.
+            let distance = max(-area.height * 0.6, min(area.height * 0.6, element.frame.midY - area.midY))
+            origin.withOffset(CGVector(dx: area.midX, dy: area.midY + distance / 2))
+                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: area.midX, dy: area.midY - distance / 2)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        XCTAssertTrue(fits(), "\(element.identifier) fits inside the page the screen shows: \(element.frame) in \(shown())",
+                      file: file, line: line)
+    }
+
     /// Waits for the element's label to differ from `old`, the sign that a press moved on to the next question.
     static func labelChanges(_ element: XCUIElement, from old: String, timeout: TimeInterval = 3) -> Bool {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", old), object: element)

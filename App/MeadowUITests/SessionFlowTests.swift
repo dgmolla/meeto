@@ -30,13 +30,25 @@ final class SessionFlowTests: XCTestCase {
     func answerCorrectly() {
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
         if app.buttons["checkTapped"].exists {
-            for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
-            app.buttons["checkTapped"].tap()
+            for slot in 0..<answer { press(app.otherElements["slot-\(slot)"].firstMatch) }
+            press(app.buttons["checkTapped"])
         } else {
             let tile = app.buttons["\(answer)"]
             XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
-            tile.tap()
+            press(tile)
         }
+    }
+
+    /// Presses an answer the way a finger does. While the talk-through is open the problem scrolls above it and its answers
+    /// are one scroll away, so a covered answer is first dragged above the sheet and then touched at its center. On iOS 17.5
+    /// `tap()` on a tile with only its top edge above the sheet touched the sheet instead and pressed nothing, though
+    /// `isHittable` read true; on iOS 26.5 the same `tap()` pressed it.
+    func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let sheet = app.otherElements["tutorSheet"]
+        guard sheet.exists else { return element.tap() }
+        TapTarget.scrollOnScreen(element, coveredBy: sheet, in: app, file: file, line: line)
+        let frame = element.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     func answerWrong() {
