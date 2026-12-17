@@ -214,8 +214,9 @@ struct ItemScreen: View {
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
-    /// it leaves, as on an iPhone SE or a 17 Pro, they scroll, starting at the top: the title shows when the sheet
-    /// opens and the answers are one scroll away, because the kid may still answer while the sheet is open.
+    /// it leaves, as on an iPhone SE or a 17 Pro, they scroll. A one-tap problem starts at the top: the title shows
+    /// when the sheet opens, its reply chips carry the talk on, and the answers are one scroll away, because the kid
+    /// may still answer while the sheet is open. A step rests at its end instead (`restAtTheEnd`).
     /// Without the sheet they rest as one page and scroll only when they do not fit. A fit test there would pick the
     /// scroll at the largest text size on an SE, where the page fits only by shrinking the equation.
     /// Neither version fades in or out: inside the session's animation the two cross-faded, so the problem dimmed
@@ -237,12 +238,32 @@ struct ItemScreen: View {
             } else {
                 ViewThatFits(in: .vertical) {
                     problem
-                    ScrollView { problem }
+                    ScrollViewReader { proxy in
+                        ScrollView { problem.id(Self.pageEnd) }
+                            .onAppear { restAtTheEnd(proxy) }
+                            // A second slip on the same step keeps this page and changes the line, and with it the sheet's height;
+                            // a slip on a one-tap problem with the sheet open can open the steps under it.
+                            .onChange(of: model.tutorTurn) { _ in restAtTheEnd(proxy) }
+                    }
                 }
                 .transition(.identity)
             }
         }
         .padding(.top, 12)
+    }
+
+    private static let pageEnd = "problemPageEnd"
+
+    /// On a step the sheet holds Bee's line and no reply chips, so the tiles are the child's only way on: the page rests
+    /// at its end, with the prompt and every tile above the sheet and the slipped tile in view as it turns honey. Started
+    /// at its top, as a one-tap problem is, an iPhone SE left the lower row of tiles under the sheet until the child scrolled.
+    /// What no longer fits is the top of the page, which scrolls back. A main-queue turn later, so the page has its height
+    /// beside the sheet and moves up with it; a cut under Reduce Motion.
+    private func restAtTheEnd(_ proxy: ScrollViewProxy) {
+        guard model.step != nil else { return }
+        DispatchQueue.main.async {
+            withAnimation(reduceMotion ? nil : Motion.move) { proxy.scrollTo(Self.pageEnd, anchor: .bottom) }
+        }
     }
 
     private var problem: some View {
