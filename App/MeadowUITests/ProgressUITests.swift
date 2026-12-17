@@ -84,7 +84,7 @@ final class ProgressUITests: XCTestCase {
         app.tabBars.buttons["Family"].tap()
         app.buttons["addKid"].tap()
         let field = app.textFields["nicknameField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 3)); field.tap(); field.typeText("Leo")
+        XCTAssertTrue(field.waitForExistence(timeout: 3)); TypedText.enter("Leo", into: field)
         app.buttons["saveProfile"].tap()
         XCTAssertTrue(app.buttons["family-open-Leo"].waitForExistence(timeout: 3))
         app.tabBars.buttons["Progress"].tap()

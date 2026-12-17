@@ -89,7 +89,7 @@ The App Store capture pins its day (`-uitest-clock-day`) as well as its hour: on
 
 On a grown-up tab page, a UI test that must land an element on screen moves the page with held drags no longer than the distance left, as `TapTarget.scrollOnScreen` does: one slow swipe flings, and on an iPhone SE it carried a Plan row past the top of the screen. Count what sits under the floating tab bar as off screen: the kid page's own swipe helper did not, so the largest-text miss actions test read the tab bar's words instead of Shorter today. A sheet over a sheet is the exception: there a slow drag moved the sheet instead of its content, so `TapTarget.bringOnScreen` swipes both ways. Run a test that scrolls on the SE as well as a Pro: the gate and CI never run UI tests.
 
-`typeText` can return before the app has taken in every key: on a busy iPhone SE the nickname field still read "Maria Gu" as Save was tapped, and that tap saved nothing. Wait for the field's value to equal the typed text before tapping Save, as `ProfilesTests.addKid` does.
+`typeText` can return before the app has taken in every key: on a busy iPhone SE the nickname field still read "Maria Gu" as Save was tapped, and that tap saved nothing. Type with `TypedText.enter`, which waits until the field's value equals the typed text before the test taps Save or anything else.
 
 On iOS 17, on-device text recognition read nothing in a crop as tight as a short word at the smallest text size (the quiet hours "to"), yet read the same pixels with a margin around them: `ScreenText` frames each crop in its own background before reading, so keep that border.
 

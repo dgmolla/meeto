@@ -41,7 +41,7 @@ final class OnboardingUITests: XCTestCase {
         // An empty nickname asks again, kindly.
         app.buttons["formSave"].tap()
         XCTAssertTrue(app.staticTexts["formError"].waitForExistence(timeout: 3))
-        field.tap(); field.typeText("Leo")
+        TypedText.enter("Leo", into: field)
         // Age is one tap on a number (Round 3), not a stepper: 7 starts chosen, and a tap moves the choice.
         XCTAssertTrue(app.buttons["age-7"].isSelected)
         app.buttons["age-8"].tap()

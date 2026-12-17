@@ -16,7 +16,7 @@ enum FirstRun {
         passGate(app)
         let field = app.textFields["nicknameField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap(); field.typeText(name)
+        TypedText.enter(name, into: field)
         app.buttons["formSave"].tap()
         XCTAssertTrue(app.staticTexts["handoffTitle"].waitForExistence(timeout: 5))
         app.buttons["handoffReady"].tap()

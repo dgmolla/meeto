@@ -98,8 +98,7 @@ final class BarEdgeUITests: XCTestCase {
         FirstRun.passGate(app)
         let field = app.textFields["nicknameField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("Leo")
+        TypedText.enter("Leo", into: field)
         let shot = app.screenshot()
         if let dir = ProcessInfo.processInfo.environment["MEADOW_SCREENSHOT_DIR"] {
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
