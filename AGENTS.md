@@ -97,6 +97,8 @@ On iOS 17.5, `tap()` on an answer tile with only its top edge above the open tal
 
 A UI test loop that waits for an element to appear gets a step limit and checks that the app is still running, as `SessionFlowTests.reachPractice` does: on iOS 17.5 Apple's test automation library sometimes crashes the app (a null `strcmp` in XCTAutomationSupport when the system throttles the app's logging), a stopped app answers every query with nothing, and a loop with no limit polled it for ten minutes until the run was cancelled.
 
+Never drop a form's focus in the same tap that replaces the form: the keyboard's hide animation resizes the form as it goes, the replacement cuts those UIKit animations off, and in 2 of 120 first-kid Saves UIKit reported one started twice and stopped once, so XCUITest never saw the app idle and waited 60 s at every later step. Replace the form with its field still focused, so the keyboard leaves with it and nothing animates, and drop focus only when the form stays (an error), as `FirstKidForm.save` does.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
