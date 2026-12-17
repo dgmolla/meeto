@@ -114,14 +114,13 @@ public enum WalkBlocks {
 }
 
 extension WalkBlocks {
-    /// Every picture the trades pass through, the start, each trade's made and moved stages, without repeats: the card is sized to the largest of them.
+    /// Every picture the trades pass through: the start, then each trade's made and moved stages. Each place is sized to the biggest of them.
     public static func pictures(numbers: [Int], trades: [WalkTrade]) -> [WalkBlockLayout] {
         var out = [layout(numbers: numbers, trades: [])]
         var done: [WalkTradeProgress] = []
         for t in trades {
             for stage in [WalkTradeStage.made, .moved] {
-                let next = layout(numbers: numbers, trades: done + [WalkTradeProgress(trade: t, stage: stage)])
-                if !out.contains(next) { out.append(next) }
+                out.append(layout(numbers: numbers, trades: done + [WalkTradeProgress(trade: t, stage: stage)]))
             }
             done.append(WalkTradeProgress(trade: t, stage: .moved))
         }

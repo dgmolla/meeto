@@ -35,13 +35,15 @@ extension WalkTimelineTests {
         XCTAssertEqual(both.fresh, [.tens: 10, .ones: 10])
     }
 
-    /// The review's ask for the walkthrough's card to hold still: 152 + 263 makes a new hundred from 11 tens, so the last number's tens all leave.
-    func testPicturesListEveryLayoutTheTradesPassThroughOnceEach() {
+    /// 152 + 263 makes a new hundred from 11 tens: the walkthrough sizes each place to the biggest picture the trade passes through, so the picture
+    /// list is the start, the tens gone, and the new hundred in place.
+    func testPicturesAreTheStartAndEachStageOfTheTrade() {
         let hundredJoin = WalkTrade(direction: .join, from: .tens, to: .hundreds)
-        let pictures = WalkBlocks.pictures(numbers: [152, 263], trades: [hundredJoin, hundredJoin])
-        XCTAssertEqual(pictures.count, 5, "the start, then made and moved for each trade, none repeated")
-        XCTAssertEqual(pictures.first?.counts.map(\.tens), [5, 6])
+        let pictures = WalkBlocks.pictures(numbers: [152, 263], trades: [hundredJoin])
+        XCTAssertEqual(pictures.count, 3)
+        XCTAssertEqual(pictures[0].counts.map(\.tens), [5, 6])
         XCTAssertEqual(pictures[1].counts.map(\.tens), [1, 0], "ten tens leave: the last number's six first, then four of the first's")
+        XCTAssertEqual(pictures[1].transit, .init(shape: .hundreds, count: 1, area: .tens))
         XCTAssertEqual(pictures[2].counts.map(\.hundreds), [1, 3])
         XCTAssertEqual(WalkBlocks.pictures(numbers: [152, 263], trades: []).count, 1)
     }

@@ -506,40 +506,29 @@ struct ProblemPanel: View {
         return "\(item.workspace.filled) filled and \(item.workspace.total - item.workspace.filled) empty spots"
     }
 
-    /// The place-value blocks of every number, after the trades in `traded`. Not live: the same blocks with nothing lit, only to hold their room.
-    @ViewBuilder private func placeBlocks(_ traded: WalkBlockLayout, live: Bool) -> some View {
-        // Three-digit numbers are stacked so two of them fit a phone width.
-        let blocks = item.workspace.blocks
-        let stacked = blocks.contains { $0 >= 100 }
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
-        let lit: WalkPlace? = { if live, case .place(let p)? = walk { return p } else { return nil } }()
-        // A trade lights both places it moves blocks between; the new ten, as Bee says it, lights the place it sits in.
-        let tradePlaces = !live ? [] : walkPicture?.trading.map { [$0.from, $0.to] } ?? (walkPicture?.focusNew == true ? walkPicture?.trades.last.map { [$0.trade.to] } ?? [] : [])
-        layout {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { index, n in
-                let last = index == blocks.count - 1
-                PlaceValueBlocks(number: n, highlight: lit, counted: live ? walkBlocks : nil, numbers: live ? walkNumbers : [:], hand: live ? walkHand : nil,
-                                 bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind), alsoLit: tradePlaces,
-                                 counts: traded.counts[index], fresh: last ? traded.fresh : [:], transit: last ? traded.transit : nil,
-                                 crossed: live ? walkPicture?.crossed ?? [:] : [:],
-                                 dimmed: live && (walkPicture?.group.map { $0 != index } ?? (walkPicture?.focusNew == true && !last)),
-                                 newOnly: live && last && walkPicture?.focusNew == true)
-            }
-        }
-    }
-
     @ViewBuilder private var workspaceView: some View {
         if !item.workspace.blocks.isEmpty {
             // Place-value blocks: a big flat is a hundred, a tall stick is a ten, a little dot is a one.
-            // Every picture the trades pass through is also drawn, hidden, behind the current one, so the card keeps the height and width of the tallest
-            // and nothing under it (the caption, the buttons) moves while blocks leave, arrive or change how many rows a place fills.
-            let traded = WalkBlocks.layout(numbers: item.workspace.blocks, trades: walkPicture?.trades ?? [])
-            let ghosts: [WalkBlockLayout] = walkPicture == nil ? [] : WalkBlocks.pictures(numbers: item.workspace.blocks, trades: WorkedExample.steps(for: item).compactMap(\.blocks?.trade))
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(ghosts.enumerated()), id: \.offset) { _, ghost in
-                    placeBlocks(ghost, live: false).hidden().accessibilityHidden(true)
+            // Three-digit numbers are stacked so two of them fit a phone width.
+            let blocks = item.workspace.blocks
+            let stacked = blocks.contains { $0 >= 100 }
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
+            let traded = WalkBlocks.layout(numbers: blocks, trades: walkPicture?.trades ?? [])
+            // Every picture the example's trades pass through: each place keeps the room of its biggest, so a trade moves only the blocks it trades.
+            let passing = walkPicture == nil ? [] : WalkBlocks.pictures(numbers: blocks, trades: WorkedExample.steps(for: item).compactMap(\.blocks?.trade))
+            let lit: WalkPlace? = { if case .place(let p)? = walk { return p } else { return nil } }()
+            // A trade lights both places it moves blocks between; the new ten, as Bee says it, lights the place it sits in.
+            let tradePlaces = walkPicture?.trading.map { [$0.from, $0.to] } ?? (walkPicture?.focusNew == true ? walkPicture?.trades.last.map { [$0.trade.to] } ?? [] : [])
+            layout {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, n in
+                    let last = index == blocks.count - 1
+                    PlaceValueBlocks(number: n, highlight: lit, counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
+                                     bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind), alsoLit: tradePlaces,
+                                     counts: traded.counts[index], fresh: last ? traded.fresh : [:], transit: last ? traded.transit : nil,
+                                     passing: passing.map { BlockPicture(counts: $0.counts[index], transit: last ? $0.transit : nil) },
+                                     crossed: walkPicture?.crossed ?? [:], dimmed: walkPicture?.group.map { $0 != index } ?? (walkPicture?.focusNew == true && !last),
+                                     newOnly: last && walkPicture?.focusNew == true)
                 }
-                placeBlocks(traded, live: true)
             }
             .animation(reduceMotion ? Motion.fade : Motion.move, value: traded)
         } else if item.kindIsCompare {
@@ -841,6 +830,12 @@ struct CloseView: View {
 
 /// A number drawn as hundreds flats, tens sticks and ones dots. Two or three digits.
 /// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
+/// One number's blocks in one picture of a walkthrough: how many of each place, and the blocks on their way.
+struct BlockPicture: Equatable {
+    var counts: WalkCounts
+    var transit: WalkBlockLayout.Transit?
+}
+
 struct PlaceValueBlocks: View {
     var number: Int
     /// In a walkthrough: the place being talked about. The other places soften.
@@ -860,6 +855,8 @@ struct PlaceValueBlocks: View {
     var fresh: [WalkPlace: Int] = [:]
     /// Blocks on their way between two places: drawn in the first place's area, then gone once they are in the other.
     var transit: WalkBlockLayout.Transit? = nil
+    /// Every picture this number's blocks pass through, so each place keeps the room of its biggest and blocks a trade does not touch stay where they are.
+    var passing: [BlockPicture] = []
     /// Blocks crossed off in each place, counted from its last.
     var crossed: [WalkPlace: Int] = [:]
     /// Another number's blocks are the ones Bee is saying: this number's soften.
@@ -914,13 +911,13 @@ struct PlaceValueBlocks: View {
             .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
     }
     /// The blocks on their way, in the area of the place they are leaving: a new ten stick, or ten new ones, each fading with Reduce Motion.
-    @ViewBuilder private func transitView(in area: WalkPlace) -> some View {
+    @ViewBuilder private func transitView(_ transit: WalkBlockLayout.Transit?, in area: WalkPlace, live: Bool) -> some View {
         if let t = transit, t.area == area {
-            transitBlocks(t)
+            transitBlocks(t, joined: live)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
         }
     }
-    @ViewBuilder private func transitBlocks(_ t: WalkBlockLayout.Transit) -> some View {
+    @ViewBuilder private func transitBlocks(_ t: WalkBlockLayout.Transit, joined: Bool) -> some View {
         switch t.shape {
         case .tens:
             // Ten new sticks in two rows of five, so they stay inside the width of the hundreds' column.
@@ -929,8 +926,8 @@ struct PlaceValueBlocks: View {
                     HStack(alignment: .bottom, spacing: 3) { ForEach(row..<min(row + 5, t.count), id: \.self) { _ in stick(new: true) } }
                 }
             }
-            .modifier(Joined(id: "new-tens", space: newBlock, on: t.count == 1))
-        case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: true))
+            .modifier(Joined(id: "new-tens", space: newBlock, on: joined && t.count == 1))
+        case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: joined))
         case .ones:
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
                 ForEach(0..<t.count, id: \.self) { _ in dot(new: true) }
@@ -942,57 +939,73 @@ struct PlaceValueBlocks: View {
     private var oneSize: CGFloat { bigOnes ? 12 : 10 }
     private var shown: WalkCounts { counts ?? WalkCounts(number) }
     private var hundreds: Int { shown.hundreds }
-    private var tens: Int { shown.tens }
-    private var ones: Int { shown.ones }
+
+    /// A place's column: its live blocks on top of hidden copies of every picture it passes through, all from its top-left, so the column keeps the
+    /// room of its biggest and its blocks do not slide when another place changes.
+    private func column<Content: View>(_ content: @escaping (WalkCounts, WalkBlockLayout.Transit?, Bool) -> Content) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(passing.enumerated()), id: \.offset) { _, picture in
+                content(picture.counts, picture.transit, false).hidden().accessibilityHidden(true)
+            }
+            content(shown, transit, true)
+        }
+    }
 
     var body: some View {
+        let anyHundreds = hundreds > 0 || transit?.area == .hundreds || passing.contains { $0.counts.hundreds > 0 || $0.transit?.area == .hundreds }
         HStack(alignment: .bottom, spacing: 10) {
-            if hundreds > 0 || transit?.area == .hundreds {
-                VStack(alignment: .leading, spacing: 3) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
-                        ForEach(0..<hundreds, id: \.self) { i in
-                            flat(new: isFresh(.hundreds, i, of: hundreds))
-                                .modifier(Joined(id: "new-hundreds", space: newBlock, on: i == hundreds - 1 && (fresh[.hundreds] ?? 0) > 0))
-                                .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
-                                .overlay { edge(.hundreds, i, of: hundreds) }
-                                .opacity(fade(.hundreds, i, of: hundreds))
-                                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
-                        }
-                    }.frame(width: CGFloat(min(max(hundreds, 1), 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
-                    transitView(in: .hundreds)
+            if anyHundreds {
+                column { counts, t, live in
+                    VStack(alignment: .leading, spacing: 3) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
+                            ForEach(0..<counts.hundreds, id: \.self) { i in
+                                flat(new: isFresh(.hundreds, i, of: counts.hundreds))
+                                    .modifier(Joined(id: "new-hundreds", space: newBlock, on: live && i == counts.hundreds - 1 && (fresh[.hundreds] ?? 0) > 0))
+                                    .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
+                                    .overlay { edge(.hundreds, i, of: counts.hundreds) }
+                                    .opacity(fade(.hundreds, i, of: counts.hundreds))
+                                    .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                            }
+                        }.frame(width: CGFloat(min(max(counts.hundreds, 1), 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
+                        transitView(t, in: .hundreds, live: live)
+                    }
                 }
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
             // Rows of nine: a take-away that trades a hundred for ten tens holds up to 18 sticks, and nine across is the widest row that still fits
             // an iPhone SE's card beside the hundreds and the ones.
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(Array(stride(from: 0, to: tens, by: 9)), id: \.self) { row in
-                    HStack(alignment: .bottom, spacing: 3) {
-                        ForEach(row..<min(row + 9, tens), id: \.self) { i in
-                            stick(new: isFresh(.tens, i, of: tens))
-                                .modifier(Joined(id: "new-tens", space: newBlock, on: i == tens - 1 && (fresh[.tens] ?? 0) == 1))
-                                .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
-                                .overlay { edge(.tens, i, of: tens) }
-                                .opacity(fade(.tens, i, of: tens))
-                                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+            column { counts, t, live in
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(stride(from: 0, to: counts.tens, by: 9)), id: \.self) { row in
+                        HStack(alignment: .bottom, spacing: 3) {
+                            ForEach(row..<min(row + 9, counts.tens), id: \.self) { i in
+                                stick(new: isFresh(.tens, i, of: counts.tens))
+                                    .modifier(Joined(id: "new-tens", space: newBlock, on: live && i == counts.tens - 1 && (fresh[.tens] ?? 0) == 1))
+                                    .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
+                                    .overlay { edge(.tens, i, of: counts.tens) }
+                                    .opacity(fade(.tens, i, of: counts.tens))
+                                    .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                            }
                         }
                     }
+                    transitView(t, in: .tens, live: live)
                 }
-                transitView(in: .tens)
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             // Ones in rows of five, like every other dot picture.
-            VStack(alignment: .leading, spacing: 3) {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
-                    ForEach(0..<ones, id: \.self) { i in
-                        dot(new: isFresh(.ones, i, of: ones))
-                            .overlay { blockNumber(.ones, i, size: 10) }
-                            .overlay { edge(.ones, i, of: ones) }
-                            .opacity(fade(.ones, i, of: ones))
-                            .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
-                    }
-                }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * (oneSize + 3), alignment: .leading)
-                transitView(in: .ones)
+            column { counts, t, live in
+                VStack(alignment: .leading, spacing: 3) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                        ForEach(0..<counts.ones, id: \.self) { i in
+                            dot(new: isFresh(.ones, i, of: counts.ones))
+                                .overlay { blockNumber(.ones, i, size: 10) }
+                                .overlay { edge(.ones, i, of: counts.ones) }
+                                .opacity(fade(.ones, i, of: counts.ones))
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                        }
+                    }.frame(width: counts.ones == 0 ? 0 : CGFloat(min(max(counts.ones, 1), 5)) * (oneSize + 3), alignment: .leading)
+                    transitView(t, in: .ones, live: live)
+                }
             }
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
