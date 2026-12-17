@@ -15,8 +15,8 @@ final class WalkthroughUITests: XCTestCase {
 
     /// The big number under the picture, or nil while it is empty: it is hidden from VoiceOver (and so from the tests) until Bee has said a number.
     func bigNumber() -> String? {
-        let number = app.staticTexts["walkRunning"]
-        return number.exists ? number.label : nil
+        // One snapshot: `exists` then `label` are two reads, and the number can leave the page between them.
+        return (try? app.staticTexts["walkRunning"].snapshot())?.label
     }
 
     var stepCount: Int {
