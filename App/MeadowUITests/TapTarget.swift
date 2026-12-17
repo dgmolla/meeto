@@ -43,14 +43,8 @@ enum TapTarget {
     static func scrollOnScreen(_ element: XCUIElement, coveredBy cover: XCUIElement, in app: XCUIApplication,
                                file: StaticString = #filePath, line: UInt = #line) {
         let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
-        func shown() -> CGRect {
-            let window = app.windows.firstMatch.frame
-            let area = scroll.exists ? scroll.frame.intersection(window) : window
-            guard cover.exists else { return area }
-            return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, cover.frame.minY) - area.minY)
-        }
-        // Within half a point: frames read on a 3x screen land on thirds of a point.
-        func fits() -> Bool { shown().insetBy(dx: -0.5, dy: -0.5).contains(element.frame) }
+        func shown() -> CGRect { shownArea(of: element, coveredBy: cover, in: app) }
+        func fits() -> Bool { isShown(element, coveredBy: cover, in: app) }
         let origin = app.coordinate(withNormalizedOffset: .zero)
         for _ in 0..<6 where scroll.exists && !fits() {
             let area = shown()
@@ -62,6 +56,22 @@ enum TapTarget {
         }
         XCTAssertTrue(fits(), "\(element.identifier) fits inside the page the screen shows: \(element.frame) in \(shown())",
                       file: file, line: line)
+    }
+
+    /// What the screen shows of the page holding `element`: its scroll view, or the window when it has none, cut at `cover`
+    /// where that floats over the page's end.
+    static func shownArea(of element: XCUIElement, coveredBy cover: XCUIElement, in app: XCUIApplication) -> CGRect {
+        let scroll = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+        let window = app.windows.firstMatch.frame
+        let area = scroll.exists ? scroll.frame.intersection(window) : window
+        guard cover.exists else { return area }
+        return CGRect(x: area.minX, y: area.minY, width: area.width, height: min(area.maxY, cover.frame.minY) - area.minY)
+    }
+
+    /// Whether `element` is wholly inside what the screen shows of its page, within half a point: frames read on a 3x screen
+    /// land on thirds of a point.
+    static func isShown(_ element: XCUIElement, coveredBy cover: XCUIElement, in app: XCUIApplication) -> Bool {
+        shownArea(of: element, coveredBy: cover, in: app).insetBy(dx: -0.5, dy: -0.5).contains(element.frame)
     }
 
     /// Waits for the element's label to differ from `old`, the sign that a press moved on to the next question.

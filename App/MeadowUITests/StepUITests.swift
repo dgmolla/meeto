@@ -27,10 +27,7 @@ final class StepUITests: XCTestCase {
         let item = app.staticTexts["equation"].label
         var slipped = 0
         for index in 0..<4 {
-            let tile = app.buttons["stepChoice-\(index)"]
-            // Once a slip opens the talk-through, the tiles can sit under it, a scroll away, as a child on a small phone meets them.
-            TapTarget.scrollOnScreen(tile, coveredBy: app.otherElements["tutorSheet"], in: app)
-            tile.tap()
+            app.buttons["stepChoice-\(index)"].tap()
             let end = Date().addingTimeInterval(2)
             while Date() < end {
                 if !prompt.exists || prompt.label != old || app.staticTexts["equation"].label != item { return slipped }
@@ -92,7 +89,7 @@ final class StepUITests: XCTestCase {
 
     /// Three-digit problems have the most steps and the longest questions: they fit or scroll, and every tile is a full target.
     func testStepsFitAndEveryTileIsAFullTarget() {
-        launch(skill: "add3", extra: ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(skill: "add3", extra: largestText)
         TapTarget.save(app, "step-first")
         for index in 0..<4 { TapTarget.assertFullFrame(app.buttons["stepChoice-\(index)"], in: app) }
         for index in 0..<4 { XCTAssertFalse(app.buttons["stepChoice-\(index)"].label.isEmpty, "tile \(index) has a VoiceOver label") }
@@ -141,6 +138,75 @@ final class StepUITests: XCTestCase {
         let item = app.staticTexts["equation"].label
         while app.staticTexts["equation"].label == item, app.staticTexts["stepPrompt"].exists { answerStep() }
         XCTAssertNotEqual(buds.value as? String, start, "the problem finished and filled one bud")
+    }
+
+    /// The largest text size when MEADOW_LARGEST_TEXT is set, for a second run of these tests at that size.
+    var largestText: [String] {
+        ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : GateLayoutUITests.largestTextSize
+    }
+
+    /// Waits until the tiles and Bee's sheet stop moving, as the sheet slides up and the page moves with it: two reads a tenth of a second apart agree.
+    func settle() {
+        let watched = (0..<4).map { app.buttons["stepChoice-\($0)"] } + [app.otherElements["tutorSheet"]]
+        var last: [CGRect] = []
+        let end = Date().addingTimeInterval(3)
+        while Date() < end {
+            let now = watched.map(\.frame)
+            if now == last { return }
+            last = now
+            usleep(100_000)
+        }
+    }
+
+    func assertEveryTileShowsAboveTheSheet(file: StaticString = #filePath, line: UInt = #line) {
+        let sheet = app.otherElements["tutorSheet"]
+        for index in 0..<4 {
+            let tile = app.buttons["stepChoice-\(index)"]
+            XCTAssertTrue(TapTarget.isShown(tile, coveredBy: sheet, in: app),
+                          "\(tile.identifier) \(tile.frame) shows above Bee's sheet \(sheet.frame) with no drag", file: file, line: line)
+        }
+    }
+
+    /// On an iPhone SE a slip on a step opened Bee's sheet over the lower row of tiles, and the child had to scroll to answer.
+    /// Once the sheet opens every tile shows above it, whether a step tile slipped or a one-tap miss opened the steps, and
+    /// a press where a tile shows answers it with no drag.
+    func testASlipLeavesEveryStepTileAboveBeesSheet() {
+        launch(extra: largestText)
+        let sheet = app.otherElements["tutorSheet"]
+        // The last tile of each step is tried first, so the slip is in the lower row, the one the sheet covered.
+        var slipped = false
+        while !slipped && app.staticTexts["stepPrompt"].exists {
+            for index in (0..<4).reversed() {
+                app.buttons["stepChoice-\(index)"].tap()
+                if sheet.waitForExistence(timeout: 1) { slipped = true; break }
+            }
+        }
+        XCTAssertTrue(slipped, "a tile slipped and Bee's sheet opened")
+        settle()
+        TapTarget.save(app, "step-slip-tiles")
+        let prompt = app.staticTexts["stepPrompt"]
+        let old = prompt.label
+        var moved = false
+        // Each slip on the way changes Bee's line, and with it the sheet's height.
+        for index in 0..<4 where !moved {
+            let tile = app.buttons["stepChoice-\(index)"]
+            if sheet.exists { settle(); assertEveryTileShowsAboveTheSheet() }
+            // A finger presses where it sees the tile, at its center.
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: tile.frame.midX, dy: tile.frame.midY)).tap()
+            moved = TapTarget.labelChanges(prompt, from: old, timeout: 2)
+        }
+        XCTAssertTrue(moved, "a press where a tile shows moved the step on")
+        app.terminate()
+
+        // At seed 38 the first problem is 654 − 383, and 371 kept the hundred: that slip opens the steps at the hundreds with Bee's line.
+        launch(skill: "add3", seed: "38", extra: ["-uitest-nosteps"] + largestText)
+        guard let choice = (0..<4).map({ app.buttons["choice-\($0)"] }).first(where: { $0.label == "371" }) else { return XCTFail("no 371 tile") }
+        choice.tap()
+        XCTAssertTrue(app.staticTexts["stepPrompt"].waitForExistence(timeout: 3), "371 opens the steps")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 3), "with Bee's line")
+        settle()
+        TapTarget.save(app, "one-tap-miss-tiles")
+        assertEveryTileShowsAboveTheSheet()
     }
 
     /// On three-digit taking away, Bee's line for a trade slip names the place where it happened, in the words the captain read
