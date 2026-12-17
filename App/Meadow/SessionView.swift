@@ -239,7 +239,8 @@ struct ItemScreen: View {
                 ViewThatFits(in: .vertical) {
                     problem
                     ScrollViewReader { proxy in
-                        ScrollView { problem.id(Self.pageEnd) }
+                        // Faded at its top edge: resting at its end on an SE leaves the buds and Help, or the step badge, part-way past it.
+                        FadingScrollView { problem.id(Self.pageEnd) }
                             .onAppear { restAtTheEnd(proxy) }
                             // A second slip on the same step keeps this page and changes the line, and with it the sheet's height;
                             // a slip on a one-tap problem with the sheet open can open the steps under it.
