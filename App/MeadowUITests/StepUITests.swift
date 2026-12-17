@@ -89,7 +89,7 @@ final class StepUITests: XCTestCase {
 
     /// Three-digit problems have the most steps and the longest questions: they fit or scroll, and every tile is a full target.
     func testStepsFitAndEveryTileIsAFullTarget() {
-        launch(skill: "add3", extra: ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(skill: "add3", extra: largestText)
         TapTarget.save(app, "step-first")
         for index in 0..<4 { TapTarget.assertFullFrame(app.buttons["stepChoice-\(index)"], in: app) }
         for index in 0..<4 { XCTAssertFalse(app.buttons["stepChoice-\(index)"].label.isEmpty, "tile \(index) has a VoiceOver label") }
@@ -140,9 +140,9 @@ final class StepUITests: XCTestCase {
         XCTAssertNotEqual(buds.value as? String, start, "the problem finished and filled one bud")
     }
 
-    /// The largest text size when MEADOW_LARGEST_TEXT is set, as the full-target test takes it.
+    /// The largest text size when MEADOW_LARGEST_TEXT is set, for a second run of these tests at that size.
     var largestText: [String] {
-        ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        ProcessInfo.processInfo.environment["MEADOW_LARGEST_TEXT"] == nil ? [] : GateLayoutUITests.largestTextSize
     }
 
     /// Waits until the tiles and Bee's sheet stop moving, as the sheet slides up and the page moves with it: two reads a tenth of a second apart agree.
