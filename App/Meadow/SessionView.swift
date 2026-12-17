@@ -419,6 +419,13 @@ extension Item {
     var kindIsCompare: Bool { kind == "compareMore" || kind == "compareLess" }
 }
 
+/// Gives a view an accessibility identifier only when `on`, so a view that is not named keeps the identifiers of what it holds.
+struct NamedWhen: ViewModifier {
+    var id: String
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View { if on { content.accessibilityIdentifier(id) } else { content } }
+}
+
 struct ProblemPanel: View {
     var item: Item
     var tapped: Set<Int>
@@ -440,6 +447,8 @@ struct ProblemPanel: View {
     var walkNumbers: [Int: Int] = [:]
     /// The number counted last, which moves down to the big number when the answer takes its place; nil under Reduce Motion, where it fades instead.
     var walkHand: HandOff? = nil
+    /// The blocks as the walkthrough has traded, lit and crossed them so far.
+    var walkPicture: WalkPicture? = nil
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -459,6 +468,8 @@ struct ProblemPanel: View {
             workspaceView
                 .accessibilityElement(children: item.type == .workspaceTap ? .contain : .ignore)
                 .accessibilityLabel(item.type == .workspaceTap ? "" : pictureDescription)
+                .accessibilityValue(walkBlocksValue)
+                .modifier(NamedWhen(id: "walkBlocks", on: walk != nil && !item.workspace.blocks.isEmpty))
             if walk == nil {
                 // The numbers support the question. A tap item shows how far along the count is.
                 Text(isTap ? "\(tapped.count) of \(item.target)" : (revealAnswer ? item.equation.replacingOccurrences(of: "?", with: String(item.target)) : item.equation))
@@ -468,6 +479,13 @@ struct ProblemPanel: View {
         }
         .padding(16).frame(maxWidth: .infinity)
         .paperCard()
+    }
+
+    /// In a walkthrough, the blocks as they stand after the trades and the crossing off, for VoiceOver (and so for the UI tests). Empty elsewhere: the
+    /// question's picture must not say what the answer is.
+    private var walkBlocksValue: String {
+        guard walk != nil, !item.workspace.blocks.isEmpty, !Self.placeValueKinds.contains(item.kind) else { return "" }
+        return WalkBlocks.layout(numbers: item.workspace.blocks, trades: walkPicture?.trades ?? []).spoken(crossed: walkPicture?.crossed ?? [:])
     }
 
     /// The skills whose walkthrough counts the blocks aloud, ones included.
@@ -492,14 +510,27 @@ struct ProblemPanel: View {
         if !item.workspace.blocks.isEmpty {
             // Place-value blocks: a big flat is a hundred, a tall stick is a ten, a little dot is a one.
             // Three-digit numbers are stacked so two of them fit a phone width.
-            let stacked = item.workspace.blocks.contains { $0 >= 100 }
+            let blocks = item.workspace.blocks
+            let stacked = blocks.contains { $0 >= 100 }
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
+            let traded = WalkBlocks.layout(numbers: blocks, trades: walkPicture?.trades ?? [])
+            // Every picture the example's trades pass through: each place keeps the room of its biggest, so a trade moves only the blocks it trades.
+            let passing = walkPicture == nil ? [] : WalkBlocks.pictures(numbers: blocks, trades: WorkedExample.steps(for: item).compactMap(\.blocks?.trade))
+            let lit: WalkPlace? = { if case .place(let p)? = walk { return p } else { return nil } }()
+            // A trade lights both places it moves blocks between; the new ten, as Bee says it, lights the place it sits in.
+            let tradePlaces = walkPicture?.trading.map { [$0.from, $0.to] } ?? (walkPicture?.focusNew == true ? walkPicture?.trades.last.map { [$0.trade.to] } ?? [] : [])
             layout {
-                ForEach(Array(item.workspace.blocks.enumerated()), id: \.offset) { _, n in
-                    PlaceValueBlocks(number: n, highlight: { if case .place(let p)? = walk { return p } else { return nil } }(), counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
-                                     bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind))
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, n in
+                    let last = index == blocks.count - 1
+                    PlaceValueBlocks(number: n, highlight: lit, counted: walkBlocks, numbers: walkNumbers, hand: walkHand,
+                                     bigOnes: walk != nil && Self.placeValueKinds.contains(item.kind), alsoLit: tradePlaces,
+                                     counts: traded.counts[index], fresh: last ? traded.fresh : [:], transit: last ? traded.transit : nil,
+                                     passing: passing.map { BlockPicture(counts: $0.counts[index], transit: last ? $0.transit : nil) },
+                                     crossed: walkPicture?.crossed ?? [:], dimmed: walkPicture?.group.map { $0 != index } ?? (walkPicture?.focusNew == true && !last),
+                                     newOnly: last && walkPicture?.focusNew == true)
                 }
             }
+            .animation(reduceMotion ? Motion.fade : Motion.move, value: traded)
         } else if item.kindIsCompare {
             // Two groups, each in its own ten frame, side by side so the kid can compare them.
             HStack(alignment: .top, spacing: 12) {
@@ -797,6 +828,12 @@ struct CloseView: View {
 }
 
 
+/// One number's blocks in one picture of a walkthrough: how many of each place, and the blocks on their way.
+struct BlockPicture: Equatable {
+    var counts: WalkCounts
+    var transit: WalkBlockLayout.Transit?
+}
+
 /// A number drawn as hundreds flats, tens sticks and ones dots. Two or three digits.
 /// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
 struct PlaceValueBlocks: View {
@@ -810,10 +847,28 @@ struct PlaceValueBlocks: View {
     var hand: HandOff? = nil
     /// The ones are drawn larger so the number Bee counts fits in them: only in the walkthroughs that count them, one size from the first step to the last.
     var bigOnes = false
+    /// In a walkthrough: other places a trade is moving blocks through, lit with the highlight.
+    var alsoLit: [WalkPlace] = []
+    /// The blocks to draw after the trades so far (the number's own digits when nil).
+    var counts: WalkCounts? = nil
+    /// Blocks at the end of a place that a finished trade made: drawn with a honey edge.
+    var fresh: [WalkPlace: Int] = [:]
+    /// Blocks on their way between two places: drawn in the first place's area, then gone once they are in the other.
+    var transit: WalkBlockLayout.Transit? = nil
+    /// Every picture this number's blocks pass through, so each place keeps the room of its biggest and blocks a trade does not touch stay where they are.
+    var passing: [BlockPicture] = []
+    /// Blocks crossed off in each place, counted from its last.
+    var crossed: [WalkPlace: Int] = [:]
+    /// Another number's blocks are the ones Bee is saying: this number's soften.
+    var dimmed = false
+    /// Only the block a trade made is lit.
+    var newOnly = false
+    @Namespace private var newBlock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, color: Color = Theme.ink) -> some View {
+    /// Only the live copy draws the counted numbers and Bee's hand: the hidden copies only hold room, and a second hand would share `handDown`.
+    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, live: Bool, color: Color = Theme.ink) -> some View {
         Group {
-            if highlight == p, let n = numbers[i] {
+            if live, highlight == p, let n = numbers[i] {
                 Text(String(n)).roundedFont(size, .heavy).foregroundColor(color).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
                     .handsDown(hand, slot: i)
                     .transition(.opacity)
@@ -824,48 +879,151 @@ struct PlaceValueBlocks: View {
         guard highlight == p, let counted else { return 1 }
         return i < counted ? 1 : 0.3
     }
-    private func lit(_ p: WalkPlace) -> Double { highlight == nil || highlight == p ? 1 : 0.3 }
+    private func lit(_ p: WalkPlace) -> Double {
+        if dimmed { return 0.3 }
+        return highlight == nil || highlight == p || alsoLit.contains(p) ? 1 : 0.3
+    }
+    /// A block is crossed off (soft, with an × on it) when it is among the last of its place that were taken away.
+    private func isCrossed(_ p: WalkPlace, _ i: Int, of count: Int) -> Bool { i >= count - (crossed[p] ?? 0) }
+    private func isFresh(_ p: WalkPlace, _ i: Int, of count: Int) -> Bool { i >= count - (fresh[p] ?? 0) }
+    private func edge(_ p: WalkPlace, _ i: Int, of count: Int) -> some View {
+        Group {
+            if isCrossed(p, i, of: count) { Image(systemName: "xmark").font(.system(size: 9, weight: .black)).foregroundColor(Theme.ink.opacity(0.7)).accessibilityHidden(true) }
+        }
+    }
+    private func fade(_ p: WalkPlace, _ i: Int, of count: Int) -> Double {
+        if isCrossed(p, i, of: count) { return 0.35 }
+        return newOnly && !isFresh(p, i, of: count) ? 0.4 : softUntilCounted(p, i)
+    }
+    /// What a trade makes: a honey edge round a block, so the child can see which block is the new one.
+    private func newEdge(_ on: Bool) -> Color { on ? Theme.honey : .clear }
+    private func stick(new: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(newEdge(new), lineWidth: 2))
+            .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
+    }
+    private func dot(new: Bool) -> some View {
+        Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: oneSize, height: oneSize)
+            .overlay(Circle().stroke(newEdge(new), lineWidth: 2))
+    }
+    private func flat(new: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(newEdge(new), lineWidth: 2))
+            .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
+    }
+    /// The blocks on their way, in the area of the place they are leaving: a new ten stick, or ten new ones, each fading with Reduce Motion.
+    @ViewBuilder private func transitView(_ transit: WalkBlockLayout.Transit?, in area: WalkPlace, live: Bool) -> some View {
+        if let t = transit, t.area == area {
+            transitBlocks(t, joined: live)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+        }
+    }
+    @ViewBuilder private func transitBlocks(_ t: WalkBlockLayout.Transit, joined: Bool) -> some View {
+        switch t.shape {
+        case .tens:
+            // Ten new sticks in two rows of five, so they stay inside the width of the hundreds' column.
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(stride(from: 0, to: t.count, by: 5)), id: \.self) { row in
+                    HStack(alignment: .bottom, spacing: 3) { ForEach(row..<min(row + 5, t.count), id: \.self) { _ in stick(new: true) } }
+                }
+            }
+            .modifier(Joined(id: "new-tens", space: newBlock, on: joined && t.count == 1))
+        case .hundreds: flat(new: true).modifier(Joined(id: "new-hundreds", space: newBlock, on: joined))
+        case .ones:
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                ForEach(0..<t.count, id: \.self) { _ in dot(new: true) }
+            }.frame(width: CGFloat(5) * (oneSize + 3), alignment: .leading)
+        }
+    }
     private func pulses(_ p: WalkPlace) -> Bool { highlight == p && !reduceMotion }
     /// 12 pt, not larger: with three digits the widest number (999) is then about 300 pt across, inside an iPhone SE's card.
     private var oneSize: CGFloat { bigOnes ? 12 : 10 }
-    private var hundreds: Int { number / 100 }
-    private var tens: Int { number / 10 % 10 }
-    private var ones: Int { number % 10 }
+    private var shown: WalkCounts { counts ?? WalkCounts(number) }
+    private var hundreds: Int { shown.hundreds }
+
+    /// A place's column: its live blocks on top of hidden copies of every picture it passes through, all from its top-left, so the column keeps the
+    /// room of its biggest and its blocks do not slide when another place changes.
+    private func column<Content: View>(_ content: @escaping (WalkCounts, WalkBlockLayout.Transit?, Bool) -> Content) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(passing.enumerated()), id: \.offset) { _, picture in
+                content(picture.counts, picture.transit, false).hidden().accessibilityHidden(true)
+            }
+            content(shown, transit, true)
+        }
+    }
 
     var body: some View {
+        let anyHundreds = hundreds > 0 || transit?.area == .hundreds || passing.contains { $0.counts.hundreds > 0 || $0.transit?.area == .hundreds }
         HStack(alignment: .bottom, spacing: 10) {
-            if hundreds > 0 {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
-                    ForEach(0..<hundreds, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 4).fill(Theme.green).frame(width: 22, height: 22)
-                            .shadow(color: Theme.greenEdge, radius: 0, x: 0, y: 2)
-                            .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
-                            .opacity(softUntilCounted(.hundreds, i))
+            if anyHundreds {
+                column { counts, t, live in
+                    VStack(alignment: .leading, spacing: 3) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 3), count: 3), alignment: .leading, spacing: 3) {
+                            ForEach(0..<counts.hundreds, id: \.self) { i in
+                                flat(new: isFresh(.hundreds, i, of: counts.hundreds))
+                                    .modifier(Joined(id: "new-hundreds", space: newBlock, on: live && i == counts.hundreds - 1 && (fresh[.hundreds] ?? 0) > 0))
+                                    .overlay { blockNumber(.hundreds, i, size: 14, live: live, color: .white) }   // white on green: about 5:1; ink was 2.8:1
+                                    .overlay { edge(.hundreds, i, of: counts.hundreds) }
+                                    .opacity(fade(.hundreds, i, of: counts.hundreds))
+                                    .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                            }
+                        }.frame(width: CGFloat(min(max(counts.hundreds, 1), 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
+                        transitView(t, in: .hundreds, live: live)
                     }
-                }.frame(width: CGFloat(min(hundreds, 3)) * 25, alignment: .leading)   // three across: keeps the widest number (999) about 300 pt, so it fits an iPhone SE's card
+                }
                 .opacity(lit(.hundreds)).modifier(Pulse(active: pulses(.hundreds)))
             }
-            HStack(alignment: .bottom, spacing: 3) {   // one row, so the sticks are easy to count
-                ForEach(0..<tens, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.orange).frame(width: 10, height: 44)
-                        .shadow(color: Color(red: 0.79, green: 0.48, blue: 0.18), radius: 0, x: 0, y: 2)
-                        .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
-                        .opacity(softUntilCounted(.tens, i))
+            // Rows of nine: a take-away that trades a hundred for ten tens holds up to 18 sticks, and nine across is the widest row that still fits
+            // an iPhone SE's card beside the hundreds and the ones.
+            column { counts, t, live in
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(stride(from: 0, to: counts.tens, by: 9)), id: \.self) { row in
+                        HStack(alignment: .bottom, spacing: 3) {
+                            ForEach(row..<min(row + 9, counts.tens), id: \.self) { i in
+                                stick(new: isFresh(.tens, i, of: counts.tens))
+                                    .modifier(Joined(id: "new-tens", space: newBlock, on: live && i == counts.tens - 1 && (fresh[.tens] ?? 0) == 1))
+                                    .overlay(alignment: .top) { blockNumber(.tens, i, size: 11, live: live).padding(.top, 3) }
+                                    .overlay { edge(.tens, i, of: counts.tens) }
+                                    .opacity(fade(.tens, i, of: counts.tens))
+                                    .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                            }
+                        }
+                    }
+                    transitView(t, in: .tens, live: live)
                 }
             }
             .opacity(lit(.tens)).modifier(Pulse(active: pulses(.tens)))
             // Ones in rows of five, like every other dot picture.
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
-                ForEach(0..<ones, id: \.self) { i in
-                    Circle().fill(Color(red: 0.55, green: 0.78, blue: 0.93)).frame(width: oneSize, height: oneSize)
-                        .overlay { blockNumber(.ones, i, size: 10) }
-                        .opacity(softUntilCounted(.ones, i))
+            column { counts, t, live in
+                VStack(alignment: .leading, spacing: 3) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
+                        ForEach(0..<counts.ones, id: \.self) { i in
+                            dot(new: isFresh(.ones, i, of: counts.ones))
+                                .overlay { blockNumber(.ones, i, size: 10, live: live) }
+                                .overlay { edge(.ones, i, of: counts.ones) }
+                                .opacity(fade(.ones, i, of: counts.ones))
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                        }
+                    }.frame(width: counts.ones == 0 ? 0 : CGFloat(min(max(counts.ones, 1), 5)) * (oneSize + 3), alignment: .leading)
+                    transitView(t, in: .ones, live: live)
                 }
-            }.frame(width: ones == 0 ? 0 : CGFloat(min(max(ones, 1), 5)) * (oneSize + 3), alignment: .leading)
+            }
             .opacity(lit(.ones)).modifier(Pulse(active: pulses(.ones)))
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.7)))
+    }
+}
+
+/// Ties the new block a trade made to the same block on its way, so it moves from the place it was made to its own. With Reduce Motion nothing is tied and
+/// the two fade instead.
+struct Joined: ViewModifier {
+    var id: String
+    var space: Namespace.ID
+    var on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ViewBuilder func body(content: Content) -> some View {
+        if on && !reduceMotion { content.matchedGeometryEffect(id: id, in: space) } else { content }
     }
 }
 

@@ -42,6 +42,8 @@ final class WalkPlayer: ObservableObject {
     @Published private(set) var beat: Int?
     /// True from a play's start until its first beat has started: the lead-in, when the page still shows what came before.
     @Published private(set) var leading = false
+    /// How many of the current beat's cues have fired: 0 is the picture as the beat starts.
+    @Published private(set) var cue = 0
     /// The steps the last play covered, exclusive end.
     private(set) var through = 0
     private var from = 0
@@ -52,6 +54,17 @@ final class WalkPlayer: ObservableObject {
 
     var step: Int { beat.map { timeline.beats[$0].step } ?? 0 }
     var current: WalkBeat? { beat.map { timeline.beats[$0] } }
+    /// The blocks' picture now: as the beat started, or as the last cue a moment into it left it. Nil before any beat.
+    var picture: WalkPicture? {
+        guard let b = current else { return nil }
+        return cue > 0 && cue <= b.cues.count ? b.cues[cue - 1].picture : b.picture
+    }
+    /// The blocks as the play's first beat starts, with no trade or number lit yet: what the page shows during the lead-in.
+    var leadPicture: WalkPicture {
+        var picture = timeline.beats.indices.contains(from) ? timeline.beats[from].picture : timeline.initial
+        picture.group = nil; picture.focusNew = false; picture.trading = nil
+        return picture
+    }
 
     /// Plays the beats of these steps, after `lead` seconds. Whatever was playing is cut off.
     func play(steps: Range<Int>, lead: Double = 0) {
@@ -93,8 +106,13 @@ final class WalkPlayer: ObservableObject {
     }
 
     private func start(_ i: Int) {
-        beat = i; leading = false
+        beat = i; leading = false; cue = 0
         let b = timeline.beats[i]
+        for (n, c) in b.cues.enumerated() {
+            let item = DispatchWorkItem { [weak self] in self?.cue = n + 1 }
+            work.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + c.offset / rate, execute: item)
+        }
         if b.kind != .silent { Speaker.shared.playBeat(files: b.files, sentence: b.sentence) }
     }
 
@@ -225,10 +243,16 @@ struct WalkthroughView: View {
         var numbers = b?.numbers ?? [:], blocks = b?.blocks
         // Numbers stay on the place they were counted on: the child's own step lights another place, and it shows none of them.
         if case .place(let place) = lit, let counted = b?.numbersPlace, counted != place { numbers = [:]; blocks = nil }
+        // Until the play's first beat starts, the blocks are as that beat starts (a wrong pick has moved the answered count on, and a resume restarts the
+        // paused beat); while the child is asked their own step they are as the steps before it left them. Otherwise they are the beat's own picture.
+        let blocksNow: WalkPicture
+        if player.leading { blocksNow = player.leadPicture }
+        else if let faded, asking != nil { blocksNow = player.timeline.settled(before: firstFaded + faded.answered) }
+        else { blocksNow = player.picture ?? player.timeline.initial }
         let hand = b?.leadSlot.flatMap { reduceMotion ? nil : HandOff(space: handDown, slot: $0) }
         return ProblemPanel(item: example, tapped: [], interactive: false, walk: lit,
                             walkMarked: b?.marked ?? 0..<0, walkCrossed: b?.crossed ?? 0, walkSlide: b?.slide,
-                            walkPending: shown?.pendingSlide, walkBlocks: blocks, walkNumbers: numbers, walkHand: hand)
+                            walkPending: shown?.pendingSlide, walkBlocks: blocks, walkNumbers: numbers, walkHand: hand, walkPicture: blocksNow)
     }
 
     /// It plays on its own, a moment after the page arrives, except while VoiceOver runs: then Play is the first thing it reads.
