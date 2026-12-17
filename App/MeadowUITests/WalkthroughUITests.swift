@@ -30,6 +30,8 @@ final class WalkthroughUITests: XCTestCase {
         var out: [String] = []
         let end = Date().addingTimeInterval(timeout)
         while Date() < end, !app.buttons["teachDone"].exists, !app.staticTexts["teachPrompt"].exists {
+            // A crashed app answers every query with nothing, so the loop would poll an empty page until its time ran out.
+            guard app.state == .runningForeground else { XCTFail("Meadow stopped running or left the foreground during the walkthrough"); break }
             if let now = read(), now != out.last, now != " " { out.append(now) }
             usleep(50_000)
         }

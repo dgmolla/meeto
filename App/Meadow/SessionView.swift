@@ -828,14 +828,14 @@ struct CloseView: View {
 }
 
 
-/// A number drawn as hundreds flats, tens sticks and ones dots. Two or three digits.
-/// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
 /// One number's blocks in one picture of a walkthrough: how many of each place, and the blocks on their way.
 struct BlockPicture: Equatable {
     var counts: WalkCounts
     var transit: WalkBlockLayout.Transit?
 }
 
+/// A number drawn as hundreds flats, tens sticks and ones dots. Two or three digits.
+/// Decorative: the problem's VoiceOver description lives on the whole picture (see `ProblemPanel.pictureDescription`).
 struct PlaceValueBlocks: View {
     var number: Int
     /// In a walkthrough: the place being talked about. The other places soften.
@@ -865,9 +865,10 @@ struct PlaceValueBlocks: View {
     var newOnly = false
     @Namespace private var newBlock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, color: Color = Theme.ink) -> some View {
+    /// Only the live copy draws the counted numbers and Bee's hand: the hidden copies only hold room, and a second hand would share `handDown`.
+    private func blockNumber(_ p: WalkPlace, _ i: Int, size: CGFloat, live: Bool, color: Color = Theme.ink) -> some View {
         Group {
-            if highlight == p, let n = numbers[i] {
+            if live, highlight == p, let n = numbers[i] {
                 Text(String(n)).roundedFont(size, .heavy).foregroundColor(color).minimumScaleFactor(0.5).lineLimit(1).fixedSize().accessibilityHidden(true)
                     .handsDown(hand, slot: i)
                     .transition(.opacity)
@@ -961,7 +962,7 @@ struct PlaceValueBlocks: View {
                             ForEach(0..<counts.hundreds, id: \.self) { i in
                                 flat(new: isFresh(.hundreds, i, of: counts.hundreds))
                                     .modifier(Joined(id: "new-hundreds", space: newBlock, on: live && i == counts.hundreds - 1 && (fresh[.hundreds] ?? 0) > 0))
-                                    .overlay { blockNumber(.hundreds, i, size: 14, color: .white) }   // white on green: about 5:1; ink was 2.8:1
+                                    .overlay { blockNumber(.hundreds, i, size: 14, live: live, color: .white) }   // white on green: about 5:1; ink was 2.8:1
                                     .overlay { edge(.hundreds, i, of: counts.hundreds) }
                                     .opacity(fade(.hundreds, i, of: counts.hundreds))
                                     .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
@@ -981,7 +982,7 @@ struct PlaceValueBlocks: View {
                             ForEach(row..<min(row + 9, counts.tens), id: \.self) { i in
                                 stick(new: isFresh(.tens, i, of: counts.tens))
                                     .modifier(Joined(id: "new-tens", space: newBlock, on: live && i == counts.tens - 1 && (fresh[.tens] ?? 0) == 1))
-                                    .overlay(alignment: .top) { blockNumber(.tens, i, size: 11).padding(.top, 3) }
+                                    .overlay(alignment: .top) { blockNumber(.tens, i, size: 11, live: live).padding(.top, 3) }
                                     .overlay { edge(.tens, i, of: counts.tens) }
                                     .opacity(fade(.tens, i, of: counts.tens))
                                     .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
@@ -998,7 +999,7 @@ struct PlaceValueBlocks: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(oneSize), spacing: 3), count: 5), alignment: .leading, spacing: 3) {
                         ForEach(0..<counts.ones, id: \.self) { i in
                             dot(new: isFresh(.ones, i, of: counts.ones))
-                                .overlay { blockNumber(.ones, i, size: 10) }
+                                .overlay { blockNumber(.ones, i, size: 10, live: live) }
                                 .overlay { edge(.ones, i, of: counts.ones) }
                                 .opacity(fade(.ones, i, of: counts.ones))
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
