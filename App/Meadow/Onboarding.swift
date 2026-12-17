@@ -156,11 +156,15 @@ private struct FirstKidForm: View {
         .accessibilityIdentifier("age-\(n)")
     }
 
+    /// A saved kid replaces the form while the nickname field still has focus, so the keyboard leaves with the form and
+    /// nothing animates. Dropping focus first would make the keyboard's hide animation resize the form as Pass the phone
+    /// replaces it, which cuts those UIKit animations off; now and then UIKit reports one started twice and stopped once,
+    /// and XCUITest then never sees the app idle and waits out 60 s at every later step (2 of 120 saves on a simulator).
+    /// Focus drops only when the form stays, so the keyboard uncovers the message.
     private func save() {
-        focused = false
         do { try onSave(nickname, age) }
-        catch ProfileBook.BookError.invalidNickname { message = "Please type a nickname (1 to 20 letters)." }
-        catch { message = "That did not save. Please try again." }
+        catch ProfileBook.BookError.invalidNickname { focused = false; message = "Please type a nickname (1 to 20 letters)." }
+        catch { focused = false; message = "That did not save. Please try again." }
     }
 }
 
