@@ -100,6 +100,8 @@ A UI test loop that waits for an element to appear gets a step limit and checks 
 
 Never drop a form's focus in the same tap that replaces the form: the keyboard's hide animation resizes the form as it goes, the replacement cuts those UIKit animations off, and in 2 of 120 first-kid Saves UIKit reported one started twice and stopped once, so XCUITest never saw the app idle and waited 60 s at every later step. Replace the form with its field still focused, so the keyboard leaves with it and nothing animates, and drop focus only when the form stays (an error), as `FirstKidForm.save` does.
 
+A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Meadow stays in front, so a Send feedback test that waited for the app to go to the background failed on every simulator run and merged unrun. A UI test sees such a press by a debug marker set in `openURL`'s completion, as Send feedback's `feedbackMailHanded` does.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
