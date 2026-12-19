@@ -68,6 +68,8 @@ Then the fit survey, on its own, read out as written:
 
 Count only the first question toward the 40% bar.
 Report the split of answers, how many families answered, and how many were behind or only just keeping up.
+For question 9, report how many families answered it, and how many of them have no iPhone among the grown-ups who keep up with practice.
+That count is the first criterion in [When to build a Meadow server](../product/architecture.md#when-to-build-a-meadow-server).
 
 ## After the interview
 
