@@ -15,6 +15,10 @@ struct FamilyTab: View {
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
+    #if DEBUG
+    /// The mail URL Send feedback last handed to iOS, once iOS answered, for UI tests.
+    @State private var handedMail: URL?
+    #endif
 
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
@@ -48,7 +52,12 @@ struct FamilyTab: View {
             }
             SettingsGroup(header: "Feedback", footer: "Opens a mail to the Meadow support address with a short note. Your mail app sends it, and no nickname is in it.") {
                 Button {
-                    if let url = FeedbackNote.mailURL { openURL(url) }
+                    guard let url = FeedbackNote.mailURL else { return }
+                    openURL(url) { _ in
+                        #if DEBUG
+                        handedMail = url
+                        #endif
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         Text("Send feedback").roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
@@ -58,6 +67,12 @@ struct FamilyTab: View {
                     .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityIdentifier("sendFeedback")
+                #if DEBUG
+                // A simulator has no mail app, so iOS declines the mail and Meadow stays in front: UI tests see the press here instead.
+                .overlay(alignment: .topLeading) {
+                    if let handedMail { Color.clear.frame(width: 1, height: 1).accessibilityIdentifier("feedbackMailHanded").accessibilityLabel(handedMail.absoluteString) }
+                }
+                #endif
             }
             SettingsGroup(header: "Privacy") {
                 SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
@@ -95,7 +110,7 @@ struct FamilyTab: View {
     }
 }
 
-/// The note Send feedback hands to the share sheet: prompts and the app version, never a name or a kid's data.
+/// The note Send feedback puts in the mail: prompts and the app version, never a name or a kid's data.
 enum FeedbackNote {
     /// The support address Send feedback writes to (the captain's choice, MDW-273).
     static let supportAddress = "dgmolla@gmail.com"
