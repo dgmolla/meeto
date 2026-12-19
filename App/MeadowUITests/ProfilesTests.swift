@@ -142,13 +142,14 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["rest-Leo"].waitForExistence(timeout: 3), "the pick carries over to the Plan tab")
     }
 
-    /// MDW-132 piece 3: Family's Send feedback is a full-size target that opens the share sheet.
-    func testSendFeedbackOpensTheShareSheetFromAFullSizeTarget() {
+    /// MDW-132 piece 3 and MDW-151: Family's Send feedback is a full-size target that hands a mail to the mail app.
+    /// Leaving the foreground is how the test sees the mail app open.
+    func testSendFeedbackOpensAMailFromAFullSizeTarget() {
         launch(noProfiles: false, extra: ["-uitest-report"])
         app.buttons["homeGrownUps"].tap()
         passGate()
         openTab("Family")
-        TapTarget.assertFullTarget(app.buttons["sendFeedback"], in: app) { UITestShareSheet.opens(app) }
+        TapTarget.assertFullTarget(app.buttons["sendFeedback"], in: app) { app.wait(for: .runningBackground, timeout: 8) }
     }
 
     /// MDW-100 part 4: the Plan tab draws the plan as the day in clock order, and a saved edit moves it.

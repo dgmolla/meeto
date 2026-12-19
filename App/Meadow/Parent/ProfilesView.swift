@@ -9,6 +9,7 @@ struct FamilyTab: View {
     var onRemove: (ChildProfile) -> Void
     var open: (GrownUpRoute) -> Void
 
+    @Environment(\.openURL) private var openURL
     @State private var adding = false
     @State private var removing: ChildProfile?
     @State private var nickname = ""
@@ -45,8 +46,10 @@ struct FamilyTab: View {
                               text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
                               rowID: "voiceHint", textID: "voiceSteps")
             }
-            SettingsGroup(header: "Feedback", footer: "Opens the share sheet with a short note. You choose where it goes. Meadow sends nothing, and no nickname is in it.") {
-                ShareLink(item: FeedbackNote.text, subject: Text("Meadow feedback")) {
+            SettingsGroup(header: "Feedback", footer: "Opens a mail to the Meadow support address with a short note. Your mail app sends it, and no nickname is in it.") {
+                Button {
+                    if let url = FeedbackNote.mailURL { openURL(url) }
+                } label: {
                     HStack(spacing: 12) {
                         Text("Send feedback").roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
                         Spacer(minLength: 8)
@@ -94,6 +97,13 @@ struct FamilyTab: View {
 
 /// The note Send feedback hands to the share sheet: prompts and the app version, never a name or a kid's data.
 enum FeedbackNote {
+    /// The support address Send feedback writes to (the captain's choice, MDW-151).
+    static let supportAddress = "admin@fitsy.org"
+
+    static var mailURL: URL? {
+        FeedbackMail.url(to: supportAddress, subject: "Meadow feedback", body: text)
+    }
+
     static var text: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
