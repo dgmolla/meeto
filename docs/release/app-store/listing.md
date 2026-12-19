@@ -207,7 +207,7 @@ Kid-facing text and the listing never say test, exam, score or grade as somethin
 
 ## Before the captain submits
 
-1. Send feedback reaches the support address (admin@fitsy.org, the captain's choice in MDW-151), because App Review guideline 1.5 asks for an easy way to reach the developer. The support page does not show an address yet.
+1. Send feedback reaches the support address (dgmolla@gmail.com, the captain's choice in MDW-273), because App Review guideline 1.5 asks for an easy way to reach the developer. The support page does not show an address yet.
 2. The privacy and support pages stay live at the addresses above. If a custom domain replaces the Vercel address, update both URLs here and in App Store Connect.
 3. An Internal TestFlight build has been tried on a real device.
 4. The Kids Category choice is made knowingly: Apple locks it once a version is approved. One open question sits behind it: whether a Kids Category app can also use Family Controls, which the screen-time lock and #40 depend on (see `docs/risks.md`).
