@@ -110,7 +110,7 @@ struct FamilyTab: View {
     }
 }
 
-/// The note Send feedback hands to the share sheet: prompts and the app version, never a name or a kid's data.
+/// The note Send feedback puts in the mail: prompts and the app version, never a name or a kid's data.
 enum FeedbackNote {
     /// The support address Send feedback writes to (the captain's choice, MDW-273).
     static let supportAddress = "dgmolla@gmail.com"
