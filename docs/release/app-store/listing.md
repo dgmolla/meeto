@@ -172,7 +172,7 @@ Answer from Apple's own view of what the app does, and nothing more.
 | Required-reason APIs | UserDefaults, reason CA92.1 (the app's own saved settings). | Declared in the privacy manifest. |
 | Permission prompts | One: notifications. | Local reminders only. No camera, microphone, location, contacts or photos. |
 
-Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage. The share sheet sends text only when a grown-up taps Share the week or Send feedback and picks a destination; Meadow does not see where it goes.
+Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
 
 Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The two share buttons are behind the grown-up question.
 
@@ -199,7 +199,7 @@ No app preview video in the first version.
 
 Paste into the review notes field. The captain submits; no agent does.
 
-> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week and Send feedback sit behind it and open the system share sheet with plain text; a grown-up chooses where it goes, and Meadow does not see it. Reminders are local notifications planned on the device. Meadow makes no network requests and has no analytics, ads or third-party SDKs.
+> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week opens the system share sheet with plain text; a grown-up chooses where it goes. Send feedback opens a mail to the support address, which the grown-up sends from their own mail app. Reminders are local notifications planned on the device. Meadow makes no network requests and has no analytics, ads or third-party SDKs.
 
 ## Words to avoid
 
@@ -207,7 +207,7 @@ Kid-facing text and the listing never say test, exam, score or grade as somethin
 
 ## Before the captain submits
 
-1. A contact address is on the support page and Send feedback reaches it, because App Review guideline 1.5 asks for an easy way to reach the developer, and the description points parents to both. The address is the captain's to give (MDW-151).
+1. Send feedback reaches the support address (admin@fitsy.org, the captain's choice in MDW-151), because App Review guideline 1.5 asks for an easy way to reach the developer. The support page does not show an address yet.
 2. The privacy and support pages stay live at the addresses above. If a custom domain replaces the Vercel address, update both URLs here and in App Store Connect.
 3. An Internal TestFlight build has been tried on a real device.
 4. The Kids Category choice is made knowingly: Apple locks it once a version is approved. One open question sits behind it: whether a Kids Category app can also use Family Controls, which the screen-time lock and #40 depend on (see `docs/risks.md`).
