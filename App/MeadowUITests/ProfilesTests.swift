@@ -142,14 +142,18 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["rest-Leo"].waitForExistence(timeout: 3), "the pick carries over to the Plan tab")
     }
 
-    /// MDW-132 piece 3 and MDW-151: Family's Send feedback is a full-size target that hands a mail to the mail app.
-    /// Leaving the foreground is how the test sees the mail app open.
+    /// MDW-132 piece 3 and MDW-151: Family's Send feedback is a full-size target that hands a mail to iOS.
+    /// A simulator has no mail app to come to the front, so the test sees the press by the mail iOS answered for.
     func testSendFeedbackOpensAMailFromAFullSizeTarget() {
         launch(noProfiles: false, extra: ["-uitest-report"])
         app.buttons["homeGrownUps"].tap()
         passGate()
         openTab("Family")
-        TapTarget.assertFullTarget(app.buttons["sendFeedback"], in: app) { app.wait(for: .runningBackground, timeout: 8) }
+        let button = app.buttons["sendFeedback"], mail = app.descendants(matching: .any)["feedbackMailHanded"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertFalse(mail.exists, "no mail before the press")
+        TapTarget.assertFullTarget(button, in: app) { mail.waitForExistence(timeout: 5) }
+        XCTAssertTrue(mail.label.hasPrefix("mailto:"), "the press hands iOS a mail: \(mail.label)")
     }
 
     /// MDW-100 part 4: the Plan tab draws the plan as the day in clock order, and a saved edit moves it.
