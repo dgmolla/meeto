@@ -20,7 +20,8 @@ App code and the Xcode project wait until this doc has merged.
 | Item types are small reusable building blocks, so a new lesson is content data | Decided Dec 1, 2026 | Dawit |
 | Long-form response: whether a kid ever types or writes free text | **Open** | Dawit |
 | One app with a parent mode, or a separate parent companion app | **Open** | Dawit, depends on Apple |
-| Backend | **Open**, decide before the parent loop is built | Dawit |
+| Sync backend: CloudKit in each family's own iCloud, for now (see [Backend](#backend)) | Decided Dec 18, 2026 | Dawit |
+| A Meadow server and parent account | **Open** until a criterion in [When to build a Meadow server](#when-to-build-a-meadow-server) holds | Dawit |
 | Screen-time lock | **Open** | Dawit |
 
 ## 1. Platform
@@ -340,11 +341,11 @@ The skill map says they should be tuned in the pilot.
 
 ## 6. Data, offline and sync
 
-- A parent-owned account with up to 3 child profiles in the MVP (see MVP scope in [Validation and go-to-market](../validation-and-go-to-market.md)).
+- Up to 3 child profiles per family in the MVP, set up by a grown-up (see MVP scope in [Validation and go-to-market](../validation-and-go-to-market.md)).
 - The child has a profile, not an account (see [Risks](../risks.md)).
-- The parent account is created during parent setup, which needs a connection once.
-  After that, a session needs neither the account nor the network: the child profile lives on the device, and the account and profile link when the device is online.
-  Until then, nothing leaves the device.
+- Meadow has no account of its own while CloudKit is the backend (see [Backend](#backend)).
+  Once CloudKit sync is built, a family's records sync through the grown-up's own Apple Account, and only after a grown-up turns sync on.
+  Until then, nothing leaves the device, and a session never needs the network.
 - Minimum child data: nickname, age guess, practice record.
 - **A session runs fully offline.**
   That covers the engine, content and the session's audio.
@@ -354,22 +355,77 @@ The skill map says they should be tuned in the pilot.
 
 ### What needs a server
 
-| Needs a server | Does not |
-| --- | --- |
-| Parent account | The session itself |
-| Cross-device sync, kid device to parent phone | Kid reminders, which are local notifications |
-| Parent push alerts | Placement and the do-it-alone check |
-| Weekly and monthly reports, if computed server-side | |
+| Needs a Meadow server | CloudKit covers, on Apple devices only | Needs neither |
+| --- | --- | --- |
+| A parent account and sign-in | Sync across a family's Apple devices, kid device to grown-up phone | The session itself |
+| Reaching a grown-up on Android, by web page or email | Done notes and missed-day alerts on a grown-up's iPhone, in the shape the prototype proves | Kid reminders, which are local notifications |
+| Sync with an Android app | | Placement and the do-it-alone check |
+| Weekly and monthly reports, if computed server-side | | |
 
 ### Backend
 
-**Open**, to decide before the parent loop is built.
-No choice is made here.
+**Decided Dec 18, 2026 (Dawit): CloudKit sync in each family's own iCloud, for now.**
+It is the simplest path: Meadow runs no server, holds no kid data and needs no account of its own.
+A Meadow server stays open (#39) until a criterion below holds and Dawit decides it.
 
-| Option | Shared iPad and two-device cases | Android later |
+CloudKit sync is built in pieces, each its own change, with its task key:
+
+1. The engine seam: plain-data family records, merge rules and the `FamilySync` seam in MeadowEngine, with device-only sync as the default.
+   This is built (MDW-193).
+2. A prototype on real devices that ships nothing: whether a grown-up's iPhone can hold back a missed-day alert once the kid is done, and whether a child Apple Account can join the family's records (MDW-265).
+3. Same-account sync, behind a grown-up's switch that starts off (MDW-266).
+4. A family invite for devices on other Apple Accounts (MDW-267).
+5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
+
+Apple's sync engine needs iOS 17, so Meadow keeps iOS 16 as its lowest version and syncs only on iOS 17 and later.
+
+While CloudKit is the backend:
+
+- The CloudKit code lives in the app, behind `FamilySync`.
+  MeadowEngine never imports CloudKit, so a server can replace CloudKit or run beside it.
+- Meadow adds no account, sign-in or server code of its own.
+- No build that reaches families carries sync before a lawyer's COPPA read.
+  Section 6 puts verifiable parental consent before any sync; whether that holds for sync to a family's own iCloud, which Meadow cannot read, is Dawit's decision (#41) after that read.
+
+#### When to build a Meadow server
+
+Bring a server plan to Dawit when any one of these holds.
+A criterion holding starts a decision, not a build.
+
+| Criterion | Holds when | Read from |
 | --- | --- | --- |
-| CloudKit | Natural for Apple devices on one family. Tied to Apple accounts. | Apple-only, so Android would need another path. Not decided. |
-| A first-party backend | Works for any device mix. More to build and run. | Works the same. |
+| Families CloudKit cannot reach | At least 2 families, and at least a quarter of the families that answered, have no iPhone among the grown-ups who keep up with practice | Question 9 of the week 4 interview in [Check-ins and interview](../validation/check-ins-and-interview.md) |
+| Meadow goes to Android | Dawit decides to build Meadow for Android devices, for kids or grown-ups | Dawit's decision; the table at the top says Android later |
+| CloudKit cannot carry the grown-up loop | The prototype finds false missed-day alerts in any case but a phone offline across the deadline, or a child Apple Account that cannot join, and Dawit takes none of the fallbacks offered with it | The prototype's report |
+
+How to read them:
+
+- Count only families whose grown-ups answered question 9.
+  2 of 8 holds, 2 of 10 does not, and 3 of 12 holds.
+  A family with an iPhone and an Android grown-up does not count: CloudKit still reaches the grown-up on the iPhone.
+  With fewer than 10 answers the share is a direction, as [Learning from families after launch](../validation/README.md) says; it still brings the plan to Dawit.
+- The quarter is a first guess to tune, like the pass bars.
+  It starts from the playbook's rule to act on what two families hit: 2 of the first wave's 8 families is a quarter.
+- The national Android share does not count: the pilot families' own answers decide.
+- Check the first criterion after each wave's week 4 interviews, and the third when the prototype reports.
+- If a criterion holds while CloudKit pieces 3 to 5 (MDW-266 to MDW-268) are not yet built, hold them and bring the server plan to Dawit first, since a server would replace them.
+
+Before a server's first sync, all of these are needed:
+
+- Verified parental consent (#41, Dawit's decision) and a lawyer's read.
+- Parent sign-in, with account deletion inside the app, as the App Store requires of an app that creates accounts.
+- A written security program and a retention policy for the kid data Meadow would then hold.
+- Hosting, about $5 to $25 a month (an estimate), and a push key.
+- `site/privacy.html`, `site/index.html`, `site/llms.txt` and the App Store privacy answers in `docs/release/app-store/listing.md` updated, since Meadow would then collect kid data.
+
+If a server comes after CloudKit:
+
+| Carries over | Replaced, or kept and run beside the server | Added |
+| --- | --- | --- |
+| The engine seam and merge rules | The iCloud sync code | Moving a family's records out of iCloud, with their yes |
+| The kid and grown-up screens | The family invite | |
+| The sync switch and its status line | Grown-up phone alerts | |
+| | The privacy page and App Store privacy answers | |
 
 ## 7. Notifications
 
@@ -459,7 +515,7 @@ Other rules:
 - A store or mini-games inside the session.
 - Coins, pressure timers or power-ups per problem.
 - The screen-time lock as committed.
-- A backend vendor choice.
+- A Meadow server or parent account, until a criterion in [When to build a Meadow server](#when-to-build-a-meadow-server) holds and Dawit decides it.
 - Multiplication and later tracks in v0.
 - Any app code or Xcode project in this PR.
 
@@ -472,6 +528,7 @@ Other rules:
 | Swift, SwiftUI and XCUITest | Decided Dec 1, 2026 | None |
 | Hints are written by an LLM, not a fixed hint tree | Changes the AI rule that AI only picks and phrases hints from reviewed hint trees. Stated by Dawit, Dec 1, 2026. The tutor policy is still open. | [Engagement vs rigor](engagement-vs-rigor.md) (AI rules), [Risks](../risks.md), [README](../../README.md) |
 | Item types as building blocks, lessons as data | New. Decided Dec 1, 2026. | None |
+| Sync backend: CloudKit in each family's own iCloud, for now | Replaces the Meadow parent account created at setup in section 6. Decided Dec 18, 2026. A Meadow server waits on [When to build a Meadow server](#when-to-build-a-meadow-server). | [Validation and go-to-market](../validation-and-go-to-market.md) (MVP scope: "a parent account"), [Accountability](../lesson-plans/accountability.md) ("push and a parent account"), section 7 (server push to the parent), which the grown-up phone alerts piece updates |
 
 A later docs PR can update the docs in the right-hand column.
 A mockup refresh will update the mockups.
@@ -481,7 +538,7 @@ A mockup refresh will update the mockups.
 1. The tutor input mode and AI policy.
 2. Server or on-device for the tutor.
 3. One app with a parent mode, or a companion parent app.
-4. The backend.
+4. When to build a Meadow server, judged against [When to build a Meadow server](#when-to-build-a-meadow-server).
 5. Does the parent see the meadow too.
 6. The screen-time lock.
 7. Audio for model-written tutor lines. (Fixed lines are decided: clips made ahead, phone voice as fallback.)
