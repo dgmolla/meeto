@@ -384,6 +384,8 @@ While CloudKit is the backend:
 - The CloudKit code lives in the app, behind `FamilySync`.
   MeadowEngine never imports CloudKit, so a server can replace CloudKit or run beside it.
 - Meadow adds no account, sign-in or server code of its own.
+- No build that reaches families carries sync before a lawyer's COPPA read.
+  Section 6 puts verifiable parental consent before any sync; whether that holds for sync to a family's own iCloud, which Meadow cannot read, is Dawit's decision (#41) after that read.
 
 #### When to build a Meadow server
 
