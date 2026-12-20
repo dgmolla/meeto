@@ -103,5 +103,3 @@ Fix what the run finds in a follow-up pull request, and add a lesson below.
 When a release mistake teaches something, add one line here, in the form `YYYY-MM-DD: what went wrong; what to do instead.` One line, no story. Read them before you ship.
 
 - 2026-12-19: A keychain prompt that nobody answered held a release run silently for 44 minutes; bound the keychain-reading calls that run before the upload, and check for a waiting `security` child before waiting longer. Archive, export and the calls after the upload are not bounded yet.
-
-None yet.

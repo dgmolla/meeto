@@ -150,7 +150,8 @@ expect_refusal "a keychain check that waits on a prompt is cut off" "timed out"
 no_call "a cut-off keychain check stops before any asc call" "^asc "
 make_fixture; STUB_ASC_HANG=1 MEADOW_ASC_TIMEOUT=1 run_ts
 expect_refusal "an asc call that waits on a prompt is cut off before any number is used" "did not answer within"
-expect_eq "a cut-off asc call leaves no tag or bump branch" "$(git -C "$WORK" tag -l 'build/*' | wc -l | tr -d ' ')" 0
+expect_eq "a cut-off asc call leaves no tag" "$(git -C "$WORK" tag -l 'build/*' | wc -l | tr -d ' ')" 0
+expect_eq "a cut-off asc call leaves no bump branch" "$(git -C "$WORK" branch --list 'release/*' | wc -l | tr -d ' ')" 0
 expect_eq "a cut-off asc call never reaches the upload" "$(grep -c '^asc builds upload' "$LOG" || true)" 0
 
 echo "-- unlock wrapper"
