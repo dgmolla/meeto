@@ -224,10 +224,23 @@ check_github_checks() {
   esac
 }
 
+# Runs a command and kills it after the given seconds (exit 142, SIGALRM). macOS has no timeout(1),
+# and a keychain query that waits on a prompt never returns on its own.
+run_bounded() { # seconds command... -> its exit status, or 142 when cut off
+  local secs="$1"; shift
+  perl -e 'alarm shift; exec @ARGV or exit 127' "$secs" "$@"
+}
+
 check_keychain() {
-  # Reads keychain settings only; never a password. A locked or missing keychain fails.
-  security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 \
-    || die "The signing keychain is locked or missing. The captain must unlock it, then rerun."
+  # Reads keychain settings only; never a password. A locked or missing keychain fails,
+  # and a query that waits on a prompt is cut off rather than held for good.
+  local rc=0
+  run_bounded "${MEADOW_KEYCHAIN_TIMEOUT:-20}" security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) ;;
+    142) die "Reading the signing keychain timed out; it is waiting on a prompt. Run scripts/release/unlock-signing-keychain.sh, then rerun." ;;
+    *) die "The signing keychain is locked or missing. Run scripts/release/unlock-signing-keychain.sh, then rerun." ;;
+  esac
 }
 
 # ---- Build steps ------------------------------------------------------------

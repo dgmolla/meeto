@@ -67,6 +67,7 @@ STUB
   cat > "$STUBS/security" <<STUB
 #!/usr/bin/env bash
 echo "security \$*" >> "$LOG"
+[ "\${STUB_KEYCHAIN_HANG:-}" = 1 ] && exec sleep 600
 exit "\${STUB_KEYCHAIN_RC:-0}"
 STUB
   chmod +x "$STUBS"/*
@@ -143,6 +144,9 @@ expect_refusal "refuses when GitHub checks cannot be read" "Could not read GitHu
 make_fixture; STUB_KEYCHAIN_RC=1 run_ts
 expect_refusal "refuses a locked keychain in a real run" "keychain is locked"
 no_call "locked keychain stops before any asc call" "^asc "
+make_fixture; STUB_KEYCHAIN_HANG=1 MEADOW_KEYCHAIN_TIMEOUT=1 run_ts
+expect_refusal "a keychain check that waits on a prompt is cut off" "timed out"
+no_call "a cut-off keychain check stops before any asc call" "^asc "
 make_fixture; run_ts --assume-latest-build 2
 expect_refusal "assumed build number is refused outside dry-run" "only works with --dry-run"
 make_fixture; run_ts --dry-run
