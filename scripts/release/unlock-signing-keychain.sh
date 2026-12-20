@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Unlocks the Meadow signing keychain for a release run. Its password comes from the
-# MEADOW_SIGNING_KEYCHAIN_PASSWORD variable, which Infinitary's Secrets inject for this one
-# program only (see .claude/skills/meadow-release/SKILL.md). The password goes to
-# `security -i` on stdin, never on a command line, and is never printed.
+# Unlocks the Meadow signing keychain for a release run. A secrets manager injects its password
+# as MEADOW_SIGNING_KEYCHAIN_PASSWORD for this one program only; the meadow-release skill says how.
+# The password goes to `security -i` on stdin, never on a command line, and is never printed.
 #
 # Usage (as an injected program, never with the password typed in a shell):
 #   scripts/release/unlock-signing-keychain.sh
@@ -16,12 +15,13 @@ BOUND="${MEADOW_KEYCHAIN_TIMEOUT:-20}"
 
 # security -i reads one quoted command per line; escape the two characters that end a quoted word.
 pw="$MEADOW_SIGNING_KEYCHAIN_PASSWORD"
+unset MEADOW_SIGNING_KEYCHAIN_PASSWORD # so security and perl do not inherit it
 pw="${pw//\\/\\\\}"
 pw="${pw//\"/\\\"}"
 
 rc=0
 printf 'unlock-keychain -p "%s" "%s"\n' "$pw" "$KEYCHAIN" \
-  | perl -e 'alarm shift; exec @ARGV or exit 127' "$BOUND" security -i >/dev/null 2>&1 || rc=$?
+  | perl -e '$SIG{ALRM} = "DEFAULT"; alarm shift; exec @ARGV or exit 127' "$BOUND" security -i >/dev/null 2>&1 || rc=$?
 unset pw
 
 case "$rc" in
