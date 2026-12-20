@@ -23,7 +23,7 @@ write_stubs() {
 #!/usr/bin/env bash
 echo "asc \$*" >> "$LOG"
 case "\$1 \$2" in
-  "builds next-build-number") echo '{"nextBuildNumber": '"\${STUB_ASC_NEXT:-3}"', "keyId":"$DECOY_KEY","issuerId":"$DECOY_ISSUER"}';;
+  "builds next-build-number") [ "\${STUB_ASC_HANG:-}" = 1 ] && exec sleep 30; echo '{"nextBuildNumber": '"\${STUB_ASC_NEXT:-3}"', "keyId":"$DECOY_KEY","issuerId":"$DECOY_ISSUER"}';;
   "builds upload") [ "\${STUB_ASC_FAIL:-}" = upload ] && exit 1; touch "$TMP/uploaded"; echo '{"buildId":"B-1","upload":{"url":"https://u.example/p?$DECOY_URL"},"password":"$DECOY_PW"}';;
   "builds wait") [ "\${STUB_ASC_STATE:-VALID}" = VALID ] || exit 1;;
   "builds info")
@@ -67,6 +67,7 @@ STUB
   cat > "$STUBS/security" <<STUB
 #!/usr/bin/env bash
 echo "security \$*" >> "$LOG"
+[ "\${STUB_KEYCHAIN_HANG:-}" = 1 ] && exec sleep 30
 exit "\${STUB_KEYCHAIN_RC:-0}"
 STUB
   chmod +x "$STUBS"/*
@@ -143,6 +144,14 @@ expect_refusal "refuses when GitHub checks cannot be read" "Could not read GitHu
 make_fixture; STUB_KEYCHAIN_RC=1 run_ts
 expect_refusal "refuses a locked keychain in a real run" "keychain is locked"
 no_call "locked keychain stops before any asc call" "^asc "
+make_fixture; STUB_KEYCHAIN_HANG=1 MEADOW_KEYCHAIN_TIMEOUT=1 run_ts
+expect_refusal "a keychain check that waits on a prompt is cut off" "timed out"
+no_call "a cut-off keychain check stops before any asc call" "^asc "
+make_fixture; STUB_ASC_HANG=1 MEADOW_ASC_TIMEOUT=1 run_ts
+expect_refusal "an asc call that waits on a prompt is cut off before any number is used" "did not answer within"
+expect_eq "a cut-off asc call leaves no tag" "$(git -C "$WORK" tag -l 'build/*' | wc -l | tr -d ' ')" 0
+expect_eq "a cut-off asc call leaves no bump branch" "$(git -C "$WORK" branch --list 'release/*' | wc -l | tr -d ' ')" 0
+expect_eq "a cut-off asc call never reaches the upload" "$(grep -c '^asc builds upload' "$LOG" || true)" 0
 make_fixture; run_ts --assume-latest-build 2
 expect_refusal "assumed build number is refused outside dry-run" "only works with --dry-run"
 make_fixture; run_ts --dry-run

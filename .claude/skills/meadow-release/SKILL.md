@@ -35,9 +35,11 @@ scripts/release/testflight.sh                                      # real run, o
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
 ```
 
+The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHAIN_TIMEOUT`, 20 s by default; `MEADOW_ASC_TIMEOUT`, 120 s). A keychain prompt that nobody answers stops the run with a message rather than holding it.
+
 A real run, in order, stopping at the first failure:
 
-1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable (the script never reads a password; if it is locked, the captain unlocks it).
+1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable, checked with a time limit (the script never reads a password; if it is locked, the captain unlocks it).
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
@@ -90,4 +92,4 @@ Fix what the run finds in a follow-up pull request, and add a lesson below.
 
 When a release mistake teaches something, add one line here, in the form `YYYY-MM-DD: what went wrong; what to do instead.` One line, no story. Read them before you ship.
 
-None yet.
+- 2026-12-19: A keychain prompt that nobody answered held a release run silently for 44 minutes; bound the keychain-reading calls that run before the upload, and check for a waiting `security` child before waiting longer. Archive, export and the calls after the upload are not bounded yet.

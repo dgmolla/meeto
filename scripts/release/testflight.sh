@@ -90,7 +90,9 @@ approves it on a card first.
                           number is N (or set MEADOW_ASSUME_LATEST_BUILD).
   --help                  This text.
 
-Environment: MEADOW_TESTFLIGHT_GROUP (default Internal), MEADOW_WAIT_TIMEOUT.
+Environment: MEADOW_TESTFLIGHT_GROUP (default Internal), MEADOW_WAIT_TIMEOUT,
+MEADOW_KEYCHAIN_TIMEOUT (default 20 s, the keychain check), MEADOW_ASC_TIMEOUT (default 120 s,
+the first asc call).
 There is no flag that skips a safety check.
 USAGE
 }
@@ -224,10 +226,23 @@ check_github_checks() {
   esac
 }
 
+# Runs a command and kills it after the given seconds (exit 142, SIGALRM). macOS has no timeout(1),
+# and a keychain query that waits on a prompt never returns on its own.
+run_bounded() { # seconds command... -> its exit status, or 142 when cut off
+  local secs="$1"; shift
+  perl -e '$SIG{ALRM} = "DEFAULT"; alarm shift; exec @ARGV or exit 127' "$secs" "$@"
+}
+
 check_keychain() {
-  # Reads keychain settings only; never a password. A locked or missing keychain fails.
-  security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 \
-    || die "The signing keychain is locked or missing. The captain must unlock it, then rerun."
+  # Reads keychain settings only; never a password. A locked or missing keychain fails,
+  # and a query that waits on a prompt is cut off rather than held for good.
+  local rc=0
+  run_bounded "${MEADOW_KEYCHAIN_TIMEOUT:-20}" security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) ;;
+    142) die "Reading the signing keychain timed out; it is waiting on a prompt. The captain must unlock it, then rerun." ;;
+    *) die "The signing keychain is locked or missing. The captain must unlock it, then rerun." ;;
+  esac
 }
 
 # ---- Build steps ------------------------------------------------------------
@@ -341,8 +356,14 @@ main() {
     asc_next=$((ASSUME_LATEST + 1))
     say "Assumed latest build on App Store Connect: $ASSUME_LATEST (no asc call made)."
   else
-    asc_next="$(asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS | json_find nextBuildNumber)" \
-      || die "asc could not report the next build number."
+    # asc reads its key from the keychain, which can wait on a prompt; this call runs before anything is committed or tagged.
+    # asc's own status is read on its own: with pipefail, a pipeline reports json_find's failure first.
+    local asc_out asc_rc=0
+    asc_out="$(run_bounded "${MEADOW_ASC_TIMEOUT:-120}" asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS)" \
+      || asc_rc=$?
+    [ "$asc_rc" -ne 142 ] || die "asc did not answer within ${MEADOW_ASC_TIMEOUT:-120} s; it may be waiting on a keychain prompt."
+    [ "$asc_rc" -eq 0 ] || die "asc could not report the next build number."
+    asc_next="$(printf '%s' "$asc_out" | json_find nextBuildNumber || true)"
     case "$asc_next" in ''|*[!0-9]*) die "Could not read the next build number from asc." ;; esac
   fi
   target="$(target_build_number "$asc_next" "$current")"
