@@ -67,7 +67,6 @@ STUB
   cat > "$STUBS/security" <<STUB
 #!/usr/bin/env bash
 echo "security \$*" >> "$LOG"
-[ "\$1" = -i ] && cat >> "$TMP/security-stdin.log"
 [ "\${STUB_KEYCHAIN_HANG:-}" = 1 ] && exec sleep 30
 exit "\${STUB_KEYCHAIN_RC:-0}"
 STUB
@@ -153,29 +152,6 @@ expect_refusal "an asc call that waits on a prompt is cut off before any number 
 expect_eq "a cut-off asc call leaves no tag" "$(git -C "$WORK" tag -l 'build/*' | wc -l | tr -d ' ')" 0
 expect_eq "a cut-off asc call leaves no bump branch" "$(git -C "$WORK" branch --list 'release/*' | wc -l | tr -d ' ')" 0
 expect_eq "a cut-off asc call never reaches the upload" "$(grep -c '^asc builds upload' "$LOG" || true)" 0
-
-echo "-- unlock wrapper"
-UNLOCK="$HERE/unlock-signing-keychain.sh"
-KC_PATH="$TMP/meadow-signing.keychain-db"
-unlock() { # env assignments as arguments -> OUT and RC
-  : > "$LOG"; : > "$TMP/security-stdin.log"
-  OUT="$(env -i PATH="$STUBS:$PATH" HOME="$TMP" MEADOW_SIGNING_KEYCHAIN="$KC_PATH" "$@" bash "$UNLOCK" 2>&1)"; RC=$?
-}
-unlock; expect_eq "refuses with no injected password" "$RC" 1
-printf '%s' "$OUT" | grep -q 'no keychain password was injected' && ok || bad "no password: says it stopped"
-no_call "no password makes no security call" "^security "
-DECOY_KC_PW='pa"ss\wd'
-unlock MEADOW_SIGNING_KEYCHAIN_PASSWORD="$DECOY_KC_PW"
-expect_eq "unlocks with the injected password" "$RC" 0
-expect_eq "security gets only -i on its command line" "$(grep '^security' "$LOG")" "security -i"
-expect_eq "the escaped unlock line reaches security on stdin" "$(cat "$TMP/security-stdin.log")" "unlock-keychain -p \"pa\\\"ss\\\\wd\" \"$KC_PATH\""
-printf '%s' "$OUT$(cat "$LOG")" | grep -qF "$DECOY_KC_PW" && bad "the password shows in output or argv" || ok
-unlock MEADOW_SIGNING_KEYCHAIN_PASSWORD="$DECOY_KC_PW" STUB_KEYCHAIN_RC=1
-expect_eq "a failing security stops the wrapper" "$RC" 1
-printf '%s' "$OUT" | grep -q 'did not unlock' && ok || bad "failing security: says it did not unlock"
-unlock MEADOW_SIGNING_KEYCHAIN_PASSWORD="$DECOY_KC_PW" STUB_KEYCHAIN_HANG=1 MEADOW_KEYCHAIN_TIMEOUT=1
-expect_eq "a hanging security is cut off" "$RC" 1
-printf '%s' "$OUT" | grep -q 'timed out' && ok || bad "hanging security: says it timed out"
 make_fixture; run_ts --assume-latest-build 2
 expect_refusal "assumed build number is refused outside dry-run" "only works with --dry-run"
 make_fixture; run_ts --dry-run

@@ -240,8 +240,8 @@ check_keychain() {
   run_bounded "${MEADOW_KEYCHAIN_TIMEOUT:-20}" security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 || rc=$?
   case "$rc" in
     0) ;;
-    142) die "Reading the signing keychain timed out; it is waiting on a prompt. Run scripts/release/unlock-signing-keychain.sh, then rerun." ;;
-    *) die "The signing keychain is locked or missing. Run scripts/release/unlock-signing-keychain.sh, then rerun." ;;
+    142) die "Reading the signing keychain timed out; it is waiting on a prompt. The captain must unlock it, then rerun." ;;
+    *) die "The signing keychain is locked or missing. The captain must unlock it, then rerun." ;;
   esac
 }
 

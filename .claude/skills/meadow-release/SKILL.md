@@ -33,23 +33,13 @@ Report exactly the state you observed, in those words. An uploaded or processed 
 scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc, archive, signing or upload; temp files only (the gate builds into .build/)
 scripts/release/testflight.sh                                      # real run, only when the upload rule in "Who may do what" allows it
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
-scripts/release/unlock-signing-keychain.sh                         # unlocks the signing keychain; runs only as an injected program (see "Unlocking the signing keychain")
 ```
 
-## Unlocking the signing keychain
-
-The keychain's own password (not the Mac login password) is kept in Secrets as "Meadow signing keychain password". Nobody types it in a shell. The crew runs the unlock wrapper with that password injected for that one program only, then runs the release script:
-
-```
-infinitary-secrets-axi inject --env '{"MEADOW_SIGNING_KEYCHAIN_PASSWORD":"<kept reference>"}' --reason '<why>' --id <intent> -- scripts/release/unlock-signing-keychain.sh
-scripts/release/testflight.sh
-```
-
-The wrapper passes the password to `security` on stdin, never on a command line. Its unlock and the keychain check each have a time limit (`MEADOW_KEYCHAIN_TIMEOUT`, 20 s by default), and the first asc call has one too (`MEADOW_ASC_TIMEOUT`, 120 s). A keychain prompt that nobody answers stops the run with a message rather than holding it.
+The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHAIN_TIMEOUT`, 20 s by default; `MEADOW_ASC_TIMEOUT`, 120 s). A keychain prompt that nobody answers stops the run with a message rather than holding it.
 
 A real run, in order, stopping at the first failure:
 
-1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable, checked with a time limit (the script never reads a password; if it is locked, unlock it as in "Unlocking the signing keychain" above).
+1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable, checked with a time limit (the script never reads a password; if it is locked, the captain unlocks it).
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
