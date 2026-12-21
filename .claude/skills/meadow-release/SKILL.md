@@ -5,10 +5,11 @@ description: Ship a Meadow build to the Internal TestFlight group, report its st
 
 # Meadow release
 
-Meadow ships to the **Internal** TestFlight group with `scripts/release/testflight.sh`. Read this whole page before you run it or answer a question about a build's status.
+Meadow ships to the **Internal** TestFlight group from GitHub: the TestFlight workflow (`.github/workflows/testflight.yml`) builds, signs and uploads on a GitHub Mac with `scripts/release/testflight.sh`. No person's Mac builds a release or holds a signing keychain. Read this whole page before you start a run or answer a question about a build's status.
 
 ## Who may do what
 
+- A real upload happens only in the TestFlight workflow. Never archive, sign or upload from a person's Mac, and never make a signing keychain or certificate there.
 - A real upload (archive, export, `asc builds upload`) is for the Internal group only. The captain has allowed it without a card first when the build is the latest main with nothing unmerged, the project's full check (secrets scan, engine tests, app build) passes, and GitHub's checks passed for that version. A merge that only records a build (its receipt and build-number bump) is not a new build to upload. Any other upload, and any other live `asc` command, first asks the captain on a card. The script's own refusals do not replace these conditions.
 - **Submit for App Review and Release are human-only.** No agent submits a build, creates an App Store version, sets a release date or presses Release. Only the captain does. The script has no code path for any of these; do not add one.
 - Never touch external testers, external groups or Beta App Review. Internal TestFlight needs no Beta App Review.
@@ -31,15 +32,30 @@ Report exactly the state you observed, in those words. An uploaded or processed 
 
 ```
 scripts/release/testflight.sh --dry-run --assume-latest-build N   # safe anywhere: no asc, archive, signing or upload; temp files only (the gate builds into .build/)
-scripts/release/testflight.sh                                      # real run, only when the upload rule in "Who may do what" allows it
 scripts/release/test-testflight.sh                                 # its tests: stubs for asc, gh, xcodebuild, security
+scripts/release/test-gate.sh                                       # the workflow's decision to upload
+scripts/release/test-runner.sh                                     # the runner's signing setup and cleanup, and the record branch
 ```
 
-The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHAIN_TIMEOUT`, 20 s by default; `MEADOW_ASC_TIMEOUT`, 120 s). A keychain prompt that nobody answers stops the run with a message rather than holding it.
+The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHAIN_TIMEOUT`, 20 s by default; `MEADOW_ASC_TIMEOUT`, 120 s), so a prompt that nobody answers stops the run with a message rather than holding it.
+
+## The workflow
+
+The TestFlight workflow runs after the Test workflow finishes on `main`, and on request (`workflow_dispatch` on `main`). Upload jobs share one queue and a run in progress is never cancelled. GitHub cancels a waiting upload job when a newer one joins, so only the newest waiting `main` builds; a run cancelled that way needs no rerun.
+
+1. `scripts/release/gate.sh` lets a run upload only when its commit is still the head of `main`, its `Verify` check passed, and something other than a build record (receipts and `CURRENT_PROJECT_VERSION` lines) changed since the last uploaded build.
+2. The upload job installs a pinned `asc` 7.0.0, and `scripts/release/runner-signing.sh` puts the distribution certificate in a throwaway keychain and fetches the `Meadow App Store` profile.
+3. `scripts/release/testflight.sh` runs (below), with the upload job's own check left out of the GitHub checks.
+4. `scripts/release/record-branch.sh` pushes `release/build-N`, holding the receipt and any build-number bump; the receipt is also kept as an artifact of the run.
+5. The keychain and key files are deleted, whether the run passed or failed.
+
+The signing key, its password and the App Store Connect key are secrets of the GitHub environment `testflight`, which only runs on `main` may read. The distribution certificate expires after a year: make a new one from a key file (never in a person's keychain), remake the profile with it and replace the two `MEADOW_P12_*` secrets, with the captain's card first.
+
+After a successful run, open `chore(release): record build N` from `release/build-N`. A failed run says why at the end of its log. If it failed after the upload started, check App Store Connect before running it again.
 
 A real run, in order, stopping at the first failure:
 
-1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the signing keychain is readable, checked with a time limit (the script never reads a password; if it is locked, the captain unlocks it).
+1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the runner's signing keychain (`MEADOW_SIGNING_KEYCHAIN`, which has no default) is readable, checked with a time limit.
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.
@@ -47,9 +63,7 @@ A real run, in order, stopping at the first failure:
 6. **Wait for `VALID`.** `INVALID` or `FAILED` stops the run.
 7. **Encryption flag:** set only if App Store Connect has none. The app's Info.plist declares the key (no non-exempt encryption), so a processed build normally already carries it and the script sets nothing; the receipt says which case happened.
 8. **Internal group:** add the build to the internal group named `Internal` (`MEADOW_TESTFLIGHT_GROUP` overrides, but the lookup only accepts internal groups). A missing or external group stops the run; the script never creates groups or testers.
-9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, not committed. Record it and the build-number bump in a small PR, `chore(release): record build N`. That record merge only records a build: it is not a new build to upload.
-
-If you do the steps by hand, each is its own command from the list above; the same order and the same refusals apply.
+9. **Receipt** written to `docs/release/receipts/<version>-<build>.json`, which the workflow commits to `release/build-N`. Record it and the build-number bump in a small PR, `chore(release): record build N`. That record merge only records a build: it is not a new build to upload.
 
 ## Stop rule: required agreements
 
@@ -78,18 +92,9 @@ asc builds expire --build-id <BUILD_ID> --confirm
 
 Then fix forward: the fix ships as a **new, higher build number**. Never reuse the expired number. Say in the report that the bad build was expired and which build replaces it. A build already submitted for review is the captain's to withdraw in App Store Connect.
 
-## First real run
-
-The script was written and tested against `asc` help text and stubs only; no real run had happened when this page was written. On the first real run, check that:
-
-- the JSON fields it reads (`nextBuildNumber`, `buildId`, `processingState`, `usesNonExemptEncryption`, group ids and names) match what `asc` 7.x returns;
-- the archive succeeds with the `MeadowEngine_MeadowEngine` resource bundle. The scoping was checked with `xcodebuild -showBuildSettings` for the app and UI-test targets, but a package target cannot be listed that way, so only a real archive proves it;
-- a run that fails before the upload starts undoes its own local branch and tag. From the moment the upload starts they are kept, because the number may already be at Apple: the script says so and prints the two commands that undo them if App Store Connect has no such build. Do not reuse that number.
-
-Fix what the run finds in a follow-up pull request, and add a lesson below.
-
 ## Lessons
 
 When a release mistake teaches something, add one line here, in the form `YYYY-MM-DD: what went wrong; what to do instead.` One line, no story. Read them before you ship.
 
+- 2026-12-21: A release that signs from a keychain on a person's Mac stops at a password or Touch ID prompt until they sit down at it; build, sign and upload on a GitHub runner with a keychain made for that run.
 - 2026-12-19: A keychain prompt that nobody answered held a release run silently for 44 minutes; bound the keychain-reading calls that run before the upload, and check for a waiting `security` child before waiting longer. Archive, export and the calls after the upload are not bounded yet.

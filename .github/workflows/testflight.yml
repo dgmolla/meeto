@@ -1,0 +1,119 @@
+# Builds, signs and uploads a Meadow build to the Internal TestFlight group on a GitHub Mac.
+# It never submits for App Review or releases. See .claude/skills/meadow-release/SKILL.md.
+name: TestFlight
+
+on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: TestFlight gate
+    # A pull request from a fork can have a head branch named main, so the run that
+    # triggered this one must be a push to this repository.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      upload: ${{ steps.gate.outputs.upload }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MEADOW_GITHUB_REPO: ${{ github.repository }}
+          MEADOW_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: scripts/release/gate.sh
+
+  upload:
+    name: TestFlight upload
+    needs: gate
+    if: needs.gate.outputs.upload == 'true'
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: testflight
+    # On the upload job only, so a run with nothing to ship never takes a waiting build's place.
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MEADOW_GITHUB_REPO: ${{ github.repository }}
+      ASC_BYPASS_KEYCHAIN: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      # main can move, or an earlier run can ship this commit, while this job waits its turn.
+      - id: gate
+        env:
+          MEADOW_EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: scripts/release/gate.sh
+
+      - name: Install asc 7.0.0
+        if: steps.gate.outputs.upload == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/asc" \
+            https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.0.0/asc_7.0.0_macOS_arm64
+          echo "7d87149508749a1ccf5684d4465f19a3b10ed2b5ba274e580aadb5e60b050a4c  $RUNNER_TEMP/bin/asc" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/bin/asc"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Set up signing
+        if: steps.gate.outputs.upload == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+          MEADOW_P12_BASE64: ${{ secrets.MEADOW_P12_BASE64 }}
+          MEADOW_P12_PASSWORD: ${{ secrets.MEADOW_P12_PASSWORD }}
+        run: scripts/release/runner-signing.sh setup
+
+      - name: Build and upload
+        if: steps.gate.outputs.upload == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+          MEADOW_OWN_CHECK: TestFlight upload
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/release/testflight.sh
+
+      - name: Push the record branch
+        id: record
+        if: steps.gate.outputs.upload == 'true'
+        run: scripts/release/record-branch.sh
+
+      - name: Keep the receipt
+        if: always() && steps.record.outputs.receipt != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: receipt-build-${{ steps.record.outputs.build }}
+          path: ${{ steps.record.outputs.receipt }}
+
+      - name: Delete the keychain and key files
+        if: always()
+        run: scripts/release/runner-signing.sh cleanup

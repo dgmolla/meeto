@@ -4,6 +4,9 @@
 # It never submits for App Review, creates an App Store version or releases.
 # See .claude/skills/meadow-release/SKILL.md for the four release states.
 #
+# A real run happens on a GitHub runner (.github/workflows/testflight.yml), which makes its own
+# signing keychain; no Mac of a person holds one.
+#
 # Usage: scripts/release/testflight.sh [--dry-run [--assume-latest-build N]] [--help]
 #
 # Dry-run runs the safety checks, computes the build number without calling asc,
@@ -18,7 +21,9 @@ TEAM_ID="62462MS3TC"
 PROFILE_NAME="Meadow App Store"
 GITHUB_REPO="${MEADOW_GITHUB_REPO:-dgmolla/meeto}"
 GROUP_NAME="${MEADOW_TESTFLIGHT_GROUP:-Internal}"
-KEYCHAIN="${MEADOW_SIGNING_KEYCHAIN:-$HOME/Library/Keychains/meadow-signing.keychain-db}"
+KEYCHAIN="${MEADOW_SIGNING_KEYCHAIN:-}"
+# The check run of the job this script runs in: it is still in progress, so it cannot count.
+OWN_CHECK="${MEADOW_OWN_CHECK:-}"
 WAIT_TIMEOUT="${MEADOW_WAIT_TIMEOUT:-40m}"
 SCHEME="Meadow"
 PROJECT_REL="App/Meadow.xcodeproj"
@@ -55,9 +60,7 @@ on_exit() {
   trap - EXIT
   if [ "$rc" -ne 0 ] && [ "$DRY_RUN" = 0 ]; then
     if [ "$UPLOADED" = 1 ]; then
-      printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
-      printf 'testflight: If App Store Connect has no such build, undo with:%s%s\n' \
-        "${BUMP_BRANCH:+ git checkout $START_REF && git branch -D $BUMP_BRANCH;}" "${LOCAL_TAG:+ git tag -d $LOCAL_TAG;}" >&2
+      printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before running the workflow again.\n' "$UPLOAD_NOTE" >&2
     else
       if [ -n "$BUMP_BRANCH" ]; then
         git -C "$ROOT" checkout -q -f "$START_REF" 2>/dev/null || true
@@ -72,6 +75,8 @@ on_exit() {
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n==> %s\n' "$*"; }
+# A runner is gone after its run, so a failure has to show why in the run's own log.
+show_log_end() { tail -n 60 "$1" >&2; }
 show_cmd() { printf '  $ '; printf '%q ' "$@"; printf '\n'; }
 
 usage() {
@@ -81,7 +86,8 @@ Usage: scripts/release/testflight.sh [--dry-run [--assume-latest-build N]] [--he
 Ships origin/main to the Internal TestFlight group. HEAD must equal origin/main, on any
 branch or detached. A real run uploads without a card only when the upload rule in
 .claude/skills/meadow-release/SKILL.md ("Who may do what") allows it; otherwise the captain
-approves it on a card first.
+approves it on a card first. Real runs belong to the TestFlight workflow, which sets
+MEADOW_SIGNING_KEYCHAIN.
 
   --dry-run               Run the safety checks, show every command, stop before
                           archive. Makes no archive, signing, upload or asc call;
@@ -90,7 +96,9 @@ approves it on a card first.
                           number is N (or set MEADOW_ASSUME_LATEST_BUILD).
   --help                  This text.
 
-Environment: MEADOW_TESTFLIGHT_GROUP (default Internal), MEADOW_WAIT_TIMEOUT,
+Environment: MEADOW_SIGNING_KEYCHAIN (required in a real run), MEADOW_OWN_CHECK (the GitHub
+check run of the job running this script, left out of the checks),
+MEADOW_TESTFLIGHT_GROUP (default Internal), MEADOW_WAIT_TIMEOUT,
 MEADOW_KEYCHAIN_TIMEOUT (default 20 s, the keychain check), MEADOW_ASC_TIMEOUT (default 120 s,
 the first asc call).
 There is no flag that skips a safety check.
@@ -107,11 +115,14 @@ target_build_number() {
 
 tag_name() { printf 'build/%s-%s' "$1" "$2"; }
 
-# State of a check-runs response: none | ok | pending | failing.
+# State of a check-runs response: none | ok | pending | failing. The optional argument names a
+# GitHub Actions check run to leave out.
 checks_state() {
   python3 -I -c '
 import json, sys
-runs = json.load(sys.stdin).get("check_runs", [])
+own = sys.argv[1]
+runs = [r for r in json.load(sys.stdin).get("check_runs", [])
+        if not (own and r.get("name") == own and (r.get("app") or {}).get("slug") == "github-actions")]
 if not runs:
     print("none"); sys.exit()
 state = "ok"
@@ -121,7 +132,7 @@ for r in runs:
     elif r.get("conclusion") not in ("success", "neutral", "skipped"):
         state = "failing"
 print(state)
-'
+' "${1:-}"
 }
 
 # First value stored under KEY anywhere in the JSON on stdin; empty when absent or null.
@@ -203,21 +214,27 @@ check_main_current() {
   # (main or another) or a detached HEAD.
   git -C "$ROOT" fetch --quiet origin main || die "Could not fetch origin/main."
   [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] \
-    || die "HEAD is not equal to origin/main. Bring it up to date first."
+    || die "HEAD is not equal to origin/main: main has moved past this commit, or the commit is not on main."
 }
 
 check_gate() {
   say "Running the project gate (scripts/verify.sh)..."
-  (cd "$ROOT" && scripts/verify.sh) >/dev/null 2>&1 \
-    || die "scripts/verify.sh failed. Run it by hand to see why."
+  local log
+  log="$(mktemp "${TMPDIR:-/tmp}/meadow-gate.XXXXXX")"
+  if ! (cd "$ROOT" && scripts/verify.sh) >"$log" 2>&1; then
+    show_log_end "$log"
+    rm -f "$log"
+    die "scripts/verify.sh failed; its last lines are above."
+  fi
+  rm -f "$log"
 }
 
 check_github_checks() {
   local sha body state
   sha="$(git -C "$ROOT" rev-parse HEAD)"
   body="$(gh api "repos/$GITHUB_REPO/commits/$sha/check-runs?per_page=100" 2>/dev/null)" \
-    || die "Could not read GitHub checks for HEAD. Sign in to GitHub and retry."
-  state="$(printf '%s' "$body" | checks_state)"
+    || die "Could not read GitHub checks for HEAD. Check that the GitHub token may read checks (the workflow job needs checks: read)."
+  state="$(printf '%s' "$body" | checks_state "$OWN_CHECK")"
   case "$state" in
     ok) say "GitHub checks for HEAD: all passed." ;;
     none) say "GitHub reports no checks for HEAD." ;;
@@ -237,11 +254,12 @@ check_keychain() {
   # Reads keychain settings only; never a password. A locked or missing keychain fails,
   # and a query that waits on a prompt is cut off rather than held for good.
   local rc=0
+  [ -n "$KEYCHAIN" ] || die "MEADOW_SIGNING_KEYCHAIN is not set. Uploads run in the TestFlight workflow (.github/workflows/testflight.yml)."
   run_bounded "${MEADOW_KEYCHAIN_TIMEOUT:-20}" security show-keychain-info "$KEYCHAIN" >/dev/null 2>&1 || rc=$?
   case "$rc" in
     0) ;;
-    142) die "Reading the signing keychain timed out; it is waiting on a prompt. The captain must unlock it, then rerun." ;;
-    *) die "The signing keychain is locked or missing. The captain must unlock it, then rerun." ;;
+    142) die "Reading the signing keychain timed out; it is waiting on a prompt." ;;
+    *) die "The signing keychain is locked or missing." ;;
   esac
 }
 
@@ -285,6 +303,28 @@ CODE_SIGN_IDENTITY = \$(MEADOW_IDENTITY_\$(PRODUCT_BUNDLE_IDENTIFIER:identifier)
 OTHER_CODE_SIGN_FLAGS = --keychain "$KEYCHAIN"
 XCC
   printf '%s' "$path"
+}
+
+# Sets ARCHIVE_CMD, EXPORT_CMD and EXPORT_DIR, writing the two signing files they name.
+prepare_build() { # build_dir bundle_id
+  local archive="$1/Meadow.xcarchive" opts xcconfig
+  EXPORT_DIR="$1/export"
+  opts="$(write_export_options "$1" "$2")"
+  xcconfig="$(write_signing_xcconfig "$1" "$2")"
+  ARCHIVE_CMD=(xcodebuild archive -project "$ROOT/$PROJECT_REL" -scheme "$SCHEME"
+    -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive"
+    -xcconfig "$xcconfig")
+  EXPORT_CMD=(xcodebuild -exportArchive -archivePath "$archive" -exportPath "$EXPORT_DIR" -exportOptionsPlist "$opts")
+}
+
+# Signs and exports without uploading; sets IPA.
+archive_and_export() { # build_dir bundle_id
+  prepare_build "$1" "$2"
+  "${ARCHIVE_CMD[@]}" >"$1/archive.log" 2>&1 || { show_log_end "$1/archive.log"; die "Archive failed. See $1/archive.log."; }
+  "${EXPORT_CMD[@]}" >"$1/export.log" 2>&1 || { show_log_end "$1/export.log"; die "Export failed. See $1/export.log."; }
+  IPA="$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n1)"
+  [ -n "$IPA" ] || die "Export produced no .ipa."
+  check_no_signing_changes
 }
 
 bump_build_number() { # target
@@ -331,6 +371,10 @@ main() {
     die "--dry-run makes no asc call, so it needs --assume-latest-build N."
   fi
 
+  # A real run reaches codesign and a keychain, which on a person's Mac can raise a password prompt.
+  [ "$DRY_RUN" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ] \
+    || die "A real run happens only in the TestFlight workflow (.github/workflows/testflight.yml). Here, use --dry-run."
+
   capture_start_ref
   trap on_exit EXIT
   trap 'exit 130' INT TERM
@@ -356,12 +400,12 @@ main() {
     asc_next=$((ASSUME_LATEST + 1))
     say "Assumed latest build on App Store Connect: $ASSUME_LATEST (no asc call made)."
   else
-    # asc reads its key from the keychain, which can wait on a prompt; this call runs before anything is committed or tagged.
+    # asc can wait on a prompt for its key; this call runs before anything is committed or tagged.
     # asc's own status is read on its own: with pipefail, a pipeline reports json_find's failure first.
     local asc_out asc_rc=0
     asc_out="$(run_bounded "${MEADOW_ASC_TIMEOUT:-120}" asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS)" \
       || asc_rc=$?
-    [ "$asc_rc" -ne 142 ] || die "asc did not answer within ${MEADOW_ASC_TIMEOUT:-120} s; it may be waiting on a keychain prompt."
+    [ "$asc_rc" -ne 142 ] || die "asc did not answer within ${MEADOW_ASC_TIMEOUT:-120} s; App Store Connect may be slow or unreachable."
     [ "$asc_rc" -eq 0 ] || die "asc could not report the next build number."
     asc_next="$(printf '%s' "$asc_out" | json_find nextBuildNumber || true)"
     case "$asc_next" in ''|*[!0-9]*) die "Could not read the next build number from asc." ;; esac
@@ -400,17 +444,10 @@ main() {
   fi
 
   step "4. Archive and export (manual Release signing applied at build time only)"
-  local archive="$build_dir/Meadow.xcarchive" export_dir="$build_dir/export" opts
-  opts="$(write_export_options "$build_dir" "$bundle")"
-  local xcconfig
-  xcconfig="$(write_signing_xcconfig "$build_dir" "$bundle")"
-  local archive_cmd=(xcodebuild archive -project "$ROOT/$PROJECT_REL" -scheme "$SCHEME"
-    -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive"
-    -xcconfig "$xcconfig")
-  local export_cmd=(xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_dir" -exportOptionsPlist "$opts")
   if [ "$DRY_RUN" = 1 ]; then
-    show_cmd "${archive_cmd[@]}"
-    show_cmd "${export_cmd[@]}"
+    prepare_build "$build_dir" "$bundle"
+    show_cmd "${ARCHIVE_CMD[@]}"
+    show_cmd "${EXPORT_CMD[@]}"
     step "5-9. Upload, wait, encryption flag, group, receipt (would run)"
     show_cmd asc builds upload --app "$ASC_APP_ID" --ipa "<ipa>" --wait
     show_cmd asc builds wait --build-id "<id>" --timeout "$WAIT_TIMEOUT" --fail-on-invalid
@@ -425,12 +462,8 @@ main() {
     return 0
   fi
 
-  "${archive_cmd[@]}" >"$build_dir/archive.log" 2>&1 || die "Archive failed. See $build_dir/archive.log."
-  "${export_cmd[@]}" >"$build_dir/export.log" 2>&1 || die "Export failed. See $build_dir/export.log."
-  local ipa
-  ipa="$(find "$export_dir" -maxdepth 1 -name '*.ipa' | head -n1)"
-  [ -n "$ipa" ] || die "Export produced no .ipa."
-  check_no_signing_changes
+  archive_and_export "$build_dir" "$bundle"
+  local ipa="$IPA"
   say "Exported $(basename "$ipa"); the project's tracked files are unchanged."
 
   step "5. Upload"
