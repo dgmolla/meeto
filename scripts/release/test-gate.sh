@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tests for scripts/release/gate.sh, from the ask for cloud builds: ship only the head of main
-# whose Verify check passed, and skip a merge that only records a build. git is real (a throwaway
-# origin and clone holding the project's real project.pbxproj); gh is a stub that runs the
-# gate's own jq filter over a check-runs answer.
+# Tests for scripts/release/gate.sh: ship only the head of main whose Verify check passed, and
+# skip a merge that only records a build. git is real (a throwaway origin and clone holding the
+# project's real project.pbxproj); gh is a stub that runs the gate's own jq filter over a
+# check-runs answer.
 # shellcheck disable=SC2016
 set -uo pipefail
 

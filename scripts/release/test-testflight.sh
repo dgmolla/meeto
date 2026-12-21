@@ -93,7 +93,7 @@ make_fixture() { # builds $WORK (clone on main, equal to origin/main) and $ORIGI
 }
 
 run_ts() { # args...; sets OUT and RC
-  OUT="$(MEADOW_REPO_ROOT="$WORK" MEADOW_SIGNING_KEYCHAIN="${TEST_KEYCHAIN-$TMP/runner.keychain-db}" PATH="$STUBS:$PATH" MEADOW_GITHUB_REPO=owner/repo bash "$SUT" "$@" 2>&1)"; RC=$?
+  OUT="$(MEADOW_REPO_ROOT="$WORK" MEADOW_SIGNING_KEYCHAIN="${TEST_KEYCHAIN-$TMP/runner.keychain-db}" GITHUB_ACTIONS="${TEST_ON_RUNNER-true}" PATH="$STUBS:$PATH" MEADOW_GITHUB_REPO=owner/repo bash "$SUT" "$@" 2>&1)"; RC=$?
 }
 
 ok()   { PASSED=$((PASSED+1)); }
@@ -157,7 +157,10 @@ no_call "locked keychain stops before any asc call" "^asc "
 make_fixture; STUB_KEYCHAIN_HANG=1 MEADOW_KEYCHAIN_TIMEOUT=1 run_ts
 expect_refusal "a keychain check that waits on a prompt is cut off" "timed out"
 no_call "a cut-off keychain check stops before any asc call" "^asc "
-# Cloud-only builds (the ask that moved them to GitHub): no keychain of a person's Mac is assumed.
+# Cloud-only builds: a real run off a runner is refused, and no keychain of a person's Mac is assumed.
+make_fixture; TEST_ON_RUNNER="" run_ts
+expect_refusal "a real run off a GitHub runner is refused" "only in the TestFlight workflow"
+no_call "a refused off-runner run reaches no keychain, asc or build" "^(security|asc|xcodebuild) "
 make_fixture; TEST_KEYCHAIN="" run_ts
 expect_refusal "a real run without a runner keychain is refused" "MEADOW_SIGNING_KEYCHAIN is not set"
 no_call "no keychain means no keychain query" "^security "
@@ -207,7 +210,7 @@ expect_eq "failed detached run returns to the starting commit" "$(git -C "$WORK"
 expect_eq "failed detached run is still detached" "$(git -C "$WORK" symbolic-ref -q HEAD)" ""
 expect_eq "failed detached run deletes its release branch" "$(git -C "$WORK" branch --list 'release/*')" ""
 make_fixture; git -C "$WORK" checkout -q --detach; DETACHED_SHA="$(git -C "$WORK" rev-parse HEAD)"; STUB_ASC_FAIL=upload run_ts
-expect_refusal "a failed upload from a detached HEAD prints the undo to the starting commit" "git checkout $DETACHED_SHA && git branch -D release/build-3"
+expect_refusal "a failed upload from a detached HEAD says what to check before running again" "check App Store Connect before running the workflow again"
 
 echo "-- tag already on origin"
 make_fixture; git -C "$WORK" tag build/0.1-3 HEAD; git -C "$WORK" push -q origin build/0.1-3 2>/dev/null
@@ -282,7 +285,7 @@ expect_eq "a failure after upload keeps the tag on origin" "$(git -C "$ORIGIN" t
 
 make_fixture; STUB_ASC_FAIL=upload run_ts
 expect_refusal "a failed upload says the build may have reached App Store Connect" "may have reached App Store Connect as build 3"
-expect_refusal "a failed upload prints how to undo" "git branch -D release/build-3"
+expect_refusal "a failed upload says what to check before running again" "check App Store Connect before running the workflow again"
 expect_eq "a failed upload keeps the release branch" "$(git -C "$WORK" branch --list 'release/*' --format='%(refname:short)')" "release/build-3"
 expect_eq "a failed upload keeps the local tag" "$(git -C "$WORK" tag --list 'build/*')" "build/0.1-3"
 

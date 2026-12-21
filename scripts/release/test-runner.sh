@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Tests for the runner-only scripts, runner-signing.sh and record-branch.sh, from the ask for
-# cloud builds: no keychain of a person's Mac is ever touched, the runner's keychain and keys are
-# always deleted, and each build leaves release/build-N with its receipt. security and asc are
-# stubs; HOME is a scratch folder.
+# Tests for the runner-only scripts, runner-signing.sh and record-branch.sh: no keychain of a
+# person's Mac is ever touched, the runner's keychain and keys are always deleted, and each build
+# leaves release/build-N with its receipt. security and asc are stubs; HOME is a scratch folder.
 # shellcheck disable=SC2015
 set -uo pipefail
 

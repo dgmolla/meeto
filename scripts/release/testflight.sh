@@ -60,9 +60,7 @@ on_exit() {
   trap - EXIT
   if [ "$rc" -ne 0 ] && [ "$DRY_RUN" = 0 ]; then
     if [ "$UPLOADED" = 1 ]; then
-      printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before rerunning.\n' "$UPLOAD_NOTE" >&2
-      printf 'testflight: If App Store Connect has no such build, undo with:%s%s\n' \
-        "${BUMP_BRANCH:+ git checkout $START_REF && git branch -D $BUMP_BRANCH;}" "${LOCAL_TAG:+ git tag -d $LOCAL_TAG;}" >&2
+      printf 'testflight: The build %s. Do not reuse its build number; check App Store Connect before running the workflow again.\n' "$UPLOAD_NOTE" >&2
     else
       if [ -n "$BUMP_BRANCH" ]; then
         git -C "$ROOT" checkout -q -f "$START_REF" 2>/dev/null || true
@@ -216,7 +214,7 @@ check_main_current() {
   # (main or another) or a detached HEAD.
   git -C "$ROOT" fetch --quiet origin main || die "Could not fetch origin/main."
   [ "$(git -C "$ROOT" rev-parse HEAD)" = "$(git -C "$ROOT" rev-parse origin/main)" ] \
-    || die "HEAD is not equal to origin/main. Bring it up to date first."
+    || die "HEAD is not equal to origin/main: main has moved past this commit, or the commit is not on main."
 }
 
 check_gate() {
@@ -235,7 +233,7 @@ check_github_checks() {
   local sha body state
   sha="$(git -C "$ROOT" rev-parse HEAD)"
   body="$(gh api "repos/$GITHUB_REPO/commits/$sha/check-runs?per_page=100" 2>/dev/null)" \
-    || die "Could not read GitHub checks for HEAD. Sign in to GitHub and retry."
+    || die "Could not read GitHub checks for HEAD. Check that the GitHub token may read checks (the workflow job needs checks: read)."
   state="$(printf '%s' "$body" | checks_state "$OWN_CHECK")"
   case "$state" in
     ok) say "GitHub checks for HEAD: all passed." ;;
@@ -373,6 +371,10 @@ main() {
     die "--dry-run makes no asc call, so it needs --assume-latest-build N."
   fi
 
+  # A real run reaches codesign and a keychain, which on a person's Mac can raise a password prompt.
+  [ "$DRY_RUN" = 1 ] || [ "${GITHUB_ACTIONS:-}" = true ] \
+    || die "A real run happens only in the TestFlight workflow (.github/workflows/testflight.yml). Here, use --dry-run."
+
   capture_start_ref
   trap on_exit EXIT
   trap 'exit 130' INT TERM
@@ -403,7 +405,7 @@ main() {
     local asc_out asc_rc=0
     asc_out="$(run_bounded "${MEADOW_ASC_TIMEOUT:-120}" asc builds next-build-number --app "$ASC_APP_ID" --version "$version" --platform IOS)" \
       || asc_rc=$?
-    [ "$asc_rc" -ne 142 ] || die "asc did not answer within ${MEADOW_ASC_TIMEOUT:-120} s; it may be waiting on a keychain prompt."
+    [ "$asc_rc" -ne 142 ] || die "asc did not answer within ${MEADOW_ASC_TIMEOUT:-120} s; App Store Connect may be slow or unreachable."
     [ "$asc_rc" -eq 0 ] || die "asc could not report the next build number."
     asc_next="$(printf '%s' "$asc_out" | json_find nextBuildNumber || true)"
     case "$asc_next" in ''|*[!0-9]*) die "Could not read the next build number from asc." ;; esac
