@@ -44,6 +44,9 @@ case "\${STUB_GH_MODE:-ok}" in
   none) echo '{"check_runs":[]}';;
   pending) echo '{"check_runs":[{"status":"in_progress","conclusion":null}]}';;
   failing) echo '{"check_runs":[{"status":"completed","conclusion":"failure"}]}';;
+  # The shape GitHub lists while the workflow's upload job is the one asking.
+  own) echo '{"check_runs":[{"name":"Verify","status":"completed","conclusion":"success","app":{"slug":"github-actions"}},{"name":"TestFlight upload","status":"in_progress","conclusion":null,"app":{"slug":"github-actions"}}]}';;
+  own_and_failing) echo '{"check_runs":[{"name":"Verify","status":"completed","conclusion":"failure","app":{"slug":"github-actions"}},{"name":"TestFlight upload","status":"in_progress","conclusion":null,"app":{"slug":"github-actions"}}]}';;
   error) exit 1;;
 esac
 STUB
@@ -53,7 +56,7 @@ echo "xcodebuild \$*" >> "$LOG"
 case "\$1" in
   -version) echo "Xcode 26.0"; echo "Build version 17A1";;
   archive)
-    [ "\${STUB_XCODE_FAIL:-}" = archive ] && exit 1
+    [ "\${STUB_XCODE_FAIL:-}" = archive ] && { echo "error: no signing certificate found"; exit 1; }
     while [ \$# -gt 0 ]; do
       [ "\$1" = -archivePath ] && mkdir -p "\$2"
       [ "\$1" = -project ] && proj="\$2"
@@ -84,13 +87,13 @@ make_fixture() { # builds $WORK (clone on main, equal to origin/main) and $ORIGI
   cp "$REPO/App/Meadow.xcodeproj/project.pbxproj" "$WORK/App/Meadow.xcodeproj/"
   # The tests assume the project is at build 2, whatever build the real project has reached.
   sed -i.bak -E 's/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = 2;/' "$WORK/App/Meadow.xcodeproj/project.pbxproj" && rm "$WORK/App/Meadow.xcodeproj/project.pbxproj.bak"
-  printf '#!/usr/bin/env bash\nexit "${STUB_VERIFY_RC:-0}"\n' > "$WORK/scripts/verify.sh"; chmod +x "$WORK/scripts/verify.sh"
+  printf '#!/usr/bin/env bash\n[ "${STUB_VERIFY_RC:-0}" = 0 ] || echo "engine test broke here"\nexit "${STUB_VERIFY_RC:-0}"\n' > "$WORK/scripts/verify.sh"; chmod +x "$WORK/scripts/verify.sh"
   git -C "$WORK" add -A; git -C "$WORK" commit -q -m init; git -C "$WORK" push -q origin main 2>/dev/null
   : > "$LOG"; rm -f "$TMP/uploaded"
 }
 
 run_ts() { # args...; sets OUT and RC
-  OUT="$(MEADOW_REPO_ROOT="$WORK" PATH="$STUBS:$PATH" MEADOW_GITHUB_REPO=owner/repo bash "$SUT" "$@" 2>&1)"; RC=$?
+  OUT="$(MEADOW_REPO_ROOT="$WORK" MEADOW_SIGNING_KEYCHAIN="${TEST_KEYCHAIN-$TMP/runner.keychain-db}" PATH="$STUBS:$PATH" MEADOW_GITHUB_REPO=owner/repo bash "$SUT" "$@" 2>&1)"; RC=$?
 }
 
 ok()   { PASSED=$((PASSED+1)); }
@@ -135,10 +138,17 @@ echo z > "$TMP/other/g"; git -C "$TMP/other" add g; git -C "$TMP/other" commit -
 expect_refusal "refuses main behind origin/main" "not equal to origin/main"; rm -rf "$TMP/other"
 make_fixture; STUB_VERIFY_RC=1 run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses when the project gate fails" "verify.sh failed"
+expect_refusal "a failed gate shows its output, since a runner cannot be asked later" "engine test broke here"
 make_fixture; STUB_GH_MODE=failing run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses failing GitHub checks" "failing"
 make_fixture; STUB_GH_MODE=pending run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses pending GitHub checks" "still running"
+make_fixture; STUB_GH_MODE=own MEADOW_OWN_CHECK="TestFlight upload" run_ts --dry-run --assume-latest-build 2
+expect_eq "the upload job's own running check does not block it" "$RC" 0
+make_fixture; STUB_GH_MODE=own run_ts --dry-run --assume-latest-build 2
+expect_refusal "without the own-check name, a running check blocks" "still running"
+make_fixture; STUB_GH_MODE=own_and_failing MEADOW_OWN_CHECK="TestFlight upload" run_ts --dry-run --assume-latest-build 2
+expect_refusal "leaving out the own check keeps every other check" "failing"
 make_fixture; STUB_GH_MODE=error run_ts --dry-run --assume-latest-build 2
 expect_refusal "refuses when GitHub checks cannot be read" "Could not read GitHub checks"
 make_fixture; STUB_KEYCHAIN_RC=1 run_ts
@@ -147,6 +157,11 @@ no_call "locked keychain stops before any asc call" "^asc "
 make_fixture; STUB_KEYCHAIN_HANG=1 MEADOW_KEYCHAIN_TIMEOUT=1 run_ts
 expect_refusal "a keychain check that waits on a prompt is cut off" "timed out"
 no_call "a cut-off keychain check stops before any asc call" "^asc "
+# Cloud-only builds (the ask that moved them to GitHub): no keychain of a person's Mac is assumed.
+make_fixture; TEST_KEYCHAIN="" run_ts
+expect_refusal "a real run without a runner keychain is refused" "MEADOW_SIGNING_KEYCHAIN is not set"
+no_call "no keychain means no keychain query" "^security "
+no_call "no keychain means no asc call" "^asc "
 make_fixture; STUB_ASC_HANG=1 MEADOW_ASC_TIMEOUT=1 run_ts
 expect_refusal "an asc call that waits on a prompt is cut off before any number is used" "did not answer within"
 expect_eq "a cut-off asc call leaves no tag" "$(git -C "$WORK" tag -l 'build/*' | wc -l | tr -d ' ')" 0
@@ -252,6 +267,7 @@ expect_refusal "the stop names the changed file" "project.pbxproj"
 no_call "no upload after a tracked-file change" "^asc builds upload"
 make_fixture; STUB_XCODE_FAIL=archive run_ts
 expect_refusal "archive failure stops with a message" "Archive failed"
+expect_refusal "archive failure shows the build's error" "no signing certificate found"
 expect_eq "failed run returns to main" "$(git -C "$WORK" rev-parse --abbrev-ref HEAD)" main
 expect_eq "failed run deletes its release branch" "$(git -C "$WORK" branch --list 'release/*')" ""
 expect_eq "failed run deletes its local tag" "$(git -C "$WORK" tag --list 'build/*')" ""
