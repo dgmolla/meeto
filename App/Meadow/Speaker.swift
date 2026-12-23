@@ -69,8 +69,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         onSpeakingChange?(speaking)
     }
 
-    /// What a card reads when it opens, with the key of the card that read it: a card that is rebuilt (a sheet opening over the question)
-    /// keeps its key and does not read again over the line Bee is saying.
+    /// The key of the card that last read itself on arrival. A layout swap (`ViewThatFits` at a text size change or an iPad rotation)
+    /// rebuilds a speaker dot that may read, and the key keeps that rebuilt dot from reading its card again. A sheet is held back by `reads`, not by this.
     private var lastArrivalKey: String?
 
     /// A launch with `-uitest-voiceover` stands in for VoiceOver (debug builds only).
