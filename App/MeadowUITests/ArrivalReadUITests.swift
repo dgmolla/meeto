@@ -1,6 +1,6 @@
 import XCTest
 
-/// The captain's ask: "ensure all cards trigger voice over by default". A card reads itself about 0.3 s after it opens;
+/// A card reads itself about 0.3 s after it opens;
 /// the launch is silent, so the test sees the read by the debug marker `beeReadsOnArrival` (label: the line, value: how many reads so far).
 /// With `-uitest-voiceover` standing in for VoiceOver, no card reads itself.
 final class ArrivalReadUITests: XCTestCase {
@@ -29,17 +29,8 @@ final class ArrivalReadUITests: XCTestCase {
             for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() }
             app.buttons["checkTapped"].tap()
         } else {
-            press(app.buttons["\(answer)"])
+            app.buttons["\(answer)"].tap()
         }
-    }
-
-    /// Presses a tile the way `SessionFlowTests.press` does: one the open talk-through covers is dragged above the sheet first.
-    private func press(_ element: XCUIElement) {
-        let sheet = app.otherElements["tutorSheet"]
-        guard sheet.exists else { return element.tap() }
-        TapTarget.scrollOnScreen(element, coveredBy: sheet, in: app)
-        let frame = element.frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     func testOpeningCardAndQuestionsReadThemselvesAndAWrongTapDoesNotReadAgain() {
@@ -61,6 +52,16 @@ final class ArrivalReadUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 5), "a wrong answer opens the talk-through")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(reads, 2, "a wrong tap on the same question does not read it again")
+        // The sheet closing after the worked example puts the same question back on screen.
+        app.buttons["tutorReply-0"].tap()
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertTrue(app.staticTexts["walkCaption"].waitForExistence(timeout: 3))
+        WalkWait.forTheEnd(app)
+        XCTAssertEqual(app.buttons["tutorReply-0"].label, "Try again")
+        app.buttons["tutorReply-0"].tap()
+        XCTAssertFalse(app.otherElements["tutorSheet"].exists, "back to the same question")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(reads, 2, "the question that comes back after Try again is not read again")
         XCTAssertTrue(app.buttons["speakButton"].exists, "the speaker dot stays as the replay")
     }
 
@@ -75,6 +76,7 @@ final class ArrivalReadUITests: XCTestCase {
         waitForReads(2, "the first placement question")
         var taps = 0
         while !app.buttons["placementDone"].exists && taps < 40 {
+            guard app.state == .runningForeground else { return XCTFail("Meadow stopped running after \(taps) placement questions") }
             taps += 1
             if app.staticTexts["equation"].waitForExistence(timeout: 1) { answerRight() }
         }

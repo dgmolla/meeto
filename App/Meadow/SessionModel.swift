@@ -84,7 +84,8 @@ final class SessionModel: ObservableObject {
             tutorTurn = nil; lastWrongChoice = nil
         case .wrong(let turn):
             tutorTurn = turn
-            if let turn, turn.kind != .workedExample { beeSays(turn.text) }   // the walkthrough speaks its own steps
+            // A wrong tap in the check has no turn and moves on, so Bee stops there too; the walkthrough speaks its own steps.
+            if let turn { if turn.kind != .workedExample { beeSays(turn.text) } } else { Speaker.shared.stop() }
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()
