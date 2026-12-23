@@ -100,17 +100,21 @@ public final class PlacementEngine {
     /// How far along, for the filling seed. Not a count the kid sees and not a clock.
     public var progress: Double { min(Double(itemsAnswered) / Double(config.maxItems), 1) }
 
-    /// Records an answer. There is deliberately no feedback value: right and wrong look the same to the kid.
-    public func submit(_ answer: Answer) throws {
+    /// Records an answer and says whether it was right, so the app can play its success chime for a right one. Nothing else changes: grading, the
+    /// next probe and the result are the same whatever the app does with the answer.
+    @discardableResult
+    public func submit(_ answer: Answer) throws -> Bool {
         guard !isFinished, let item = currentItem else { throw EngineError.invalidPhase }
         itemsAnswered += 1
-        if item.check(answer) { probeCorrect += 1 }
+        let right = item.check(answer)
+        if right { probeCorrect += 1 }
         probeIndex += 1
         if probeIndex < probeItems.count, itemsAnswered < config.maxItems {
             currentItem = probeItems[probeIndex]
-            return
+            return right
         }
         try finishProbe()
+        return right
     }
 
     // MARK: Procedure

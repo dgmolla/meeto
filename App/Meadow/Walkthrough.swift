@@ -147,6 +147,8 @@ struct WalkthroughView: View {
     @State private var lines: [Int: String] = [:]
     /// The step the child just missed, held on screen with its question while Bee says her line; the step plays once she has.
     @State private var slip: (question: StepQuestion, choice: Int, line: String)?
+    /// The tile just answered right, green while its note plays.
+    @State private var rightPick: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var playFocused: Bool
@@ -334,7 +336,7 @@ struct WalkthroughView: View {
                 ForEach(Array(stride(from: 0, to: question.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, question.choices.count), id: \.self) { choice in
-                            ChoiceTile(value: question.choices[choice], minHeight: 64, state: slip?.choice == choice && player.leading ? .tryAgain : .normal) { choose(choice) }
+                            ChoiceTile(value: question.choices[choice], minHeight: 64, state: rightPick == choice ? .right : (slip?.choice == choice && player.leading ? .tryAgain : .normal)) { choose(choice) }
                                 .accessibilityIdentifier("teachChoice-\(choice)")
                         }
                     }
@@ -347,12 +349,19 @@ struct WalkthroughView: View {
 
     /// A right pick plays that step. A wrong one is answered with Bee's line first, then the step plays after it.
     private func choose(_ choice: Int) {
-        guard let faded, slip == nil || !player.leading, faded.questions.indices.contains(faded.answered) else { return }
+        guard let faded, rightPick == nil, slip == nil || !player.leading, faded.questions.indices.contains(faded.answered) else { return }
         slip = nil
         let at = firstFaded + faded.answered
         var lead = 0.3
         let question = faded.questions[faded.answered]
-        if let line = faded.choose(choice) {
+        let line = faded.choose(choice)
+        if line == nil {
+            // The step note plays and the green tile holds before the step does, so the note never runs under Bee.
+            lead = SuccessCue.holdSeconds
+            rightPick = choice
+            DispatchQueue.main.asyncAfter(deadline: .now() + lead) { rightPick = nil }
+        }
+        if let line {
             lines[at] = line
             slip = (question, choice, line)
             Speaker.shared.say(line)

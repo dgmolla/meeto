@@ -40,6 +40,24 @@ final class StepUITests: XCTestCase {
         return slipped
     }
 
+    /// MDW-297: a step that is not the last plays the softer note, the last step the full cue, and a slipped tile plays nothing.
+    func testStepsPlayTheSoftNoteAndTheLastPlaysTheFullCue() {
+        launch()
+        let buds = app.otherElements["progressBar"]
+        let start = buds.value as? String
+        var kinds: [String] = []
+        while app.staticTexts["stepPrompt"].exists, buds.value as? String == start, kinds.count < 8 {
+            let before = CueHold.cues(app).count
+            answerStep()
+            let after = CueHold.cues(app)
+            XCTAssertEqual(after.count, before + 1, "one cue for the right tile; a slipped tile before it was silent")
+            kinds.append(after.kind)
+        }
+        XCTAssertGreaterThanOrEqual(kinds.count, 3)
+        XCTAssertEqual(Array(kinds.dropLast()), Array(repeating: "step", count: kinds.count - 1), "every step before the last plays the softer note")
+        XCTAssertEqual(kinds.last, "right", "the last step plays the full cue")
+    }
+
     func testAProblemWorkedInStepsFillsOneBudAndTheThirdIsOneTap() {
         launch()
         let buds = app.otherElements["progressBar"]
@@ -103,7 +121,7 @@ final class StepUITests: XCTestCase {
             steps += 1
             let tile = app.buttons["stepChoice-0"]
             let prompt = app.staticTexts["stepPrompt"].label
-            TapTarget.assertFullTarget(tile, in: app) { app.otherElements["tutorSheet"].exists || !app.staticTexts["stepPrompt"].exists || app.staticTexts["stepPrompt"].label != prompt || app.otherElements["tutorSheet"].waitForExistence(timeout: 2) }
+            TapTarget.assertFullTarget(tile, in: app) { CueHold.waitOut(app); return app.otherElements["tutorSheet"].exists || !app.staticTexts["stepPrompt"].exists || app.staticTexts["stepPrompt"].label != prompt || app.otherElements["tutorSheet"].waitForExistence(timeout: 2) }
             if steps == 3 { usleep(800_000); TapTarget.save(app, "step-third") }   // after the step has settled
             if app.otherElements["tutorSheet"].exists { TapTarget.save(app, "step-slip"); answerStep() }
         }

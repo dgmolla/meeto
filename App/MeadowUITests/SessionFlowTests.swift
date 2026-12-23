@@ -37,6 +37,7 @@ final class SessionFlowTests: XCTestCase {
             XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
             press(tile)
         }
+        CueHold.waitOut(app)
     }
 
     /// Presses an answer the way a finger does. While the talk-through is open the problem scrolls above it and its answers
@@ -86,6 +87,48 @@ final class SessionFlowTests: XCTestCase {
             if app.staticTexts["equation"].exists { answerCorrectly() } else { _ = app.staticTexts["equation"].waitForExistence(timeout: 2) }
         }
         XCTFail("practice did not begin within \(limit) steps of Start: no Help button showed past the From yesterday warm-up", file: file, line: line)
+    }
+
+    // MARK: Success cue (MDW-297 right-answer)
+
+    /// How many cues the debug marker `cuePlayed` counts so far (its label is the kind and the count, "right 3"); 0 before the first.
+    func cueCount() -> Int { CueHold.cues(app).count }
+
+    func waitUntil(_ what: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line, _ condition: @escaping () -> Bool) {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: timeout), .completed, what, file: file, line: line)
+    }
+
+    func testARightAnswerPlaysTheCueThenTheNextCardArrives() {
+        startSession()
+        reachPractice()
+        let cues = cueCount(), before = progress()
+        answerCorrectly()
+        waitUntil("the cue starts at once") { self.cueCount() == cues + 1 }
+        XCTAssertEqual(app.otherElements["cuePlayed"].label, "right \(cues + 1)", "a last answer plays the full cue, not the step note")
+        waitUntil("the next card arrives after the hold") { self.progress() != before }
+    }
+
+    func testAWrongAnswerPlaysNoCue() {
+        startSession()
+        reachPractice()
+        let cues = cueCount()
+        answerWrong()
+        XCTAssertTrue(app.otherElements["tutorSheet"].waitForExistence(timeout: 3), "Bee answers the slip")
+        XCTAssertEqual(cueCount(), cues, "a wrong answer is silent")
+    }
+
+    func testSoundsOffPlaysNoCueButTheNextCardStillArrives() {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-meadow.soundsOn", "NO"]
+        app.launch()
+        startSession()
+        reachPractice()
+        let before = progress()
+        answerCorrectly()
+        waitUntil("the next card arrives") { self.progress() != before }
+        XCTAssertEqual(cueCount(), 0, "Sounds off plays no cue, not even through warm-up and the teach step")
     }
 
     // MARK: Flows

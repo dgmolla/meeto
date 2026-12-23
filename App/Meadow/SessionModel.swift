@@ -17,6 +17,10 @@ final class SessionModel: ObservableObject {
     @Published private(set) var teachAnswered = 0
     @Published private(set) var summary: SessionSummary?
     @Published var tappedSlots: Set<Int> = []
+    /// The tile that was right, shown green while the cue plays, before the next card arrives. Nil otherwise.
+    @Published private(set) var rightChoice: Int?
+    /// True while the right answer is held on screen; a tap in that time is ignored.
+    private var holding = false
 
     let skill: Skill
     /// The skill graph the session runs on, so the Done screen can show the kid's other flowers.
@@ -48,48 +52,76 @@ final class SessionModel: ObservableObject {
     func finishTeachExample() { try? engine.finishTeachExample(); sync() }
 
     /// A tile on a step of a teach example. A slipped one comes back as Bee's line; the step is then shown worked.
+    /// A right one plays the softer step note; the walkthrough holds the green tile itself, before it plays the step.
     func chooseTeachStep(_ index: Int) -> String? {
         guard let outcome = try? engine.submitTeachStep(index) else { return nil }
         sync()
         if case .missed(let turn) = outcome { return turn.text }
+        Speaker.shared.stop()
+        SuccessCue.shared.play(.step)
         return nil
     }
 
-    func choose(_ index: Int) { submit(.choice(index)); lastWrongChoice = wrongTurnShown && step == nil ? index : nil }
+    func choose(_ index: Int) {
+        guard !holding else { return }
+        submit(.choice(index), tile: index)
+        lastWrongChoice = wrongTurnShown && step == nil ? index : nil
+    }
+
+    /// A right tap stops Bee, plays the cue and holds the green tile, then the next card arrives as it always did. The engine has already
+    /// moved on and saved by then, so the hold only delays what the child sees.
+    private func celebrate(_ kind: SuccessCue.Kind, tile: Int?, then show: @escaping () -> Void) {
+        Speaker.shared.stop()
+        SuccessCue.shared.play(kind)
+        holding = true; SuccessCue.shared.held(true)
+        rightChoice = tile
+        DispatchQueue.main.asyncAfter(deadline: .now() + SuccessCue.holdSeconds) { [weak self] in
+            guard let self else { return }
+            self.holding = false; self.rightChoice = nil; SuccessCue.shared.held(false)
+            show()
+        }
+    }
 
     /// A tile on a step. A right one moves on; one that slips turns honey and Bee answers it.
     func chooseStep(_ index: Int) {
-        guard let outcome = try? engine.submitStep(index) else { return }
+        guard !holding, let outcome = try? engine.submitStep(index) else { return }
         switch outcome {
-        case .right:
-            Speaker.shared.stop()   // a right tap ends what Bee was reading; a wrong one is answered by her next line
+        case .right(let finished):
             tutorTurn = nil; lastWrongChoice = nil
+            // A step that is not the last plays the softer note; the last one plays the full cue.
+            celebrate(finished ? .right : .step, tile: index) { [weak self] in self?.sync() }
+            if engine.phase == .close { onCompleted?(engine.profile) }
         case .wrong(let turn):
             tutorTurn = turn; lastWrongChoice = index
             if turn.kind != .workedExample { beeSays(turn.text) }
+            sync()
+            if phase == .close { onCompleted?(engine.profile) }
         }
-        sync()
-        if phase == .close { onCompleted?(engine.profile) }
     }
-    func checkTapped() { submit(.tapped(tappedSlots.count)) }
+    func checkTapped() { guard !holding else { return }; submit(.tapped(tappedSlots.count), tile: nil) }
 
     private var wrongTurnShown: Bool { tutorTurn != nil }
 
-    private func submit(_ answer: Answer) {
+    private func submit(_ answer: Answer, tile: Int?) {
         let before = item
         guard let outcome = try? engine.submit(answer) else { return }
         switch outcome {
         case .correct:
-            Speaker.shared.stop()
             tutorTurn = nil; lastWrongChoice = nil
+            celebrate(.right, tile: tile) { [weak self] in
+                guard let self else { return }
+                self.tappedSlots = []
+                self.sync()
+            }
+            if engine.phase == .close { onCompleted?(engine.profile) }
         case .wrong(let turn):
             tutorTurn = turn
             // A wrong tap in the check has no turn and moves on, so Bee stops there too; the walkthrough speaks its own steps.
             if let turn { if turn.kind != .workedExample { beeSays(turn.text) } } else { Speaker.shared.stop() }
+            if item?.id != before?.id { tappedSlots = [] }
+            sync()
+            if phase == .close { onCompleted?(engine.profile) }
         }
-        if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
-        sync()
-        if phase == .close { onCompleted?(engine.profile) }
     }
 
     /// The bee's Help button, or a reply chip: the next rung of the hint ladder.

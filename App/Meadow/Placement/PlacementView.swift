@@ -2,13 +2,17 @@ import SwiftUI
 import MeadowEngine
 
 /// Drives "let's see where you are". Kid-facing words never say test, exam, score or grade.
-/// No hints, no teaching and no feedback: a wrong answer looks exactly like a right one.
+/// No hints and no teaching. A right answer plays the success chime and holds its green tile; a wrong one looks like any other tap, with no sound.
+@MainActor
 final class PlacementModel: ObservableObject {
     enum Phase { case intro, item, done }
     @Published var phase: Phase = .intro
     @Published var item: Item?
     @Published var tappedSlots: Set<Int> = []
     @Published var progress: Double = 0
+    /// The tile that was right, green while the chime plays and before the next question arrives.
+    @Published private(set) var rightChoice: Int?
+    private var holding = false
     private let engine: PlacementEngine
     private(set) var profile: ChildProfile
     var onCompleted: ((ChildProfile) -> Void)?
@@ -23,20 +27,31 @@ final class PlacementModel: ObservableObject {
     }
 
     func begin() { item = engine.currentItem; phase = .item }
-    func choose(_ index: Int) { submit(.choice(index)) }
-    func checkTapped() { submit(.tapped(tappedSlots.count)) }
+    func choose(_ index: Int) { submit(.choice(index), tile: index) }
+    func checkTapped() { submit(.tapped(tappedSlots.count), tile: nil) }
 
-    private func submit(_ answer: Answer) {
+    private func submit(_ answer: Answer, tile: Int?) {
+        guard !holding else { return }
         Speaker.shared.stop()   // a tap ends what Bee was reading
-        try? engine.submit(answer)
-        tappedSlots = []
-        progress = engine.progress
+        guard let right = try? engine.submit(answer) else { return }
+        var finished = false
         if engine.isFinished {
             if isRecheck { profile.recheck = engine.result } else { engine.apply(to: &profile) }   // a re-check measures; it never replaces progress
-            item = nil; phase = .done
+            finished = true
             onCompleted?(profile)
-        } else {
-            item = engine.currentItem
+        }
+        let show = { [self] in
+            tappedSlots = []
+            progress = engine.progress
+            if finished { item = nil; phase = .done } else { item = engine.currentItem }
+        }
+        guard right else { show(); return }
+        Speaker.shared.stop()
+        SuccessCue.shared.play(.right)
+        holding = true; rightChoice = tile; SuccessCue.shared.held(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + SuccessCue.holdSeconds) { [self] in
+            holding = false; rightChoice = nil; SuccessCue.shared.held(false)
+            show()
         }
     }
 }
@@ -56,6 +71,9 @@ struct PlacementView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the other kid screens (see SessionView)
         .animation(reduceMotion ? nil : Motion.fade, value: model.progress)
+        #if DEBUG
+        .overlay(alignment: .topLeading) { CueMarker() }
+        #endif
     }
 
     private var intro: some View {
@@ -119,7 +137,7 @@ struct PlacementView: View {
                 ForEach(0..<((item.choices.count + 1) / 2), id: \.self) { row in
                     GridRow {
                         ForEach(row * 2..<min(row * 2 + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: .normal) { model.choose(index) }   // never a try-again color: no feedback here
+                            ChoiceTile(value: item.choices[index], state: model.rightChoice == index ? .right : .normal) { model.choose(index) }   // a wrong tap is never colored
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }

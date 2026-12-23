@@ -16,6 +16,9 @@ struct SessionView: View {
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? nil : Motion.move, value: model.tutorTurn)
+        #if DEBUG
+        .overlay(alignment: .topLeading) { CueMarker() }
+        #endif
     }
 
     /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
@@ -314,12 +317,17 @@ struct ItemScreen: View {
                 GridRow {
                     ForEach(first..<min(first + 2, step.question.choices.count), id: \.self) { index in
                         ChoiceTile(value: step.question.choices[index], minHeight: 64,
-                                   state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.chooseStep(index) }
+                                   state: tileState(index)) { model.chooseStep(index) }
                             .accessibilityIdentifier("stepChoice-\(index)")
                     }
                 }
             }
         }
+    }
+
+    private func tileState(_ index: Int) -> ChoiceTile.TileState {
+        if model.rightChoice == index { return .right }
+        return model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
@@ -344,7 +352,7 @@ struct ItemScreen: View {
                 ForEach(Array(stride(from: 0, to: item.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                            ChoiceTile(value: item.choices[index], state: tileState(index)) { model.choose(index) }
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }
@@ -447,7 +455,8 @@ struct ReadsOnArrival: ViewModifier {
 }
 
 struct ChoiceTile: View {
-    enum TileState { case normal, tryAgain }
+    /// `right` is the tile just answered right: green with a burst of pollen while the cue plays. A wrong tile is honey, never red.
+    enum TileState { case normal, tryAgain, right }
     var value: Int
     var minHeight: CGFloat = 92
     var state: TileState
@@ -457,13 +466,14 @@ struct ChoiceTile: View {
             Text("\(value)").roundedFont(42, .heavy)
                 .frame(maxWidth: .infinity, minHeight: minHeight)
         }
-        .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
-                                    edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
-                                    foreground: Theme.ink))
-        // The tile warms to honey instead of snapping to it.
+        .buttonStyle(PressableStyle(fill: fill, edge: edge, foreground: state == .right ? .white : Theme.ink))
+        // The tile warms to honey, or turns green, instead of snapping to it.
         .animation(Motion.fade, value: state)
+        .overlay { if state == .right { PollenBurst() } }
         .accessibilityLabel("\(value)")
     }
+    private var fill: Color { state == .tryAgain ? Theme.honey : (state == .right ? Theme.green : .white) }
+    private var edge: Color { state == .tryAgain ? Theme.honeyEdge : (state == .right ? Theme.greenEdge : Theme.tileEdge) }
 }
 
 extension Item {
