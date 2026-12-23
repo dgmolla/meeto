@@ -18,6 +18,7 @@ final class PlacementModel: ObservableObject {
     init(graph: SkillGraph, profile: ChildProfile, seed: UInt64, isRecheck: Bool = false) throws {
         self.profile = profile
         self.isRecheck = isRecheck
+        Speaker.shared.forgetArrivals()
         engine = isRecheck ? try PlacementEngine.recheck(of: profile, graph: graph, seed: seed) : try PlacementEngine(graph: graph, ageGuess: profile.ageGuess, seed: seed)
     }
 
@@ -26,6 +27,7 @@ final class PlacementModel: ObservableObject {
     func checkTapped() { submit(.tapped(tappedSlots.count)) }
 
     private func submit(_ answer: Answer) {
+        Speaker.shared.stop()   // a tap ends what Bee was reading
         try? engine.submit(answer)
         tappedSlots = []
         progress = engine.progress
@@ -59,7 +61,7 @@ struct PlacementView: View {
     private var intro: some View {
         let title = FixedLines.placementIntroTitle(recheck: model.isRecheck)
         let line = FixedLines.placementIntroLine
-        return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine", grounded: true) {
+        return StageScreen(title: title, titleID: "placementTitle", line: line, lineID: "placementLine", grounded: true, arrivalKey: "placement-intro") {
             VStack(spacing: -22) {
                 DottedSeed().frame(width: 97, height: 128)
                 SoilMound()
@@ -91,7 +93,7 @@ struct PlacementView: View {
         VStack(spacing: 14) {
             SeedBar(progress: model.progress)
             if let item = model.item {
-                ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
+                ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap, arrivalKey: "placement") { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
                 HStack(spacing: 8) {
@@ -134,7 +136,7 @@ struct PlacementView: View {
     private var done: some View {
         let title = FixedLines.placementDoneTitle(recheck: model.isRecheck)
         let line = FixedLines.placementDoneLine(recheck: model.isRecheck)
-        return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine", grounded: true) {
+        return StageScreen(title: title, titleID: "placementDoneTitle", titleSize: 34, line: line, lineID: "placementDoneLine", grounded: true, arrivalKey: "placement-done") {
             VStack(spacing: 4) {
                 GuideView(size: 100)
                 SoilMound(sprouted: true)

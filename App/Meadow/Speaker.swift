@@ -19,6 +19,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     override init() {
         super.init()
         synth.delegate = self
+        // VoiceOver started while a card was reading: it speaks the screen itself, so Bee stops.
+        NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            if UIAccessibility.isVoiceOverRunning, self?.readsOnItsOwn == true { self?.stop() }
+        }
         // A grown-up may download a better voice in Settings and come straight back: choose again then, not only at launch.
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.voiceIsChosen = false
@@ -53,6 +57,42 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Told when Bee starts speaking a line and when its last sentence ends, whoever asked for it (a tutor line or the
     /// problem's speaker button). A line cut off by another one never reports the end. The session uses it to time how long a child looks.
     var onSpeakingChange: ((Bool) -> Void)?
+    /// True from the first sound of a line to its last, or to the cut that ends it.
+    private(set) var isSpeaking = false
+    /// True while the line Bee is reading was started by a card arriving, not by a tap: the speaker dot shows its ring then.
+    private(set) var readsOnItsOwn = false
+    static let stateDidChange = Notification.Name("MeadowSpeakerStateDidChange")
+    private func report(_ speaking: Bool) {
+        isSpeaking = speaking
+        if !speaking { readsOnItsOwn = false }
+        NotificationCenter.default.post(name: Self.stateDidChange, object: nil)
+        onSpeakingChange?(speaking)
+    }
+
+    /// What a card reads when it opens, with the key of the card that read it: a card that is rebuilt (a sheet opening over the question)
+    /// keeps its key and does not read again over the line Bee is saying.
+    private var lastArrivalKey: String?
+
+    /// A launch with `-uitest-voiceover` stands in for VoiceOver (debug builds only).
+    static var voiceOverIsOn: Bool {
+        #if DEBUG
+        if LaunchOptions.current.voiceOver { return true }
+        #endif
+        return UIAccessibility.isVoiceOverRunning
+    }
+
+    /// A card that has just settled reads itself, unless VoiceOver is on: it reads the screen its own way, and two voices talk over each other.
+    func readOnArrival(key: String, text: String) {
+        guard !Self.voiceOverIsOn, key != lastArrivalKey else { return }
+        lastArrivalKey = key
+        ArrivalLog.shared.record(text)
+        say(text)
+        readsOnItsOwn = isSpeaking
+        NotificationCenter.default.post(name: Self.stateDidChange, object: nil)
+    }
+
+    /// A new session or placement starts with no card read yet, so its first card reads even when it repeats the last one's key.
+    func forgetArrivals() { lastArrivalKey = nil }
 
     private let clips = SpokenClips.bundled
     /// Plays Bee's clips instead of the phone voice; see `SpokenClips.recordedVoiceIsLive`.
@@ -72,12 +112,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// One sentence at a time with a pause after each (longer after a clip, as the clips' pace assumes) so a line breathes instead of running on. Clips play only when the
     /// recorded voice is on and every sentence has one; otherwise the phone's voice reads the whole line.
     func say(_ text: String) {
+        readsOnItsOwn = false
         start(clips.segments(for: text, recorded: recordedVoice))
     }
 
     private func start(_ parts: [SpeechSegment]) {
         guard enabled, !parts.isEmpty else { return }
-        onSpeakingChange?(true)
+        report(true)
         // Speech plays even when the ring/silent switch is on, since it is core for pre-readers.
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -105,20 +146,21 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     /// Stops Bee mid-word, at once. A line cut off never reports its end, so the end is reported here.
     func stop() {
+        guard isSpeaking else { return }
         generation += 1
         player?.stop(); player = nil
         pendingPieces = []
         synth.stopSpeaking(at: .immediate)
         currentUtterance = nil
         segments = []; next = 0
-        onSpeakingChange?(false)
+        report(false)
         release(generation)
     }
 
     private func advance(_ gen: Int) {
         guard gen == generation else { return }
         guard next < segments.count else {
-            onSpeakingChange?(false)
+            report(false)
             release(gen)
             return
         }
@@ -197,4 +239,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
+}
+
+/// What the last card that read itself said, for the UI tests to see (shown only in debug builds, as `beeReadsOnArrival`).
+final class ArrivalLog: ObservableObject {
+    static let shared = ArrivalLog()
+    @Published private(set) var last: String?
+    @Published private(set) var count = 0
+    func record(_ text: String) { last = text; count += 1 }
 }

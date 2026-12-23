@@ -1,18 +1,27 @@
 import SwiftUI
 import MeadowEngine
 
-/// A round speaker that sits beside the line it reads: a full 44 pt target, spoken on tap.
+/// A round speaker that sits beside the line it reads: a full 44 pt target, spoken on tap. With an `arrivalKey` its screen reads the line aloud when it opens.
 struct SpeakerDot: View {
     var text: String
+    var arrivalKey: String? = nil
+    @State private var ringing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button { Speaker.shared.say(text) } label: {
             Image(systemName: "speaker.wave.2.fill").font(.system(size: 18, weight: .bold))
                 .foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                 .frame(width: 44, height: 44).background(Circle().fill(Theme.sky))
+                .overlay(Circle().stroke(Color(red: 0.11, green: 0.37, blue: 0.5).opacity(0.55), lineWidth: 3).opacity(ringing ? 1 : 0)
+                    .animation(reduceMotion ? nil : Motion.fade, value: ringing))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Plays aloud").accessibilityIdentifier("speakButton")
+        .modifier(ReadsOnArrival(text: text, key: arrivalKey))
+        .onReceive(NotificationCenter.default.publisher(for: Speaker.stateDidChange)) { _ in
+            ringing = Speaker.shared.isSpeaking && Speaker.shared.readsOnItsOwn
+        }
     }
 }
 
@@ -30,6 +39,8 @@ struct StageScreen<Art: View, Foot: View>: View {
     var spoken: String? = nil
     /// The picture rests on a hill above the card (a mound of soil) instead of floating mid-sky.
     var grounded = false
+    /// Set where the screen reads itself when it opens (placement); the welcome and hand-off start their own reading.
+    var arrivalKey: String? = nil
     @ViewBuilder var art: Art
     @ViewBuilder var foot: Foot
 
@@ -66,7 +77,7 @@ struct StageScreen<Art: View, Foot: View>: View {
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier(titleID)
                 HStack(spacing: 12) {
-                    if speaks { SpeakerDot(text: spoken ?? FixedLines.stageText(title: title, line: line)) }
+                    if speaks { SpeakerDot(text: spoken ?? FixedLines.stageText(title: title, line: line), arrivalKey: arrivalKey) }
                     Text(line).roundedFont(19, .semibold).foregroundColor(Theme.ink)
                         .multilineTextAlignment(speaks ? .leading : .center).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: speaks ? .leading : .center)
