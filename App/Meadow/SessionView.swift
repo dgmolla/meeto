@@ -156,6 +156,13 @@ struct ItemScreen: View {
     @State private var beeHops = 0
     /// The bud that has just filled, so the bar that is rebuilt with each new question can pop it.
     @State private var filledBud: Int?
+    /// The right tile as shown, set a main-queue turn after the model's, like `honeyChoice`: a right tap with Bee's sheet open rebuilds the tiles
+    /// in the same update, and a tile rebuilt already green would snap instead of fading.
+    @State private var shownRight: Int?
+    /// True once the pollen has landed in the held answer's bud, so the bud fills with it instead of after the hold.
+    @State private var landed = false
+    /// The bud the pollen flies to, read before the hold begins and kept until it ends.
+    @State private var budFrame: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
@@ -213,7 +220,20 @@ struct ItemScreen: View {
                 beeHops += 1
             }
         }
-        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
+        .onChange(of: model.rightChoice) { right in
+            guard right != nil else { shownRight = nil; return }
+            DispatchQueue.main.async { shownRight = right }
+        }
+        .onChange(of: model.landing) { landing in
+            guard landing else { landed = false; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.2 : SuccessCue.landAfter)) {
+                guard model.landing else { return }
+                landed = true; filledBud = model.completed
+            }
+        }
+        .coordinateSpace(name: pollenSpace)
+        .onPreferenceChange(BudFrameKey.self) { frame in if !model.landing { budFrame = frame } }
+        .environment(\.pollenTarget, budFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
@@ -326,14 +346,14 @@ struct ItemScreen: View {
     }
 
     private func tileState(_ index: Int) -> ChoiceTile.TileState {
-        if model.rightChoice == index { return .right }
+        if shownRight == index { return .right }
         return model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal
     }
 
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
     private var topBar: some View {
         HStack(spacing: 10) {
-            BudsBar(total: model.totalCount, done: model.completed, justFilled: filledBud)
+            BudsBar(total: model.totalCount, done: model.completed + (landed && model.landing ? 1 : 0), justFilled: filledBud)
             if model.hintAvailable {
                 BeeHelpButton(identifier: "hintButton", hops: beeHops) {
                     model.askForHint()
@@ -361,6 +381,7 @@ struct ItemScreen: View {
         } else {
             Button("That's all") { model.checkTapped() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                .overlay { if shownRight == SuccessCue.countTile { PollenBurst() } }
                 .accessibilityIdentifier("checkTapped")
         }
     }

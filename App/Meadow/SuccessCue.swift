@@ -1,30 +1,35 @@
 import SwiftUI
 import AVFoundation
 
-/// The short chime that answers a right tap. Every right answer plays the same one, first try or not: it is never chosen by
-/// speed, count or streak, and nothing about it is counted or shown. A step that is not the last, and the teach step, play a
-/// softer note. The files are made by `scripts/sounds/make_sounds.py`.
+/// The short chime that answers a right tap. Every right answer plays the same one, first try or not: it is never chosen by speed, count or
+/// streak, and nothing about it is counted or shown. A step that is not the last, and the teach step, play a softer note. The files are made by
+/// `scripts/sounds/make_sounds.py`.
 @MainActor
 final class SuccessCue: ObservableObject {
     static let shared = SuccessCue()
 
     enum Kind: String { case right, step }
 
+    /// `rightChoice` for a right count answer, which has no tile.
+    static let countTile = -1
+
     /// The grown-up Sounds switch on the Family page. On by default; kept on this device.
     static let switchKey = "meadow.soundsOn"
     static var soundsOn: Bool {
-        get { UserDefaults.standard.object(forKey: switchKey) == nil ? true : UserDefaults.standard.bool(forKey: switchKey) }
-        set { UserDefaults.standard.set(newValue, forKey: switchKey) }
+        UserDefaults.standard.object(forKey: switchKey) == nil ? true : UserDefaults.standard.bool(forKey: switchKey)
     }
 
     /// How long the green tile holds before the next card arrives, and the shorter hold under Reduce Motion.
     static let hold = 0.7
     static let reducedHold = 0.5
-    static var holdSeconds: Double { UIAccessibility.isReduceMotionEnabled ? reducedHold : hold }
+    static var holdSeconds: Double { LaunchOptions.current.holdSeconds ?? (UIAccessibility.isReduceMotionEnabled ? reducedHold : hold) }
+    /// When, inside the hold, the pollen lands and the bud fills.
+    static let landAfter = 0.45
 
     #if DEBUG
-    /// What a UI test reads: how many cues were asked for, and the kind of the last. Set even when the audio is silenced for a test run.
+    /// What a UI test reads: how many cues were asked for, how many started audio, and the kind of the last.
     @Published private(set) var played = 0
+    @Published private(set) var sounded = 0
     @Published private(set) var last: Kind?
     /// True while a right answer is held on screen, so a UI test waits for the next card instead of tapping the held one.
     @Published private(set) var holding = false
@@ -41,20 +46,28 @@ final class SuccessCue: ObservableObject {
     func play(_ kind: Kind) {
         guard Self.soundsOn else { return }
         #if DEBUG
+        let started = Speaker.shared.playCue(file: "pollen-\(kind.rawValue)")
         played += 1; last = kind
-        #endif
+        if started { sounded += 1 }
+        #else
         Speaker.shared.playCue(file: "pollen-\(kind.rawValue)")
+        #endif
     }
 }
 
 #if DEBUG
-/// A one-point marker UI tests read: present only after a cue was asked for, labelled with its kind and how many so far.
+/// One-point markers UI tests read: `cuePlayed` after a cue was asked for (label "right 3": the kind and how many so far), `cueSounded` once
+/// the audio player really started, and `cueHeld` while a right answer is held.
 struct CueMarker: View {
     @ObservedObject private var cue = SuccessCue.shared
     var body: some View {
         if cue.played > 0, let last = cue.last {
             Color.clear.frame(width: 1, height: 1)
                 .accessibilityElement().accessibilityLabel("\(last.rawValue) \(cue.played)").accessibilityIdentifier("cuePlayed")
+        }
+        if cue.sounded > 0 {
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement().accessibilityLabel("\(cue.sounded)").accessibilityIdentifier("cueSounded")
         }
         if cue.holding {
             Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("held").accessibilityIdentifier("cueHeld")
@@ -63,27 +76,47 @@ struct CueMarker: View {
 }
 #endif
 
-/// White sparkles (honey is only for a slip) on the right tile and a few specks of pollen that fly up toward the day's buds. Under Reduce Motion the specks do not travel:
-/// a soft glow fades in and out in place.
+/// Where the pollen flies: the middle of the next bud, in the session screen's own coordinate space. Nil where there is no bud (the check's
+/// walkthrough, placement), and the pollen then rises.
+private struct PollenTargetKey: EnvironmentKey { static let defaultValue: CGPoint? = nil }
+extension EnvironmentValues {
+    var pollenTarget: CGPoint? {
+        get { self[PollenTargetKey.self] }
+        set { self[PollenTargetKey.self] = newValue }
+    }
+}
+
+/// The session screen's coordinate space, shared by the bud that fills and the tile that sends the pollen.
+let pollenSpace = "pollenSpace"
+
+/// Pollen flies from the right tile to the next bud (it rises where there is no bud), a sparkle on the tile. Butter yellow, not the honey of a slip.
+/// Under Reduce Motion nothing travels: a soft white glow fades in on the tile instead.
 struct PollenBurst: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pollenTarget) private var target
     @State private var go = false
-    private let specks: [(dx: CGFloat, delay: Double)] = [(-34, 0), (-16, 0.04), (0, 0.08), (14, 0.02), (30, 0.06), (44, 0.1)]
+    private let spread: [CGFloat] = [-22, -12, -4, 6, 14, 24]
 
     var body: some View {
-        ZStack {
-            if reduceMotion {
-                RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.white.opacity(go ? 0.35 : 0))
-            } else {
-                ForEach(specks.indices, id: \.self) { i in
-                    Circle().fill(Color.white).frame(width: 9, height: 9)
-                        .overlay(Circle().stroke(Theme.greenSoft, lineWidth: 2))
-                        .offset(x: specks[i].dx * (go ? 1.8 : 0.4), y: go ? -150 - CGFloat(i) * 12 : 0)
-                        .scaleEffect(go ? 0.5 : 1)
-                        .opacity(go ? 0 : 1)
-                        .animation(.easeOut(duration: 0.6).delay(specks[i].delay), value: go)
+        GeometryReader { geo in
+            let here = geo.frame(in: .named(pollenSpace))
+            let toX = target.map { $0.x - here.midX } ?? 0
+            let toY = target.map { $0.y - here.midY } ?? -150
+            ZStack {
+                if reduceMotion {
+                    RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.white.opacity(go ? 0.35 : 0))
+                } else {
+                    ForEach(spread.indices, id: \.self) { i in
+                        Circle().fill(Theme.butter).frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5))
+                            .offset(x: go ? toX + spread[i] * 0.3 : spread[i], y: go ? toY : 0)
+                            .scaleEffect(go ? 0.5 : 1)
+                            .opacity(go ? 0 : 1)
+                            .animation(.easeIn(duration: SuccessCue.landAfter).delay(Double(i) * 0.02), value: go)
+                    }
                 }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .allowsHitTesting(false).accessibilityHidden(true)
         .onAppear {
@@ -91,4 +124,10 @@ struct PollenBurst: View {
             else { DispatchQueue.main.async { go = true } }
         }
     }
+}
+
+/// The next bud's frame in the session screen's space, reported by the buds bar. The first reading wins.
+struct BudFrameKey: PreferenceKey {
+    static var defaultValue: CGRect?
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = value ?? nextValue() }
 }

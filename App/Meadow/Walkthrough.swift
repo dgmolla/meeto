@@ -149,6 +149,8 @@ struct WalkthroughView: View {
     @State private var slip: (question: StepQuestion, choice: Int, line: String)?
     /// The tile just answered right, green while its note plays.
     @State private var rightPick: Int?
+    /// The question just answered right, kept on screen while its tile is green: the example has moved on by then.
+    @State private var rightHeld: StepQuestion?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @AccessibilityFocusState private var playFocused: Bool
@@ -175,6 +177,7 @@ struct WalkthroughView: View {
     /// The question waiting for the child's tap: the page has played every step before it.
     private var asking: StepQuestion? {
         if let slip, player.leading { return slip.question }
+        if let rightHeld { return rightHeld }
         guard let faded, faded.answered < faded.questions.count, player.state == .finished, player.through == firstFaded + faded.answered else { return nil }
         return faded.questions[faded.answered]
     }
@@ -358,8 +361,8 @@ struct WalkthroughView: View {
         if line == nil {
             // The step note plays and the green tile holds before the step does, so the note never runs under Bee.
             lead = SuccessCue.holdSeconds
-            rightPick = choice
-            DispatchQueue.main.asyncAfter(deadline: .now() + lead) { rightPick = nil }
+            rightPick = choice; rightHeld = question
+            DispatchQueue.main.asyncAfter(deadline: .now() + lead) { rightPick = nil; rightHeld = nil }
         }
         if let line {
             lines[at] = line

@@ -71,6 +71,28 @@ final class SlipTutorTests: XCTestCase {
         XCTAssertEqual(text(try s.submit(tap)), "A looks at \(slip.rawValue)", "after looking, the slip itself")
     }
 
+    /// The app holds a right answer on screen while its cue plays; the next card's look is counted from when it shows, as before the hold existed.
+    func testTheLookClockStartsWhenTheHeldCardGivesWayNotAtTheRightTap() throws {
+        let clock = Clock(), s = try session(clock: clock, lines: testLines())
+        clock.advance(5)
+        guard case .correct = try s.submit(.choice(s.currentItem!.correctChoice)) else { return XCTFail("the right tile") }
+        clock.advance(0.7)   // the hold
+        s.cardShown()
+        let (tap, _) = wrongChoice(s.currentItem!)
+        clock.advance(0.5)   // under a tenth of the usual 8 s
+        XCTAssertEqual(text(try s.submit(tap)), "Look first A", "a quick tap on the new card is still before looking")
+    }
+
+    func testCardShownKeepsTheLookClockOffWhileBeeSpeaks() throws {
+        let clock = Clock(), s = try session(clock: clock, lines: testLines())
+        guard case .correct = try s.submit(.choice(s.currentItem!.correctChoice)) else { return XCTFail("the right tile") }
+        s.beeIsSpeaking()
+        clock.advance(30)
+        s.cardShown()
+        let (tap, _) = wrongChoice(s.currentItem!)
+        XCTAssertEqual(text(try s.submit(tap)), "Look first A", "no time runs while Bee speaks")
+    }
+
     func testATapWhileBeeIsSpeakingCountsFromWhenSheStops() throws {
         let clock = Clock(), s = try session(clock: clock, lines: testLines())
         let (tap, slip) = wrongChoice(s.currentItem!)

@@ -29,6 +29,7 @@ It is short, and it is never called a test or an exam.
 7. **No hints, no teaching, no red marks.**
    The kid should not feel wrong answers.
    The item just changes.
+   A right answer plays the same short chime as in a lesson (the captain chose chime there too), so silence is the only difference; a wrong answer shows nothing.
 
 ## What it produces
 

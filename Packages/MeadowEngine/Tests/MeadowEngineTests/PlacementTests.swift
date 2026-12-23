@@ -31,6 +31,21 @@ final class PlacementTests: XCTestCase {
         return out
     }
 
+    /// MDW-297: `submit` says whether the answer was right so the app can chime; the placement result does not depend on what the app does with it.
+    func testSubmitSaysWhetherTheAnswerWasRightAndTheResultIsTheSame() throws {
+        let g = try graph()
+        let e = try PlacementEngine(graph: g, ageGuess: 7, seed: 5, now: { self.day0 })
+        let first = e.currentItem!
+        XCTAssertTrue(try e.submit(right(first)), "a right answer")
+        let second = e.currentItem!
+        XCTAssertFalse(try e.submit(wrong(second)), "a wrong answer")
+        // The same answers, ignoring the returned value, place the kid the same.
+        let again = try PlacementEngine(graph: g, ageGuess: 7, seed: 5, now: { self.day0 })
+        try again.submit(right(again.currentItem!)); try again.submit(wrong(again.currentItem!))
+        XCTAssertEqual(e.currentItem?.id, again.currentItem?.id)
+        XCTAssertEqual(e.itemsAnswered, again.itemsAnswered)
+    }
+
     func testAKidSolidThroughMakeTenIsShownThereAndInferredBelow() throws {
         let can = try below("make10")
         let (e, _) = try place(can: can, age: 7)

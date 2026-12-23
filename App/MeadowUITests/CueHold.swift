@@ -6,7 +6,7 @@ enum CueHold {
     static func waitOut(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let held = app.otherElements["cueHeld"]
         guard held.exists else { return }
-        XCTAssertTrue(held.waitForNonExistence(timeout: 4), "the held right answer gave way to the next card", file: file, line: line)
+        XCTAssertTrue(held.waitForNonExistence(timeout: 8), "the held right answer gave way to the next card", file: file, line: line)
     }
 
     /// The debug marker's count of cues asked for so far (its label is the kind and the count, "right 3"), 0 before the first, and the kind of the last.

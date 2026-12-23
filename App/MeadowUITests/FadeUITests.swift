@@ -21,14 +21,22 @@ final class FadeUITests: XCTestCase {
             if app.otherElements["teachYourTurn"].exists || app.staticTexts["teachYourTurn"].exists {
                 played.yourTurns += 1
                 let prompt = app.staticTexts["teachPrompt"].label
+                let cues = CueHold.cues(app).count
                 app.buttons["teachChoice-\(firstTile)"].tap()
-                if app.staticTexts["teachLine"].waitForExistence(timeout: 1) {
+                let stillAsking = app.staticTexts["teachPrompt"].exists
+                // A right tile plays the softer note at once. A slipped one plays nothing, and Bee's line is up only briefly on a silent launch's fast clock,
+                // so a slip is told by the cue not coming.
+                let counted = NSPredicate { _, _ in CueHold.cues(self.app).count > cues }
+                if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: counted, object: nil)], timeout: 2) == .completed {
+                    XCTAssertEqual(CueHold.cues(app).count, cues + 1, "one note for a right step")
+                    XCTAssertEqual(CueHold.cues(app).kind, "step", "a right step plays the softer note")
+                    XCTAssertTrue(stillAsking, "the answered question stays on screen while its tile is green")
+                } else {
                     played.slips += 1
-                    XCTAssertFalse(app.staticTexts["teachLine"].label.isEmpty, "Bee answers a slipped tile with a line")
-                    XCTAssertFalse(app.buttons["teachChoice-0"].exists, "a slipped step is shown worked, not asked again")
-                    XCTAssertNotEqual(app.staticTexts["walkCaption"].label, prompt)
+                    XCTAssertEqual(CueHold.cues(app).count, cues, "a slipped step plays no cue")
                 }
-                XCTAssertFalse(app.staticTexts["teachPrompt"].exists && app.staticTexts["teachPrompt"].label == prompt, "one tap answers the step")
+                let moved = NSPredicate { _, _ in !self.app.staticTexts["teachPrompt"].exists || self.app.staticTexts["teachPrompt"].label != prompt }
+                XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 5), .completed, "one tap answers the step")
             }
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }

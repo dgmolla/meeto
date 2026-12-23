@@ -42,7 +42,7 @@ public struct PlacementSummary: Equatable {
 
 /// "Let's see where you are": a short adaptive check, never called a test.
 /// Start near the age guess, drop to a prerequisite on a miss, climb a little when solid, stop when the floor is known.
-/// No hints, no teaching, no red marks: the engine gives no feedback, the next item just changes.
+/// No hints, no teaching, no red marks. A wrong answer is never marked: the next item just changes. `submit` says whether an answer was right so the app can chime for a right one (the captain's choice for the check and placement).
 /// Item counts and the start table are placeholders, tuned in the pilot. The stopping rule is an open question in placement.md.
 public final class PlacementEngine {
     public struct Config {

@@ -48,7 +48,7 @@ final class PlacementModel: ObservableObject {
         guard right else { show(); return }
         Speaker.shared.stop()
         SuccessCue.shared.play(.right)
-        holding = true; rightChoice = tile; SuccessCue.shared.held(true)
+        holding = true; rightChoice = tile ?? SuccessCue.countTile; SuccessCue.shared.held(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + SuccessCue.holdSeconds) { [self] in
             holding = false; rightChoice = nil; SuccessCue.shared.held(false)
             show()
@@ -59,6 +59,8 @@ final class PlacementModel: ObservableObject {
 struct PlacementView: View {
     @ObservedObject var model: PlacementModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The right tile as shown, a main-queue turn after the model's, so it fades in on the tile that is on screen.
+    @State private var shownRight: Int?
     var onFinish: () -> Void
 
     var body: some View {
@@ -71,6 +73,10 @@ struct PlacementView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // same cap as the other kid screens (see SessionView)
         .animation(reduceMotion ? nil : Motion.fade, value: model.progress)
+        .onChange(of: model.rightChoice) { right in
+            guard right != nil else { shownRight = nil; return }
+            DispatchQueue.main.async { shownRight = right }
+        }
         #if DEBUG
         .overlay(alignment: .topLeading) { CueMarker() }
         #endif
@@ -137,7 +143,7 @@ struct PlacementView: View {
                 ForEach(0..<((item.choices.count + 1) / 2), id: \.self) { row in
                     GridRow {
                         ForEach(row * 2..<min(row * 2 + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: model.rightChoice == index ? .right : .normal) { model.choose(index) }   // a wrong tap is never colored
+                            ChoiceTile(value: item.choices[index], state: shownRight == index ? .right : .normal) { model.choose(index) }   // a wrong tap is never colored
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }
@@ -147,6 +153,7 @@ struct PlacementView: View {
         } else {
             Button("That's all") { model.checkTapped() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                .overlay { if shownRight == SuccessCue.countTile { PollenBurst() } }
                 .accessibilityIdentifier("checkTapped")
         }
     }

@@ -27,7 +27,7 @@ final class SessionFlowTests: XCTestCase {
         ProblemReader.answer(app)
     }
 
-    func answerCorrectly() {
+    func answerCorrectly(waitHold: Bool = true) {
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
         if app.buttons["checkTapped"].exists {
             for slot in 0..<answer { press(app.otherElements["slot-\(slot)"].firstMatch) }
@@ -37,7 +37,7 @@ final class SessionFlowTests: XCTestCase {
             XCTAssertTrue(tile.waitForExistence(timeout: 3), "choice \(answer)")
             press(tile)
         }
-        CueHold.waitOut(app)
+        if waitHold { CueHold.waitOut(app) }
     }
 
     /// Presses an answer the way a finger does. While the talk-through is open the problem scrolls above it and its answers
@@ -92,6 +92,13 @@ final class SessionFlowTests: XCTestCase {
     // MARK: Success cue (MDW-297 right-answer)
 
     /// How many cues the debug marker `cuePlayed` counts so far (its label is the kind and the count, "right 3"); 0 before the first.
+    func relaunch(extra: [String]) {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"] + extra
+        app.launch()
+    }
+
     func cueCount() -> Int { CueHold.cues(app).count }
 
     func waitUntil(_ what: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line, _ condition: @escaping () -> Bool) {
@@ -99,14 +106,71 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: timeout), .completed, what, file: file, line: line)
     }
 
-    func testARightAnswerPlaysTheCueThenTheNextCardArrives() {
+    func testARightAnswerPlaysTheCueHoldsTheCardThenTheNextCardArrives() {
+        relaunch(extra: ["-uitest-hold", "4"])
         startSession()
         reachPractice()
-        let cues = cueCount(), before = progress()
-        answerCorrectly()
-        waitUntil("the cue starts at once") { self.cueCount() == cues + 1 }
+        let cues = cueCount(), before = progress(), equation = app.staticTexts["equation"].label
+        guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
+        let main = app.buttons["checkTapped"].exists ? app.buttons["checkTapped"] : app.buttons["\(answer)"]
+        answerCorrectly(waitHold: false)
+        XCTAssertTrue(app.otherElements["cueHeld"].waitForExistence(timeout: 1), "the right answer is held while its cue plays")
+        XCTAssertEqual(cueCount(), cues + 1, "the cue starts at once")
         XCTAssertEqual(app.otherElements["cuePlayed"].label, "right \(cues + 1)", "a last answer plays the full cue, not the step note")
+        XCTAssertEqual(app.staticTexts["equation"].label, equation, "the answered card is still on screen")
+        main.tap()
+        XCTAssertEqual(cueCount(), cues + 1, "a second tap in the hold is ignored")
+        CueHold.waitOut(app)
         waitUntil("the next card arrives after the hold") { self.progress() != before }
+        XCTAssertNotEqual(app.staticTexts["equation"].label, equation, "the next question")
+    }
+
+    /// The cue file loads from the app bundle and its player starts: every other UI test keeps the audio off.
+    func testTheCueStartsFromTheAppBundle() {
+        relaunch(extra: ["-uitest-cueaudio"])
+        startSession()
+        reachPractice()
+        let sounded = { Int(self.app.otherElements["cueSounded"].exists ? self.app.otherElements["cueSounded"].label : "0") ?? 0 }
+        let before = sounded()
+        answerCorrectly()
+        waitUntil("the audio player started the cue") { sounded() == before + 1 }
+    }
+
+    /// The "Show me you can do it" check chimes for a right answer and is silent for a wrong one.
+    func testTheCheckChimesForARightAnswerAndNotAWrongOne() {
+        startSession()
+        var guardCount = 0
+        while !app.staticTexts["Show me you can do it"].exists && guardCount < 40 {
+            guardCount += 1
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            if app.staticTexts["equation"].waitForExistence(timeout: 2) { answerCorrectly() }
+        }
+        XCTAssertTrue(app.staticTexts["Show me you can do it"].exists, "reached the check")
+        let cues = cueCount()
+        answerWrong()
+        XCTAssertEqual(cueCount(), cues, "a wrong answer in the check is silent")
+        answerCorrectly()
+        XCTAssertEqual(cueCount(), cues + 1, "a right answer in the check chimes")
+    }
+
+    /// A right count answer ("That's all") chimes and is held like a tile.
+    func testARightCountAnswerPlaysTheCueAndIsHeld() {
+        relaunch(extra: ["-uitest-skill", "count20", "-uitest-nosteps", "-uitest-hold", "4"])
+        startSession()
+        var guardCount = 0
+        while !app.buttons["checkTapped"].exists && guardCount < 30 {
+            guardCount += 1
+            if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
+            if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
+            _ = app.buttons["checkTapped"].waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(app.buttons["checkTapped"].exists, "reached a count question")
+        let cues = cueCount()
+        answerCorrectly(waitHold: false)
+        XCTAssertTrue(app.otherElements["cueHeld"].waitForExistence(timeout: 1), "the count answer is held")
+        XCTAssertEqual(cueCount(), cues + 1)
+        CueHold.waitOut(app)
     }
 
     func testAWrongAnswerPlaysNoCue() {
@@ -119,10 +183,7 @@ final class SessionFlowTests: XCTestCase {
     }
 
     func testSoundsOffPlaysNoCueButTheNextCardStillArrives() {
-        app.terminate()
-        app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-meadow.soundsOn", "NO"]
-        app.launch()
+        relaunch(extra: ["-meadow.soundsOn", "NO"])
         startSession()
         reachPractice()
         let before = progress()

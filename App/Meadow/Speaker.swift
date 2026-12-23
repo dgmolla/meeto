@@ -148,17 +148,19 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
 
     /// Stops Bee, then plays one success cue from the bundle at once. The session is the one Bee's voice plays in, so the silent switch does not mute it;
     /// the grown-up Sounds switch does (checked by the caller). A cue that will not play is skipped.
-    func playCue(file: String) {
-        guard enabled, let url = Bundle.main.url(forResource: file, withExtension: "wav") else { return }
+    @discardableResult
+    func playCue(file: String) -> Bool {
+        guard enabled || LaunchOptions.current.cueAudio, let url = Bundle.main.url(forResource: file, withExtension: "wav") else { return false }
         stop()
         cuePlayer?.stop(); cuePlayer = nil
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
-        guard let p = try? AVAudioPlayer(contentsOf: url) else { release(generation); return }
+        guard let p = try? AVAudioPlayer(contentsOf: url) else { release(generation); return false }
         p.delegate = self
         cuePlayer = p
-        if !p.play() { cuePlayer = nil; release(generation) }
+        if !p.play() { cuePlayer = nil; release(generation); return false }
+        return true
     }
 
     /// Stops Bee mid-word, at once. A line cut off never reports its end, so the end is reported here.

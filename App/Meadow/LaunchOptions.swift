@@ -52,6 +52,10 @@ struct LaunchOptions {
     var walkRate: Double?
     /// `-uitest-voiceover`: stand in for VoiceOver running, so no card reads itself (UI tests only).
     var voiceOver = false
+    /// `-uitest-cueaudio`: the success cue really plays through the audio session although speech is silenced, so a UI test can see that the file loads and starts (UI tests only).
+    var cueAudio = false
+    /// `-uitest-hold <seconds>`: how long a right answer is held, so a test can look at the held card before it gives way; a test's tap returns after the real 0.7 s (UI tests only).
+    var holdSeconds: Double?
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -80,6 +84,7 @@ struct LaunchOptions {
         o.streak = args.contains("-uitest-streak")
         o.voiceOver = args.contains("-uitest-voiceover")
         o.noLessons = args.contains("-uitest-nolessons")
+        o.cueAudio = args.contains("-uitest-cueaudio")
         o.fade = args.contains("-uitest-fade")
         o.noSteps = args.contains("-uitest-nosteps")
         o.art = args.contains("-uitest-art")
@@ -88,6 +93,7 @@ struct LaunchOptions {
         o.bees = args.contains("-uitest-bees")
         o.parts = args.contains("-uitest-parts")
         o.moreKids = args.contains("-uitest-kids")
+        if let i = args.firstIndex(of: "-uitest-hold"), i + 1 < args.count { o.holdSeconds = Double(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-fadelevel"), i + 1 < args.count { o.fadeLevel = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-passed"), i + 1 < args.count { o.passedCount = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }
