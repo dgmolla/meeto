@@ -90,6 +90,7 @@ final class SlipTutorTests: XCTestCase {
         clock.advance(30)
         s.cardShown()
         let (tap, _) = wrongChoice(s.currentItem!)
+        clock.advance(5)   // well past a tenth of the usual time: only the guard keeps this tap before looking
         XCTAssertEqual(text(try s.submit(tap)), "Look first A", "no time runs while Bee speaks")
     }
 

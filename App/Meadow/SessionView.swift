@@ -231,6 +231,8 @@ struct ItemScreen: View {
                 landed = true; filledBud = model.completed
             }
         }
+        // A problem finished with no right answer's pollen (a do-it-alone miss) still pops its bud, as before the cue existed.
+        .onChange(of: model.completed) { done in if !model.landing { filledBud = done > 0 ? done - 1 : nil } }
         .coordinateSpace(name: pollenSpace)
         .onPreferenceChange(BudFrameKey.self) { frame in if !model.landing { budFrame = frame } }
         .environment(\.pollenTarget, budFrame.map { CGPoint(x: $0.midX, y: $0.midY) })

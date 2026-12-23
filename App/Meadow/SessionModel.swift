@@ -64,8 +64,6 @@ final class SessionModel: ObservableObject {
         if case .missed(let turn) = outcome { return turn.text }
         Speaker.shared.stop()
         SuccessCue.shared.play(.step)
-        // The walkthrough holds the green tile for the cue; the look starts when its next question can show.
-        DispatchQueue.main.asyncAfter(deadline: .now() + SuccessCue.holdSeconds) { [weak self] in self?.engine.cardShown() }
         return nil
     }
 

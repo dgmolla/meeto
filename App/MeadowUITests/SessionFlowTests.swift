@@ -91,7 +91,6 @@ final class SessionFlowTests: XCTestCase {
 
     // MARK: Success cue (MDW-297 right-answer)
 
-    /// How many cues the debug marker `cuePlayed` counts so far (its label is the kind and the count, "right 3"); 0 before the first.
     func relaunch(extra: [String]) {
         app.terminate()
         app = XCUIApplication()
@@ -99,6 +98,7 @@ final class SessionFlowTests: XCTestCase {
         app.launch()
     }
 
+    /// How many cues the debug marker `cuePlayed` counts so far (its label is the kind and the count, "right 3"); 0 before the first.
     func cueCount() -> Int { CueHold.cues(app).count }
 
     func waitUntil(_ what: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line, _ condition: @escaping () -> Bool) {
@@ -120,8 +120,12 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["equation"].label, equation, "the answered card is still on screen")
         main.tap()
         XCTAssertEqual(cueCount(), cues + 1, "a second tap in the hold is ignored")
+        XCTAssertFalse(app.otherElements["tutorSheet"].exists, "a second tap in the hold grades nothing against the next card")
+        XCTAssertEqual(app.staticTexts["equation"].label, equation, "the held card does not move on at the second tap")
         CueHold.waitOut(app)
         waitUntil("the next card arrives after the hold") { self.progress() != before }
+        XCTAssertFalse(app.otherElements["tutorSheet"].exists, "the next card opens clean")
+        XCTAssertEqual(cueCount(), cues + 1, "still one cue after the hold")
         XCTAssertNotEqual(app.staticTexts["equation"].label, equation, "the next question")
     }
 
@@ -141,6 +145,7 @@ final class SessionFlowTests: XCTestCase {
         startSession()
         var guardCount = 0
         while !app.staticTexts["Show me you can do it"].exists && guardCount < 40 {
+            guard app.state == .runningForeground else { return XCTFail("Meadow stopped running after \(guardCount) steps from Start, before the check") }
             guardCount += 1
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
@@ -160,6 +165,7 @@ final class SessionFlowTests: XCTestCase {
         startSession()
         var guardCount = 0
         while !app.buttons["checkTapped"].exists && guardCount < 30 {
+            guard app.state == .runningForeground else { return XCTFail("Meadow stopped running after \(guardCount) steps from Start, before a count question") }
             guardCount += 1
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
@@ -365,6 +371,7 @@ final class SessionFlowTests: XCTestCase {
         startSession()
         var guardCount = 0
         while !app.staticTexts["Show me you can do it"].exists && guardCount < 40 {
+            guard app.state == .runningForeground else { return XCTFail("Meadow stopped running after \(guardCount) steps from Start, before the check") }
             guardCount += 1
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachDone"].exists { app.buttons["teachDone"].tap(); continue }
