@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 
-/// The short chime that answers a right tap. Every right answer plays the same one, first try or not: it is never chosen by speed, count or
+/// The short chime that answers a right tap, and the finish tune the Done screen plays. Every right answer plays the same one, first try or not: it is never chosen by speed, count or
 /// streak, and nothing about it is counted or shown. A step that is not the last, and the teach step, play a softer note. The files are made by
 /// `scripts/sounds/make_sounds.py`.
 @MainActor
@@ -51,13 +51,15 @@ final class SuccessCue: ObservableObject {
         #endif
     }
 
-    /// Plays the Done screen's finish tune, which the Sounds switch silences. Bee's reading of the card is not this tune's to hold: the caller waits.
-    func playFinish() {
-        let on = Self.soundsOn
+    /// Plays the Done screen's finish tune, which the Sounds switch silences, and says whether the player started. Bee's reading of the card is not
+    /// this tune's to hold: the caller waits `finishSeconds` only when the tune is really playing.
+    @discardableResult
+    func playFinish() -> Bool {
+        let started = Self.soundsOn && Speaker.shared.playCue(file: "pollen-finish")
         #if DEBUG
-        finishAsked += 1; finishSounded = on
+        finishAsked += 1; finishSounded = started
         #endif
-        if on { Speaker.shared.playCue(file: "pollen-finish") }
+        return started
     }
 
     /// Stops Bee, then plays the cue through Speaker's audio session, so it shares the session Bee's voice uses.
@@ -165,7 +167,7 @@ struct FinishPollen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height - 110)
+            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height - 100)
             ZStack {
                 if reduceMotion {
                     Circle().fill(Theme.butter).frame(width: 110, height: 110).blur(radius: 16).opacity(go ? 0.6 : 0).position(target)
@@ -175,8 +177,10 @@ struct FinishPollen: View {
                             .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5))
                             .scaleEffect(go ? 0.5 : 1)
                             .position(x: go ? target.x : target.x - 108 + CGFloat(i) * 24, y: go ? target.y : 12)
-                            .opacity(shown && !go ? 1 : 0)
                             .animation(.easeIn(duration: 0.8).delay(Double(i) * 0.06), value: go)
+                            // After the move's animation, so the fade has its own timing: the grain stays solid for the whole flight and goes only as it reaches the flower.
+                            .opacity(shown && !go ? 1 : 0)
+                            .animation(.linear(duration: 0.1).delay(Double(i) * 0.06 + 0.7), value: go)
                     }
                 }
             }

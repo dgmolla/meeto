@@ -61,6 +61,10 @@ final class RewardsUITests: XCTestCase {
 
     /// The finish tune plays as the flower starts to grow; Bee then reads the card, streak and sticker included.
     func testTheFinishTunePlaysThenBeeReadsTheDoneCard() {
+        // Audio on, so the marker says the player really started from the bundled file.
+        app.terminate()
+        app.launchArguments += ["-uitest-cueaudio"]
+        app.launch()
         playToTheClose()
         XCTAssertTrue(finishTune.waitForExistence(timeout: 3), "the finish tune was asked for")
         XCTAssertEqual(finishTune.label, "sounding")
@@ -72,7 +76,7 @@ final class RewardsUITests: XCTestCase {
     /// The Sounds switch silences the tune, not Bee.
     func testWithSoundsOffTheTuneIsMutedAndBeeStillReadsTheCard() {
         app.terminate()
-        app.launchArguments += ["-meadow.soundsOn", "NO"]
+        app.launchArguments += ["-uitest-cueaudio", "-meadow.soundsOn", "NO"]
         app.launch()
         playToTheClose()
         XCTAssertTrue(finishTune.waitForExistence(timeout: 3))
@@ -83,10 +87,11 @@ final class RewardsUITests: XCTestCase {
     /// With VoiceOver on, the screen is read by VoiceOver and Bee stays quiet; the tune still plays.
     func testWithVoiceOverTheCardDoesNotReadItself() {
         app.terminate()
-        app.launchArguments += ["-uitest-voiceover"]
+        app.launchArguments += ["-uitest-cueaudio", "-uitest-voiceover"]
         app.launch()
         playToTheClose()
         XCTAssertTrue(finishTune.waitForExistence(timeout: 3))
+        XCTAssertEqual(finishTune.label, "sounding")
         XCTAssertFalse(waitForArrivalRead(startingWith: "Done for today!", timeout: 6), "no auto-read while VoiceOver runs")
     }
 

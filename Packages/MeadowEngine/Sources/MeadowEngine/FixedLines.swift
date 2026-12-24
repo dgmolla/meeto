@@ -45,14 +45,14 @@ public enum FixedLines {
     }
     public static let doneBecause = "It grew because you finished."
     public static let doneSticker = "A sticker for you"
-    /// The streak the Done screen shows. The number is a clip of the shipped number voice, so this is a sentence with a digit and no clip of its own.
-    public static func streakLine(_ days: Int) -> String { "\(days) \(days == 1 ? "day" : "days") in a row." }
+    /// The streak the Done screen shows, without its full stop, as the card writes it; Bee says it with one (`doneText`). The number is a clip of the shipped number voice.
+    public static func streakLine(_ days: Int) -> String { "\(days) \(days == 1 ? "day" : "days") in a row" }
+    private static func closed(_ line: String) -> String { ".!?".contains(line.last ?? " ") ? line : line + "." }
 
     /// What Bee reads on the Done card, in the order the card shows it: the title, the flower line, why it grew, the streak and, when a sticker shows, the sticker.
     public static func doneText(justBloomed: Bool, grewToday: Bool, streak: Int, sticker: Bool) -> String {
-        func closed(_ line: String) -> String { ".!?".contains(line.last ?? " ") ? line : line + "." }
         var lines = [doneTitle, closed(doneFlowerLine(justBloomed: justBloomed, grewToday: grewToday)), doneBecause]
-        if streak > 0 { lines.append(streakLine(streak)) }
+        if streak > 0 { lines.append(closed(streakLine(streak))) }
         if sticker { lines.append(closed(doneSticker)) }
         return lines.joined(separator: " ")
     }
@@ -111,9 +111,9 @@ public enum FixedLines {
         Set(spokenTexts(seeds: seeds, graph: graph).flatMap(fixedSentences(in:)))
     }
 
-    /// Sentences from the generators with a number in them, each built from number clips and template pieces. The digits are the shown numbers.
+    /// Sentences with a number in them, each built from number clips and template pieces: the generators' and the Done screen's streak. The digits are the shown numbers.
     public static func numberSentences(seeds: Range<UInt64> = sweepSeeds, graph: SkillGraph) -> Set<String> {
-        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) } + [streakLine(1), streakLine(2)])
+        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) } + [closed(streakLine(1)), closed(streakLine(2))])
     }
 
     /// Seeds the whole-sentence list is built from. The problems a generator makes repeat: past these seeds those skills have almost no sentence the list lacks, and one it lacks plays pieced.

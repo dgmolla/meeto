@@ -833,14 +833,14 @@ struct CloseView: View {
         .task { await tuneThenRead() }
     }
 
-    /// The finish tune starts as the flower starts to grow; Bee reads the card 0.2 s after it ends. With the Sounds switch off there is no tune to wait for,
-    /// so she reads once the flower has begun to grow. VoiceOver reads the screen itself, and `readOnArrival` leaves it to it.
+    /// The finish tune starts as the flower starts to grow; Bee reads the card 0.2 s after it ends. Where no tune plays (the Sounds switch is off, or the
+    /// player would not start) there is nothing to wait for, so she reads 0.2 s after the flower starts to grow. VoiceOver reads the screen itself, and `readOnArrival` leaves it to it.
     private func tuneThenRead() async {
         guard let s = model.summary else { return }
         try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
         guard !Task.isCancelled else { return }
-        SuccessCue.shared.playFinish()
-        let wait = (SuccessCue.soundsOn ? SuccessCue.finishSeconds : 0) + SuccessCue.readAfterTune
+        let started = SuccessCue.shared.playFinish()
+        let wait = (started ? SuccessCue.finishSeconds : 0) + SuccessCue.readAfterTune
         try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
         guard !Task.isCancelled else { return }
         Speaker.shared.readOnArrival(key: "done", text: FixedLines.doneText(
@@ -900,10 +900,10 @@ struct CloseView: View {
                         Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
                         // The count rolls up from the day before; the spoken and tested label is always the final count.
-                        Text("\(rolledStreak(s)) \(rolledStreak(s) == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Text(FixedLines.streakLine(rolledStreak(s))).roundedFont(16, .heavy).multilineTextAlignment(.center)
                             .contentTransition(.numericText())
                             .animation(reduceMotion ? nil : Motion.move, value: settled)
-                            .accessibilityLabel("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row")
+                            .accessibilityLabel(FixedLines.streakLine(s.streak))
                             .accessibilityIdentifier("streakLabel")
                         Spacer(minLength: 0)
                     }
