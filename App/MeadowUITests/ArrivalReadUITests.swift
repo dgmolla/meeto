@@ -17,9 +17,9 @@ final class ArrivalReadUITests: XCTestCase {
     }
 
     /// Waits for the marker to show `count` reads.
-    private func waitForReads(_ count: Int, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func waitForReads(_ count: Int, _ what: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) {
         let done = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in reads >= count }, object: nil)
-        let r = XCTWaiter().wait(for: [done], timeout: 5)
+        let r = XCTWaiter().wait(for: [done], timeout: timeout)
         XCTAssertEqual(r, .completed, "\(what) reads itself", file: file, line: line)
     }
 
@@ -78,11 +78,42 @@ final class ArrivalReadUITests: XCTestCase {
         while !app.buttons["placementDone"].exists && taps < 40 {
             guard app.state == .runningForeground else { return XCTFail("Meadow stopped running after \(taps) placement questions") }
             taps += 1
-            if app.staticTexts["equation"].waitForExistence(timeout: 1) { answerRight() }
+            if app.staticTexts["equation"].waitForExistence(timeout: 1) { answerRight(); CueHold.waitOut(app) }
         }
         XCTAssertTrue(app.buttons["placementDone"].waitForExistence(timeout: 5))
         let done = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in marker.label.hasPrefix("Great start") }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 5), .completed, "the done screen reads its title, not \(marker.label)")
+    }
+
+    /// The captain asked every card to read itself by default: the card held for a right answer must not read (it is the question just
+    /// answered), and the card after it must. A long settle wait lets the tap come before the card's own read starts (reading the answer
+    /// off the screen takes seconds), and a long hold lets the quiet be seen until that read would have fired.
+    func testTheHeldCardStaysQuietInASession() {
+        launch(["-uitest-nosteps", "-uitest-hold", "15", "-uitest-settle", "12"])
+        app.buttons["homeStart"].tap()
+        XCTAssertTrue(app.buttons["startButton"].waitForExistence(timeout: 5))
+        app.buttons["startButton"].tap()
+        XCTAssertTrue(app.staticTexts["prompt"].waitForExistence(timeout: 20))
+        answerRight()
+        XCTAssertTrue(app.otherElements["cueHeld"].waitForExistence(timeout: 2), "the right answer is held")
+        let before = reads
+        Thread.sleep(forTimeInterval: 12.5)
+        XCTAssertEqual(reads, before, "the held card is not read over the chime")
+    }
+
+    func testTheHeldPlacementCardStaysQuietAndTheNextOneReadsAfterTheHold() {
+        launch(["-uitest-noprofiles", "-uitest-hold", "15", "-uitest-settle", "12"])
+        FirstRun.addFirstKid(app, name: "Leo")
+        XCTAssertTrue(app.buttons["placementStart"].waitForExistence(timeout: 5))
+        app.buttons["placementStart"].tap()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5))
+        answerRight()
+        XCTAssertTrue(app.otherElements["cueHeld"].waitForExistence(timeout: 2), "the right answer is held")
+        let before = reads
+        Thread.sleep(forTimeInterval: 12.5)
+        XCTAssertEqual(reads, before, "the held question is not read over the chime")
+        CueHold.waitOut(app)
+        waitForReads(before + 1, "the question after the hold", timeout: 20)
     }
 
     func testNoCardReadsItselfWhileVoiceOverRunsButTheSpeakerDotStays() {

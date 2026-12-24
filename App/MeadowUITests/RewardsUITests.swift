@@ -34,6 +34,7 @@ final class RewardsUITests: XCTestCase {
                     let tile = app.buttons["\(answer)"]
                     XCTAssertTrue(tile.waitForExistence(timeout: 3)); tile.tap()
                 }
+                CueHold.waitOut(app)
             }
         }
         XCTAssertTrue(app.staticTexts["doneTitle"].waitForExistence(timeout: 5))

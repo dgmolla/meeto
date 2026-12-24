@@ -7,7 +7,7 @@ final class FadeUITests: XCTestCase {
     func launch(skill: String = "add2r", extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-fade", "-uitest-autostart"] + extra
+        app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5", "-uitest-skill", skill, "-uitest-teach", "-uitest-fade", "-uitest-autostart", "-uitest-hold", "3"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["walkPause"].waitForExistence(timeout: 8), "a new skill opens with the walkthrough")
     }
@@ -21,14 +21,24 @@ final class FadeUITests: XCTestCase {
             if app.otherElements["teachYourTurn"].exists || app.staticTexts["teachYourTurn"].exists {
                 played.yourTurns += 1
                 let prompt = app.staticTexts["teachPrompt"].label
+                let cues = CueHold.cues(app).count
                 app.buttons["teachChoice-\(firstTile)"].tap()
-                if app.staticTexts["teachLine"].waitForExistence(timeout: 1) {
+                // The cue counter moves in the tap's own update, so one read right after the tap tells a right tile from a slip.
+                if CueHold.cues(app).count > cues {
+                    XCTAssertEqual(CueHold.cues(app).count, cues + 1, "one note for a right step")
+                    XCTAssertEqual(CueHold.cues(app).kind, "step", "a right step plays the softer note")
+                    XCTAssertTrue(app.staticTexts["teachPrompt"].exists, "the answered question stays on screen while its tile is green")
+                } else {
                     played.slips += 1
-                    XCTAssertFalse(app.staticTexts["teachLine"].label.isEmpty, "Bee answers a slipped tile with a line")
-                    XCTAssertFalse(app.buttons["teachChoice-0"].exists, "a slipped step is shown worked, not asked again")
-                    XCTAssertNotEqual(app.staticTexts["walkCaption"].label, prompt)
+                    if app.staticTexts["teachLine"].waitForExistence(timeout: 1) {
+                        XCTAssertFalse(app.staticTexts["teachLine"].label.isEmpty, "Bee answers a slipped tile with a line")
+                        XCTAssertFalse(app.buttons["teachChoice-0"].exists, "a slipped step is shown worked, not asked again")
+                        XCTAssertNotEqual(app.staticTexts["walkCaption"].label, prompt)
+                    }
+                    XCTAssertEqual(CueHold.cues(app).count, cues, "a slipped step plays no cue")
                 }
-                XCTAssertFalse(app.staticTexts["teachPrompt"].exists && app.staticTexts["teachPrompt"].label == prompt, "one tap answers the step")
+                let moved = NSPredicate { _, _ in !self.app.staticTexts["teachPrompt"].exists || self.app.staticTexts["teachPrompt"].label != prompt }
+                XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 8), .completed, "one tap answers the step")
             }
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }

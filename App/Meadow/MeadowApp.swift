@@ -79,6 +79,8 @@ struct RootView: View {
         .onAppear {
             Speaker.shared.enabled = !options.silent
             Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
+            // A reset launch starts from the default Sounds setting, not one an earlier run left on the device. A launch-argument value stays.
+            if options.resetProfile { UserDefaults.standard.removeObject(forKey: SuccessCue.switchKey) }
             book = keeper.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {

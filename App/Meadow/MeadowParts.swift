@@ -20,6 +20,8 @@ struct BudsBar: View {
                     .frame(height: 12)
                     .scaleEffect(popped && i == justFilled ? 1.5 : 1)
                     .animation(Motion.pop, value: popped)
+                    // The bud the next right answer fills: the pollen flies to it.
+                    .background { if i == done { GeometryReader { g in Color.clear.preference(key: BudFrameKey.self, value: g.frame(in: .named(pollenSpace))) } } }
             }
             MiniBloom(petal: Theme.petals[0]).frame(width: 28, height: 28)
         }

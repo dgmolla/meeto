@@ -31,6 +31,16 @@ final class PlacementTests: XCTestCase {
         return out
     }
 
+    /// MDW-297: `submit` says whether the answer was right so the app can chime.
+    func testSubmitSaysWhetherTheAnswerWasRight() throws {
+        let g = try graph()
+        let e = try PlacementEngine(graph: g, ageGuess: 7, seed: 5, now: { self.day0 })
+        let first = e.currentItem!
+        XCTAssertTrue(try e.submit(right(first)), "a right answer")
+        let second = e.currentItem!
+        XCTAssertFalse(try e.submit(wrong(second)), "a wrong answer")
+    }
+
     func testAKidSolidThroughMakeTenIsShownThereAndInferredBelow() throws {
         let can = try below("make10")
         let (e, _) = try place(can: can, age: 7)

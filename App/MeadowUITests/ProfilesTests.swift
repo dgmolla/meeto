@@ -210,6 +210,21 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(app.buttons["family-open-Maya"].exists)
     }
 
+    /// MDW-297: Family's Voice group holds a Sounds switch, on by default, that turns the success chimes off.
+    func testFamilySoundsSwitchIsOnByDefaultAndTurnsOff() {
+        launch(noProfiles: false)
+        app.buttons["homeGrownUps"].tap()
+        passGate()
+        openTab("Family")
+        let sounds = app.switches["soundsSwitch"]
+        XCTAssertTrue(sounds.waitForExistence(timeout: 3))
+        XCTAssertEqual(sounds.value as? String, "1", "on by default")
+        sounds.tap()
+        XCTAssertEqual(sounds.value as? String, "0")
+        sounds.tap()
+        XCTAssertEqual(sounds.value as? String, "1")
+    }
+
     /// The timeline's times read whole at the largest size the grown-up pages allow.
     func testTimelineTimesReadWholeAtTheLargestTextSize() {
         launch(noProfiles: false, extra: ["-uitest-misses", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])

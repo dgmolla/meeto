@@ -12,6 +12,7 @@ struct FamilyTab: View {
     @Environment(\.openURL) private var openURL
     @State private var adding = false
     @State private var removing: ChildProfile?
+    @AppStorage(SuccessCue.switchKey) private var soundsOn = SuccessCue.soundsDefault
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -45,7 +46,14 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has.") {
+            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has. Sounds are a short chime when an answer is right; Bee's voice stays on either way.") {
+                Toggle(isOn: $soundsOn) {
+                    Text("Sounds").roundedFont(17, .semibold)
+                }
+                .tint(Theme.green)
+                .padding(.horizontal, 16).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("soundsSwitch")
+                RowDivider()
                 DisclosureRow(title: "A better voice for reading questions",
                               text: "1. Open the Settings app.\n2. Tap Accessibility, then Spoken Content, then Voices.\n3. Choose a language and download an Enhanced or Premium voice.",
                               rowID: "voiceHint", textID: "voiceSteps")

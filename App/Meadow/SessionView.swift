@@ -16,6 +16,9 @@ struct SessionView: View {
         // screens do. The kid screens keep one screen per problem, so they stop at xxxLarge.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(reduceMotion ? nil : Motion.move, value: model.tutorTurn)
+        #if DEBUG
+        .overlay(alignment: .topLeading) { CueMarker() }
+        #endif
     }
 
     /// The meadow frames the session and plain paper holds the math: sky and hills round the opening and the close,
@@ -153,6 +156,13 @@ struct ItemScreen: View {
     @State private var beeHops = 0
     /// The bud that has just filled, so the bar that is rebuilt with each new question can pop it.
     @State private var filledBud: Int?
+    /// The right tile as shown, set a main-queue turn after the model's, like `honeyChoice`: a right tap with Bee's sheet open rebuilds the tiles
+    /// in the same update, and a tile rebuilt already green would snap instead of fading.
+    @State private var shownRight: Int?
+    /// True once the pollen has landed in the held answer's bud, so the bud fills with it instead of after the hold.
+    @State private var landed = false
+    /// The bud the pollen flies to, read before the hold begins and kept until it ends.
+    @State private var budFrame: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var walkthroughShowing: Bool { model.tutorTurn?.kind == .workedExample && model.phase != .doItAlone }
@@ -210,7 +220,22 @@ struct ItemScreen: View {
                 beeHops += 1
             }
         }
-        .onChange(of: model.completed) { filledBud = $0 > 0 ? $0 - 1 : nil }
+        .onChange(of: model.rightChoice) { right in
+            guard right != nil else { shownRight = nil; return }
+            DispatchQueue.main.async { shownRight = right }
+        }
+        .onChange(of: model.landing) { landing in
+            guard landing else { landed = false; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.2 : SuccessCue.landAfter)) {
+                guard model.landing else { return }
+                landed = true; filledBud = model.completed
+            }
+        }
+        // Every finished problem pops its bud, including a do-it-alone miss that no pollen filled, so the bar never shows whether the answer was right.
+        .onChange(of: model.completed) { done in if !model.landing { filledBud = done > 0 ? done - 1 : nil } }
+        .coordinateSpace(name: pollenSpace)
+        .onPreferenceChange(BudFrameKey.self) { frame in if !model.landing { budFrame = frame } }
+        .environment(\.pollenTarget, budFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
     }
 
     /// The top bar, the problem and its answers. While the talk-through sheet shows and they do not fit in the height
@@ -314,7 +339,7 @@ struct ItemScreen: View {
                 GridRow {
                     ForEach(first..<min(first + 2, step.question.choices.count), id: \.self) { index in
                         ChoiceTile(value: step.question.choices[index], minHeight: 64,
-                                   state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.chooseStep(index) }
+                                   state: tileState(index)) { model.chooseStep(index) }
                             .accessibilityIdentifier("stepChoice-\(index)")
                     }
                 }
@@ -322,10 +347,15 @@ struct ItemScreen: View {
         }
     }
 
+    private func tileState(_ index: Int) -> ChoiceTile.TileState {
+        if shownRight == index { return .right }
+        return model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal
+    }
+
     /// Buds for how far along today is, and the bee as Help. The count lives only in the buds' VoiceOver value.
     private var topBar: some View {
         HStack(spacing: 10) {
-            BudsBar(total: model.totalCount, done: model.completed, justFilled: filledBud)
+            BudsBar(total: model.totalCount, done: model.completed + (landed && model.landing ? 1 : 0), justFilled: filledBud)
             if model.hintAvailable {
                 BeeHelpButton(identifier: "hintButton", hops: beeHops) {
                     model.askForHint()
@@ -344,7 +374,7 @@ struct ItemScreen: View {
                 ForEach(Array(stride(from: 0, to: item.choices.count, by: 2)), id: \.self) { first in
                     GridRow {
                         ForEach(first..<min(first + 2, item.choices.count), id: \.self) { index in
-                            ChoiceTile(value: item.choices[index], state: model.lastWrongChoice == index && honeyChoice == index ? .tryAgain : .normal) { model.choose(index) }
+                            ChoiceTile(value: item.choices[index], state: tileState(index)) { model.choose(index) }
                                 .accessibilityIdentifier("choice-\(index)")
                         }
                     }
@@ -353,6 +383,7 @@ struct ItemScreen: View {
         } else {
             Button("That's all") { model.checkTapped() }
                 .buttonStyle(PressableStyle()).roundedFont(22, .heavy)
+                .overlay { if shownRight == SuccessCue.countTile { PollenBurst() } }
                 .accessibilityIdentifier("checkTapped")
         }
     }
@@ -435,7 +466,7 @@ struct ReadsOnArrival: ViewModifier {
     var text: String
     var key: String?
     var reads = true
-    static let settle = 0.3
+    static var settle: Double { LaunchOptions.current.settleSeconds ?? 0.3 }
     func body(content: Content) -> some View {
         content.task(id: key) {
             guard let key else { return }
@@ -447,7 +478,8 @@ struct ReadsOnArrival: ViewModifier {
 }
 
 struct ChoiceTile: View {
-    enum TileState { case normal, tryAgain }
+    /// `right` is the tile just answered right: green with a burst of pollen while the cue plays. A wrong tile is honey, never red.
+    enum TileState { case normal, tryAgain, right }
     var value: Int
     var minHeight: CGFloat = 92
     var state: TileState
@@ -457,13 +489,14 @@ struct ChoiceTile: View {
             Text("\(value)").roundedFont(42, .heavy)
                 .frame(maxWidth: .infinity, minHeight: minHeight)
         }
-        .buttonStyle(PressableStyle(fill: state == .tryAgain ? Theme.honey : .white,
-                                    edge: state == .tryAgain ? Theme.honeyEdge : Theme.tileEdge,
-                                    foreground: Theme.ink))
-        // The tile warms to honey instead of snapping to it.
+        .buttonStyle(PressableStyle(fill: fill, edge: edge, foreground: state == .right ? .white : Theme.ink))
+        // The tile warms to honey, or turns green, instead of snapping to it.
         .animation(Motion.fade, value: state)
+        .overlay { if state == .right { PollenBurst() } }
         .accessibilityLabel("\(value)")
     }
+    private var fill: Color { state == .tryAgain ? Theme.honey : (state == .right ? Theme.green : .white) }
+    private var edge: Color { state == .tryAgain ? Theme.honeyEdge : (state == .right ? Theme.greenEdge : Theme.tileEdge) }
 }
 
 extension Item {

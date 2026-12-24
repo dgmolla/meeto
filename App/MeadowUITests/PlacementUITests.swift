@@ -22,11 +22,12 @@ final class PlacementUITests: XCTestCase {
         if app.buttons["checkTapped"].exists {
             if correct { for slot in 0..<answer { app.otherElements["slot-\(slot)"].firstMatch.tap() } }
             app.buttons["checkTapped"].tap()
+            CueHold.waitOut(app)
             return
         }
         for index in 0..<4 {
             let tile = app.buttons["choice-\(index)"]
-            if tile.exists, (tile.label == "\(answer)") == correct { tile.tap(); return }
+            if tile.exists, (tile.label == "\(answer)") == correct { tile.tap(); CueHold.waitOut(app); return }
         }
         XCTFail("no choice found")
     }
@@ -104,6 +105,20 @@ final class PlacementUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["placementDoneTitle"].waitForExistence(timeout: 5))
         assertNoSchoolWords("the placement done screen")
         XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.lowercased().contains("grown-up") }, "no grown-up copy on the kid's placement close")
+    }
+
+    /// MDW-297: the starting check chimes for a right answer like the lesson does; a wrong one is silent and its tile stays plain.
+    func testARightPlacementAnswerPlaysTheCueAndAWrongOneDoesNot() {
+        launchWithNewKid()
+        XCTAssertTrue(app.buttons["placementStart"].waitForExistence(timeout: 5))
+        app.buttons["placementStart"].tap()
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5))
+        answerItem(correct: false)
+        XCTAssertTrue(app.staticTexts["equation"].waitForExistence(timeout: 5))
+        XCTAssertEqual(CueHold.cues(app).count, 0, "a wrong answer is silent")
+        answerItem(correct: true)
+        XCTAssertEqual(CueHold.cues(app).count, 1, "a right answer plays the cue")
+        XCTAssertEqual(CueHold.cues(app).kind, "right")
     }
 
     func testANewKidIsPlacedThenStartsTheirFirstDay() {

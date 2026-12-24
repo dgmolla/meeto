@@ -81,9 +81,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         return UIAccessibility.isVoiceOverRunning
     }
 
-    /// A card that has just settled reads itself, unless VoiceOver is on: it reads the screen its own way, and two voices talk over each other.
+    /// True while a right answer's card is held on screen: that card is the question the child just answered, and Bee would read it over the chime.
+    var holdsArrivals = false
+
+    /// A card that has just settled reads itself, unless VoiceOver is on (it reads the screen its own way, and two voices talk over each other) or a right answer is held (the card on screen is the one just answered).
     func readOnArrival(key: String, text: String) {
-        guard !Self.voiceOverIsOn, key != lastArrivalKey else { return }
+        guard !Self.voiceOverIsOn, !holdsArrivals, key != lastArrivalKey else { return }
         lastArrivalKey = key
         ArrivalLog.shared.record(text)
         say(text)
@@ -99,6 +102,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     var recordedVoice = SpokenClips.recordedVoiceIsLive
     private let log = Logger(subsystem: "com.dgmolla.meadow", category: "speaker")
     private var player: AVAudioPlayer?
+    /// The success cue, played in the session Bee's voice uses. Kept apart from `player` so a cue never reads as a line of speech.
+    private var cuePlayer: AVAudioPlayer?
     private var segments: [SpeechSegment] = []
     private var next = 0
     /// Bumped by every new line, so a clip or utterance that ends after being cut off cannot move the line that replaced it.
@@ -142,6 +147,23 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         else if files.count == 1 { segment = .clip(sentence: sentence, file: files[0]) }
         else { segment = .joined(sentence: sentence, files: files) }
         start([segment])
+    }
+
+    /// Stops Bee, then plays one success cue from the bundle at once. The session is the one Bee's voice plays in, so the silent switch does not mute it;
+    /// the grown-up Sounds switch does (checked by the caller). A cue that will not play is skipped.
+    @discardableResult
+    func playCue(file: String) -> Bool {
+        guard enabled || LaunchOptions.current.cueAudio, let url = Bundle.main.url(forResource: file, withExtension: "wav") else { return false }
+        stop()
+        cuePlayer?.stop(); cuePlayer = nil
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? session.setActive(true)
+        guard let p = try? AVAudioPlayer(contentsOf: url) else { release(generation); return false }
+        p.delegate = self
+        cuePlayer = p
+        if !p.play() { cuePlayer = nil; release(generation); return false }
+        return true
     }
 
     /// Stops Bee mid-word, at once. A line cut off never reports its end, so the end is reported here.
@@ -211,6 +233,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        if player === cuePlayer { cuePlayer = nil; release(generation); return }
         guard player === self.player else { return }
         self.player = nil
         if !pendingPieces.isEmpty {
@@ -235,7 +258,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
     /// Deactivate once nothing is speaking, so other audio is not left ducked. A line that began in the meantime owns the session.
     private func release(_ gen: Int) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, gen == self.generation, self.player == nil, !self.synth.isSpeaking else { return }
+            guard let self, gen == self.generation, self.player == nil, self.cuePlayer == nil, !self.synth.isSpeaking else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

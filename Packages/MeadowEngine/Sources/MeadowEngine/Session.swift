@@ -228,6 +228,9 @@ public final class SessionEngine {
     public func beeIsSpeaking() { lookStart = nil }
     /// Bee stops speaking. The time a child takes to look is counted from here.
     public func beeStoppedSpeaking() { lookStart = now() }
+    /// The app held the answered card on screen while its success cue played, and the next card is showing now: the child's look starts here, not at the tap.
+    /// While Bee is speaking there is no look start and this keeps it that way.
+    public func cardShown() { if lookStart != nil { lookStart = now() } }
 
     private func usualSeconds(for kind: String) -> Double {
         let times = (profile.answerSeconds[kind] ?? []).sorted()
