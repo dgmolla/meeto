@@ -1,3 +1,4 @@
+A sticker for you.
 Add the dots left over.
 Add the ones first.
 Adding big numbers
@@ -53,6 +54,7 @@ Did you fill the group?
 Do any of them make a new group?
 Do not add the places.
 Do we add or take away?
+Done for today!
 Each flat is a group of one hundred.
 Each stick is a group of ten.
 Great start!
@@ -72,6 +74,7 @@ Hundreds, tens and ones
 I'm your guide.
 If a place does not have enough, trade one from the next size up.
 If not, what could you trade?
+It grew because you finished.
 Let's look at the objects together.
 Let's look at this one together.
 Let's look first.
@@ -230,6 +233,9 @@ You traded, but forgot the hundreds go down by one hundred.
 You traded, but forgot the tens go down by one ten.
 You were just one away.
 Your first day is waiting.
+Your flower bloomed!
+Your flower grew today.
+Your flower is growing.
 Your hundreds were just one away.
 Your ones were just one away.
 Your tens were just one away.

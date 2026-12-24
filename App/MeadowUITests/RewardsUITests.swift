@@ -50,6 +50,46 @@ final class RewardsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["meadowButton"].isHittable)
     }
 
+    private var finishTune: XCUIElement { app.descendants(matching: .any)["finishTune"] }
+    private var arrivalRead: XCUIElement { app.descendants(matching: .any)["beeReadsOnArrival"] }
+
+    /// Waits until the last card Bee read on her own starts with `prefix`; the Done card reads after the tune ends.
+    private func waitForArrivalRead(startingWith prefix: String, timeout: TimeInterval = 8) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in arrivalRead.label.hasPrefix(prefix) }, object: nil)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// The finish tune plays as the flower starts to grow; Bee then reads the card, streak and sticker included.
+    func testTheFinishTunePlaysThenBeeReadsTheDoneCard() {
+        playToTheClose()
+        XCTAssertTrue(finishTune.waitForExistence(timeout: 3), "the finish tune was asked for")
+        XCTAssertEqual(finishTune.label, "sounding")
+        XCTAssertFalse(arrivalRead.label.hasPrefix("Done for today!"), "Bee waits for the tune to end")
+        XCTAssertTrue(waitForArrivalRead(startingWith: "Done for today!"), "Bee reads the card after the tune; last read: \(arrivalRead.label)")
+        XCTAssertEqual(arrivalRead.label, "Done for today! Your flower grew today. It grew because you finished. 1 day in a row. A sticker for you.")
+    }
+
+    /// The Sounds switch silences the tune, not Bee.
+    func testWithSoundsOffTheTuneIsMutedAndBeeStillReadsTheCard() {
+        app.terminate()
+        app.launchArguments += ["-meadow.soundsOn", "NO"]
+        app.launch()
+        playToTheClose()
+        XCTAssertTrue(finishTune.waitForExistence(timeout: 3))
+        XCTAssertEqual(finishTune.label, "muted")
+        XCTAssertTrue(waitForArrivalRead(startingWith: "Done for today!"), "Bee reads the card with the Sounds switch off")
+    }
+
+    /// With VoiceOver on, the screen is read by VoiceOver and Bee stays quiet; the tune still plays.
+    func testWithVoiceOverTheCardDoesNotReadItself() {
+        app.terminate()
+        app.launchArguments += ["-uitest-voiceover"]
+        app.launch()
+        playToTheClose()
+        XCTAssertTrue(finishTune.waitForExistence(timeout: 3))
+        XCTAssertFalse(waitForArrivalRead(startingWith: "Done for today!", timeout: 6), "no auto-read while VoiceOver runs")
+    }
+
     func testAGrownUpCanGiveARestDayBehindTheGate() {
         app.buttons["homeGrownUps"].tap()
         XCTAssertTrue(app.staticTexts["gateTitle"].waitForExistence(timeout: 5))

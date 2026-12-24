@@ -830,6 +830,21 @@ struct CloseView: View {
             try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
             withAnimation(Motion.pop) { shownStage = s.earned.flowerStage }
         }
+        .task { await tuneThenRead() }
+    }
+
+    /// The finish tune starts as the flower starts to grow; Bee reads the card 0.2 s after it ends. With the Sounds switch off there is no tune to wait for,
+    /// so she reads once the flower has begun to grow. VoiceOver reads the screen itself, and `readOnArrival` leaves it to it.
+    private func tuneThenRead() async {
+        guard let s = model.summary else { return }
+        try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
+        guard !Task.isCancelled else { return }
+        SuccessCue.shared.playFinish()
+        let wait = (SuccessCue.soundsOn ? SuccessCue.finishSeconds : 0) + SuccessCue.readAfterTune
+        try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
+        guard !Task.isCancelled else { return }
+        Speaker.shared.readOnArrival(key: "done", text: FixedLines.doneText(
+            justBloomed: s.earned.flowerJustBloomed, grewToday: s.earned.flowerGrewToday, streak: s.streak, sticker: true))
     }
 
     /// The kid's other passed skills, the same flowers the home meadow shows, up to six.
@@ -862,6 +877,7 @@ struct CloseView: View {
                 .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
                 .scaleEffect(1.45, anchor: .bottom).offset(y: -18)
             GuideView(size: 60).offset(x: 88, y: -118)
+            FinishPollen()
         }
         .frame(maxWidth: .infinity).frame(height: 220)
     }
@@ -872,12 +888,12 @@ struct CloseView: View {
 
     private var card: some View {
         VStack(spacing: 14) {
-            Text("Done for today!").roundedFont(32, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("doneTitle")
+            Text(FixedLines.doneTitle).roundedFont(32, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("doneTitle")
             if let s = model.summary {
                 VStack(spacing: 2) {
-                    Text(s.earned.flowerJustBloomed ? "Your flower bloomed!" : (s.earned.flowerGrewToday ? "Your flower grew today" : "Your flower is growing"))
+                    Text(FixedLines.doneFlowerLine(justBloomed: s.earned.flowerJustBloomed, grewToday: s.earned.flowerGrewToday))
                         .roundedFont(18, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("flowerCaption")
-                    Text("It grew because you finished.").roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                    Text(FixedLines.doneBecause).roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
                 }
                 HStack(spacing: 12) {
                     VStack(spacing: 6) {
@@ -896,7 +912,7 @@ struct CloseView: View {
                     VStack(spacing: 6) {
                         Spacer(minLength: 0)
                         StickerView(id: s.earned.sticker.id, size: 52).accessibilityIdentifier("stickerEarned")
-                        Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Text(FixedLines.doneSticker).roundedFont(16, .heavy).multilineTextAlignment(.center)
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)

@@ -5,6 +5,16 @@
   "finish": 1
  },
  "clips": {
+  "A sticker for you.": {
+   "file": "1d907a30d3f2.m4a",
+   "seconds": 1.29,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 138,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "d2df8e3b72ac80c4b05e"
+  },
   "Add": {
    "file": "61cc55aa0453.m4a",
    "seconds": 0.4,
@@ -615,6 +625,16 @@
    "clone": 1,
    "recipe": "19d0a93c2fd7938a24f3"
   },
+  "Done for today!": {
+   "file": "2d1d88b5c54f.m4a",
+   "seconds": 1.35,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 100,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "34079352fb662b271938"
+  },
   "Each flat is a group of one hundred.": {
    "file": "2c0f43883a30.m4a",
    "seconds": 2.8,
@@ -874,6 +894,16 @@
    "seed": 100,
    "clone": 1,
    "recipe": "cb2a506c335246177c62"
+  },
+  "It grew because you finished.": {
+   "file": "f2ff27f31e57.m4a",
+   "seconds": 1.84,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 131,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "7685f95c5a90d8cd0cd7"
   },
   "Let's look at the objects together.": {
    "file": "2e101bd2885c.m4a",
@@ -2665,6 +2695,36 @@
    "clone": 1,
    "recipe": "38d915a1a1926cb40010"
   },
+  "Your flower bloomed!": {
+   "file": "8d650af1db5b.m4a",
+   "seconds": 1.85,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 78,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "27ea4a588bba0be3ccd3"
+  },
+  "Your flower grew today.": {
+   "file": "14fc447f3267.m4a",
+   "seconds": 2.04,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 96,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "d953ea9054bca679b870"
+  },
+  "Your flower is growing.": {
+   "file": "617974cd67f6.m4a",
+   "seconds": 2.06,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 95,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "b9585677f139124cc0a1"
+  },
   "Your hundreds were just one away.": {
    "file": "6060f52da2a9.m4a",
    "seconds": 2.44,
@@ -2724,6 +2784,26 @@
    "seed": 100,
    "clone": 1,
    "recipe": "d38a2459473d57b91be5"
+  },
+  "day in a row.": {
+   "file": "469329015e67.m4a",
+   "seconds": 1.13,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 152,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "6acc90c128c00da55564"
+  },
+  "days in a row.": {
+   "file": "a89593816edd.m4a",
+   "seconds": 1.15,
+   "take": 0,
+   "tempo": 1.0,
+   "wpm": 150,
+   "seed": 100,
+   "clone": 2,
+   "recipe": "b2adb93239b8d8d39821"
   },
   "dot.": {
    "file": "db4bb65f6079.m4a",
