@@ -159,6 +159,8 @@ struct BudFrameKey: PreferenceKey {
 struct FinishPollen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var go = false
+    /// The grains are drawn only once the flower starts to grow, so a row of them does not wait at the top before the move.
+    @State private var shown = false
     private let count = 10
 
     var body: some View {
@@ -173,7 +175,7 @@ struct FinishPollen: View {
                             .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5))
                             .scaleEffect(go ? 0.5 : 1)
                             .position(x: go ? target.x : target.x - 108 + CGFloat(i) * 24, y: go ? target.y : 12)
-                            .opacity(go ? 0 : 1)
+                            .opacity(shown && !go ? 1 : 0)
                             .animation(.easeIn(duration: 0.8).delay(Double(i) * 0.06), value: go)
                     }
                 }
@@ -186,7 +188,12 @@ struct FinishPollen: View {
                 withAnimation(Motion.fade) { go = true }
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 withAnimation(Motion.fade) { go = false }
-            } else { go = true }
+            } else {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { shown = true }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                go = true
+            }
         }
     }
 }
