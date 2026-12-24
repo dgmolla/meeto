@@ -75,7 +75,7 @@ struct OpenView: View {
                         .accessibilityIdentifier("openTitle")
                 }
                 HStack(spacing: 12) {
-                    SpeakDot(text: FixedLines.sessionIntro(skill: model.skill.kidName, count: model.totalCount))
+                    SpeakDot(text: FixedLines.sessionIntro(skill: model.skill.kidName, count: model.totalCount), arrivalKey: "open")
                     Text("\(model.totalCount) problems today.\nWhen you finish them, you're done.")
                         .roundedFont(17, .semibold).multilineTextAlignment(.leading)
                 }
@@ -275,7 +275,7 @@ struct ItemScreen: View {
             if let item = model.item, let step = model.step {
                 stepBody(item, step)
             } else if let item = model.item {
-                ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap) { slot in
+                ProblemPanel(item: item, tapped: model.tappedSlots, interactive: item.type == .workspaceTap, arrivalKey: "session", reads: model.tutorTurn == nil) { slot in
                     if model.tappedSlots.contains(slot) { model.tappedSlots.remove(slot) } else { model.tappedSlots.insert(slot) }
                 }
                 .blurFadeIn(key: item.id, seen: $arrivedItem)
@@ -402,18 +402,47 @@ struct SpeakButton: View {
 }
 
 /// The speaker as a round button that sits beside the words it reads. Its 44 pt frame is inside the label, so the whole circle takes the touch.
+/// With an `arrivalKey` the card it sits on reads its words aloud about 0.3 s after it opens, while `reads` allows it; the dot then replays them on a tap.
 struct SpeakDot: View {
     var text: String
+    var arrivalKey: String? = nil
+    var reads = true
     @State private var taps = 0
+    @State private var ringing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Button { Speaker.shared.say(text); taps += 1 } label: {
             SpeakerIcon(size: 18, taps: taps).foregroundColor(Color(red: 0.11, green: 0.37, blue: 0.5))
                 .frame(minWidth: 44, minHeight: 44)
                 .background(Circle().fill(Theme.sky.opacity(0.7)))
+                // A soft ring while Bee reads on her own; it fades in, or just appears under Reduce Motion.
+                .overlay(Circle().stroke(Color(red: 0.11, green: 0.37, blue: 0.5).opacity(0.55), lineWidth: 3).opacity(ringing ? 1 : 0)
+                    .animation(reduceMotion ? nil : Motion.fade, value: ringing))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Plays aloud").accessibilityIdentifier("speakButton")
+        .modifier(ReadsOnArrival(text: text, key: arrivalKey, reads: reads))
+        .onReceive(NotificationCenter.default.publisher(for: Speaker.stateDidChange)) { _ in
+            ringing = Speaker.shared.isSpeaking && Speaker.shared.readsOnItsOwn
+        }
+    }
+}
+
+/// Reads a card's line about 0.3 s after the card opens, so Bee starts once the card has settled. The wait restarts
+/// when the card changes (its key), and a card that closed before it ended reads nothing.
+struct ReadsOnArrival: ViewModifier {
+    var text: String
+    var key: String?
+    var reads = true
+    static let settle = 0.3
+    func body(content: Content) -> some View {
+        content.task(id: key) {
+            guard let key else { return }
+            try? await Task.sleep(nanoseconds: UInt64(Self.settle * 1e9))
+            guard !Task.isCancelled, reads else { return }
+            Speaker.shared.readOnArrival(key: key, text: text)
+        }
     }
 }
 
@@ -471,6 +500,9 @@ struct ProblemPanel: View {
     var walkHand: HandOff? = nil
     /// The blocks as the walkthrough has traded, lit and crossed them so far.
     var walkPicture: WalkPicture? = nil
+    /// Set where the card reads its question when it opens (practice and placement, never a walkthrough); `reads` holds it back while a sheet is open.
+    var arrivalKey: String? = nil
+    var reads = true
     var onTap: (Int) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -479,7 +511,7 @@ struct ProblemPanel: View {
             if walk == nil {
                 // The question is the most visible thing on the panel, with the speaker beside it where a kid looks first.
                 HStack(spacing: 12) {
-                    SpeakDot(text: item.spokenLine)
+                    SpeakDot(text: item.spokenLine, arrivalKey: arrivalKey.map { "\($0)-\(item.id)" }, reads: reads)
                     Text(item.prompt).roundedFont(26, .heavy).foregroundColor(Theme.ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)

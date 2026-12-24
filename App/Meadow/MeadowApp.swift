@@ -73,6 +73,9 @@ struct RootView: View {
                 }
             }
         }
+        #if DEBUG
+        .overlay(alignment: .topLeading) { ArrivalMarker() }
+        #endif
         .onAppear {
             Speaker.shared.enabled = !options.silent
             Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
@@ -358,3 +361,16 @@ struct SunGlyph: View {
         }
     }
 }
+
+#if DEBUG
+/// A one-point element whose label is the last line a card read on its own ("none" before any), so a UI test sees an arrival read while the launch is silent.
+private struct ArrivalMarker: View {
+    @ObservedObject private var log = ArrivalLog.shared
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1).allowsHitTesting(false)
+            .accessibilityIdentifier("beeReadsOnArrival")
+            .accessibilityLabel(log.last ?? "none")
+            .accessibilityValue("\(log.count)")
+    }
+}
+#endif

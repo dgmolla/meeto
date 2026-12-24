@@ -32,6 +32,7 @@ final class SessionModel: ObservableObject {
         self.graph = graph
         self.engine = try SessionEngine(skill: skill, graph: graph, profile: profile, config: config, seed: seed, now: now)
         sync()
+        Speaker.shared.forgetArrivals()
         Speaker.shared.onSpeakingChange = { [weak self] speaking in
             Task { @MainActor in speaking ? self?.engine.beeIsSpeaking() : self?.engine.beeStoppedSpeaking() }
         }
@@ -61,6 +62,7 @@ final class SessionModel: ObservableObject {
         guard let outcome = try? engine.submitStep(index) else { return }
         switch outcome {
         case .right:
+            Speaker.shared.stop()   // a right tap ends what Bee was reading; a wrong one is answered by her next line
             tutorTurn = nil; lastWrongChoice = nil
         case .wrong(let turn):
             tutorTurn = turn; lastWrongChoice = index
@@ -78,10 +80,12 @@ final class SessionModel: ObservableObject {
         guard let outcome = try? engine.submit(answer) else { return }
         switch outcome {
         case .correct:
+            Speaker.shared.stop()
             tutorTurn = nil; lastWrongChoice = nil
         case .wrong(let turn):
             tutorTurn = turn
-            if let turn, turn.kind != .workedExample { beeSays(turn.text) }   // the walkthrough speaks its own steps
+            // A wrong tap in the check has no turn and moves on, so Bee stops there too; the walkthrough speaks its own steps.
+            if let turn { if turn.kind != .workedExample { beeSays(turn.text) } } else { Speaker.shared.stop() }
         }
         if item?.id != before?.id || outcome == .correct { tappedSlots = [] }
         sync()

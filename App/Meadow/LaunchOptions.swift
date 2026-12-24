@@ -50,6 +50,8 @@ struct LaunchOptions {
     var fadeLevel: Int?
     /// `-uitest-walkrate <n>`: a walkthrough's clock runs n times faster (UI tests only). Without it a silent launch runs 40 times faster, so a flow test that only needs the walkthrough to end does not wait out its clips.
     var walkRate: Double?
+    /// `-uitest-voiceover`: stand in for VoiceOver running, so no card reads itself (UI tests only).
+    var voiceOver = false
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -76,6 +78,7 @@ struct LaunchOptions {
         o.autostart = args.contains("-uitest-autostart")
         o.report = args.contains("-uitest-report")
         o.streak = args.contains("-uitest-streak")
+        o.voiceOver = args.contains("-uitest-voiceover")
         o.noLessons = args.contains("-uitest-nolessons")
         o.fade = args.contains("-uitest-fade")
         o.noSteps = args.contains("-uitest-nosteps")
