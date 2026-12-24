@@ -466,7 +466,7 @@ struct ReadsOnArrival: ViewModifier {
     var text: String
     var key: String?
     var reads = true
-    static let settle = 0.3
+    static var settle: Double { LaunchOptions.current.settleSeconds ?? 0.3 }
     func body(content: Content) -> some View {
         content.task(id: key) {
             guard let key else { return }

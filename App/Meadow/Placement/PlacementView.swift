@@ -46,7 +46,6 @@ final class PlacementModel: ObservableObject {
             if finished { item = nil; phase = .done } else { item = engine.currentItem }
         }
         guard right else { show(); return }
-        Speaker.shared.stop()
         SuccessCue.shared.play(.right)
         holding = true; rightChoice = tile ?? SuccessCue.countTile; SuccessCue.shared.held(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + SuccessCue.holdSeconds) { [self] in

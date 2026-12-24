@@ -39,6 +39,7 @@ final class SuccessCue: ObservableObject {
 
     /// Told when a right answer's hold starts and ends.
     func held(_ on: Bool) {
+        Speaker.shared.holdsArrivals = on
         #if DEBUG
         holding = on
         #endif

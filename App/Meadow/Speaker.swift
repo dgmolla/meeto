@@ -81,9 +81,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegat
         return UIAccessibility.isVoiceOverRunning
     }
 
-    /// A card that has just settled reads itself, unless VoiceOver is on: it reads the screen its own way, and two voices talk over each other.
+    /// True while a right answer's card is held on screen: that card is the question the child just answered, and Bee would read it over the chime.
+    var holdsArrivals = false
+
+    /// A card that has just settled reads itself, unless VoiceOver is on (it reads the screen its own way, and two voices talk over each other) or a right answer is held (the card on screen is the one just answered).
     func readOnArrival(key: String, text: String) {
-        guard !Self.voiceOverIsOn, key != lastArrivalKey else { return }
+        guard !Self.voiceOverIsOn, !holdsArrivals, key != lastArrivalKey else { return }
         lastArrivalKey = key
         ArrivalLog.shared.record(text)
         say(text)
