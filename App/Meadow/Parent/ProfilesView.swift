@@ -12,7 +12,7 @@ struct FamilyTab: View {
     @Environment(\.openURL) private var openURL
     @State private var adding = false
     @State private var removing: ChildProfile?
-    @AppStorage(SuccessCue.switchKey) private var soundsOn = true
+    @AppStorage(SuccessCue.switchKey) private var soundsOn = SuccessCue.soundsDefault
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?

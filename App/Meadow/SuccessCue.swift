@@ -15,8 +15,10 @@ final class SuccessCue: ObservableObject {
 
     /// The grown-up Sounds switch on the Family page. On by default; kept on this device.
     static let switchKey = "meadow.soundsOn"
+    /// The one place the default lives: the cue and the Family switch both read it, so they cannot disagree.
+    static let soundsDefault = true
     static var soundsOn: Bool {
-        UserDefaults.standard.object(forKey: switchKey) == nil ? true : UserDefaults.standard.bool(forKey: switchKey)
+        UserDefaults.standard.object(forKey: switchKey) == nil ? soundsDefault : UserDefaults.standard.bool(forKey: switchKey)
     }
 
     /// How long the green tile holds before the next card arrives, and the shorter hold under Reduce Motion.
