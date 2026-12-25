@@ -35,6 +35,8 @@ This group has
 and
 are filled.
 are left.
+day in a row.
+days in a row.
 dot.
 dots.
 from the other group to fill up to ten.

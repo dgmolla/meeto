@@ -82,6 +82,24 @@ final class SpokenClipsTests: XCTestCase {
         }
     }
 
+    /// The captain's words for the finish tune: Bee reads the Done card (title, flower line, why it grew, streak, sticker) from recorded clips, never the phone voice.
+    func testTheDoneCardIsReadInTheOrderItShowsAndEverySentenceHasRecordedClips() {
+        XCTAssertEqual(FixedLines.doneText(justBloomed: false, grewToday: true, streak: 3, sticker: true),
+                       "Done for today! Your flower grew today. It grew because you finished. 3 days in a row. A sticker for you.")
+        XCTAssertEqual(FixedLines.doneText(justBloomed: true, grewToday: true, streak: 1, sticker: false),
+                       "Done for today! Your flower bloomed! It grew because you finished. 1 day in a row.")
+        XCTAssertEqual(FixedLines.doneText(justBloomed: false, grewToday: false, streak: 12, sticker: true),
+                       "Done for today! Your flower is growing. It grew because you finished. 12 days in a row. A sticker for you.")
+        for (bloomed, grew) in [(true, true), (false, true), (false, false)] {
+            for streak in [1, 2, 9, 14, 365] {
+                let text = FixedLines.doneText(justBloomed: bloomed, grewToday: grew, streak: streak, sticker: true)
+                let parts = clips.segments(for: text, recorded: true)
+                XCTAssertEqual(parts.count, 5, text)
+                for part in parts { if case .text(let said) = part { XCTFail("the phone voice would read \"\(said)\"") } }
+            }
+        }
+    }
+
     func testTheWelcomeLinePlaysAsThreeClips() {
         let parts = clips.segments(for: FixedLines.welcome, recorded: true)
         XCTAssertEqual(parts.count, 3)

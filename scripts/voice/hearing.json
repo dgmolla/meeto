@@ -264,6 +264,10 @@
 "words": "829.",
 "seconds": 1.894
 },
+"07414b19ef94cdd901593cb9a1f33c69045e13b8f2e0a8203b34bf8b93c67186": {
+"words": "Your flower is growing!",
+"seconds": 2.064
+},
 "07953f7711575a04a62be207c3a293a074b8416e50e8c3fedfdd5f23a9429c8e": {
 "words": "Adding to 20",
 "seconds": 1.543
@@ -1464,6 +1468,10 @@
 "words": "Which do you count to find the tens?",
 "seconds": 2.951
 },
+"2751712d52be71e4b33719fe2fb5f758be20c1aadcd50e11aac3904b2f5872a1": {
+"words": "A sticker for you!",
+"seconds": 1.291
+},
 "2761055b076dbb7634f28426a377859144905e60fdba028ec8b0ab7fde153fbe": {
 "words": "360!",
 "seconds": 1.855
@@ -1575,6 +1583,10 @@
 "2a47802787f9c948633cd9c4ab84e8c66c1434a2e50b1c238cec4aab026644cb": {
 "words": "950",
 "seconds": 1.597
+},
+"2a4fe381e8e2952e44344943633d823288ab0b5fb3a7bf83a2a7d4f3b9e454a6": {
+"words": "Your flower bloomed.",
+"seconds": 1.848
 },
 "2a580db4f70ffe6c452a23cbd82611f067831345c02eeb9f2e9d2aab8e369047": {
 "words": "441",
@@ -1864,6 +1876,10 @@
 "words": "Ninety-two.",
 "seconds": 1.241
 },
+"33ca31caab8c80b02f74224c3a45f20c1c40ca2c441915fdc07eeb1d2435e430": {
+"words": "Day in a row.",
+"seconds": 1.127
+},
 "33cdaee900926f597fc21b549e5c6372288ccf4667f61a9bd81ccf929c68d857": {
 "words": "135",
 "seconds": 1.816
@@ -1899,6 +1915,10 @@
 "34b1975971b014b9057f5915c50f7dc1a00b3b91d18b4cb7a1133e18185a5038": {
 "words": "18.",
 "seconds": 0.774
+},
+"34c61d3e76ca0eec45076d69a4fa0de63d265aeaa0c876dcba1048edf5b34e58": {
+"words": "Days in a row!",
+"seconds": 1.149
 },
 "34c7d82fa1e6bc427582bcf47b876dbab6694156be1ee9198df622532e91500a": {
 "words": "986.",
@@ -3532,6 +3552,10 @@
 "words": "Count on from?",
 "seconds": 1.097
 },
+"5fab04302ac58a00cc24ffa52c8cd322ea6a5d48f47c9de97b2281edfc845ddd": {
+"words": "Your flower grew today.",
+"seconds": 2.041
+},
 "5fd9f88ab2daaa5cc5b77e508aa3001cc4e706c84538618cd38a46cc1431c5a1": {
 "words": "944.",
 "seconds": 1.875
@@ -3967,6 +3991,10 @@
 "6cb16a6bded241aa908e39357e09d02e07b66b165c35ad626829dea68d83b339": {
 "words": "318.",
 "seconds": 1.652
+},
+"6cc4edc9c13bd7f2ed0bb0ba03796a773da8ccb14c5f8b79bf24746515f6197a": {
+"words": "Done for today!",
+"seconds": 1.35
 },
 "6cd082907a89e988412397d82f00c1611a0aebd0f8d7c5262bd7c2d03c610eb5": {
 "words": "382",
@@ -5019,6 +5047,10 @@
 "8978e89f637d397b45150751f6fea000f89fda2a2f346b3769910465865bb059": {
 "words": "428",
 "seconds": 1.607
+},
+"89a9ad9a52e2f495658a4929773adf01d27df5804820e422a32429c88eaf7dc5": {
+"words": "It grew because you finished.",
+"seconds": 1.84
 },
 "89daa50415d723e3110aed79cb11ec4f8e3c016b70b0e7c9f7f07dcd29b00698": {
 "words": "That group has more!",

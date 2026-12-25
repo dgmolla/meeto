@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 
-/// The short chime that answers a right tap. Every right answer plays the same one, first try or not: it is never chosen by speed, count or
+/// The short chime that answers a right tap, and the finish tune the Done screen plays. Every right answer plays the same one, first try or not: it is never chosen by speed, count or
 /// streak, and nothing about it is counted or shown. A step that is not the last, and the teach step, play a softer note. The files are made by
 /// `scripts/sounds/make_sounds.py`.
 @MainActor
@@ -27,6 +27,9 @@ final class SuccessCue: ObservableObject {
     static var holdSeconds: Double { LaunchOptions.current.holdSeconds ?? (UIAccessibility.isReduceMotionEnabled ? reducedHold : hold) }
     /// When, inside the hold, the pollen lands and the bud fills.
     static let landAfter = 0.45
+    /// The Done screen's finish tune: `pollen-finish.wav` is exactly this long. Bee starts reading the card `readAfterTune` after it ends.
+    static let finishSeconds = 3.6
+    static let readAfterTune = 0.2
 
     #if DEBUG
     /// What a UI test reads: how many cues were asked for, how many started audio, and the kind of the last.
@@ -35,6 +38,9 @@ final class SuccessCue: ObservableObject {
     @Published private(set) var last: Kind?
     /// True while a right answer is held on screen, so a UI test waits for the next card instead of tapping the held one.
     @Published private(set) var holding = false
+    /// How many times the Done screen asked for its tune, and whether the Sounds switch let it sound.
+    @Published private(set) var finishAsked = 0
+    @Published private(set) var finishSounded = false
     #endif
 
     /// Told when a right answer's hold starts and ends.
@@ -43,6 +49,17 @@ final class SuccessCue: ObservableObject {
         #if DEBUG
         holding = on
         #endif
+    }
+
+    /// Plays the Done screen's finish tune, which the Sounds switch silences, and says whether the player started. Bee's reading of the card is not
+    /// this tune's to hold: the caller waits `finishSeconds` only when the tune is really playing.
+    @discardableResult
+    func playFinish() -> Bool {
+        let started = Self.soundsOn && Speaker.shared.playCue(file: "pollen-finish")
+        #if DEBUG
+        finishAsked += 1; finishSounded = started
+        #endif
+        return started
     }
 
     /// Stops Bee, then plays the cue through Speaker's audio session, so it shares the session Bee's voice uses.
@@ -71,6 +88,10 @@ struct CueMarker: View {
         if cue.sounded > 0 {
             Color.clear.frame(width: 1, height: 1)
                 .accessibilityElement().accessibilityLabel("\(cue.sounded)").accessibilityIdentifier("cueSounded")
+        }
+        if cue.finishAsked > 0 {
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement().accessibilityLabel(cue.finishSounded ? "sounding" : "muted").accessibilityIdentifier("finishTune")
         }
         if cue.holding {
             Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("held").accessibilityIdentifier("cueHeld")
@@ -133,4 +154,56 @@ struct PollenBurst: View {
 struct BudFrameKey: PreferenceKey {
     static var defaultValue: CGRect?
     static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = value ?? nextValue() }
+}
+
+/// The Done screen's own animation for the Pollen trail direction, played once as the flower starts to grow: ten grains of pollen fly from the
+/// top of the meadow to the top of the flower. Under Reduce Motion nothing travels: a soft glow fades in on the flower and out again.
+struct FinishPollen: View {
+    /// The stage the flower reaches today: the grains fly to the top of that plant, however tall it is.
+    var stage: Int
+    /// The hero draws the flower 1.45 times larger from its bottom edge, which sits 18 pt above the hero's bottom (see `CloseView.hero`).
+    static let flowerScale: CGFloat = 1.45
+    static let flowerLift: CGFloat = 18
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var go = false
+    /// The grains are drawn only once the flower starts to grow, so a row of them does not wait at the top before the move.
+    @State private var shown = false
+    private let count = 10
+
+    var body: some View {
+        GeometryReader { geo in
+            let tipAbove = Self.flowerLift + (132 - GrowingFlowerArt.tipY(stage: stage)) * Self.flowerScale
+            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height - tipAbove - 4)
+            ZStack {
+                if reduceMotion {
+                    Circle().fill(Theme.butter).frame(width: 110, height: 110).blur(radius: 16).opacity(go ? 0.6 : 0).position(target)
+                } else {
+                    ForEach(0..<count, id: \.self) { i in
+                        Circle().fill(Theme.butter).frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 1.5))
+                            .scaleEffect(go ? 0.5 : 1)
+                            .position(x: go ? target.x : target.x - 108 + CGFloat(i) * 24, y: go ? target.y : 12)
+                            .animation(.easeIn(duration: 0.8).delay(Double(i) * 0.06), value: go)
+                            // After the move's animation, so the fade has its own timing: the grain stays solid for the whole flight and goes only as it reaches the flower.
+                            .opacity(shown && !go ? 1 : 0)
+                            .animation(.linear(duration: 0.1).delay(Double(i) * 0.06 + 0.7), value: go)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .task {
+            try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
+            if reduceMotion {
+                withAnimation(Motion.fade) { go = true }
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                withAnimation(Motion.fade) { go = false }
+            } else {
+                var t = Transaction(); t.disablesAnimations = true
+                withTransaction(t) { shown = true }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                go = true
+            }
+        }
+    }
 }

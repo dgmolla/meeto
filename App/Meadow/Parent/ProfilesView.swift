@@ -46,7 +46,7 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has. Sounds are a short chime when an answer is right; Bee's voice stays on either way.") {
+            SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has. Sounds are a short chime when an answer is right and a short tune when the day is done; Bee's voice stays on either way.") {
                 Toggle(isOn: $soundsOn) {
                     Text("Sounds").roundedFont(17, .semibold)
                 }

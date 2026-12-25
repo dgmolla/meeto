@@ -830,6 +830,21 @@ struct CloseView: View {
             try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
             withAnimation(Motion.pop) { shownStage = s.earned.flowerStage }
         }
+        .task { await tuneThenRead() }
+    }
+
+    /// The finish tune starts as the flower starts to grow; Bee reads the card 0.2 s after it ends. Where no tune plays (the Sounds switch is off, or the
+    /// player would not start) there is nothing to wait for, so she reads 0.2 s after the flower starts to grow. VoiceOver reads the screen itself, and `readOnArrival` leaves it to it.
+    private func tuneThenRead() async {
+        guard let s = model.summary else { return }
+        try? await Task.sleep(nanoseconds: UInt64(Motion.growDelay * 1e9))
+        guard !Task.isCancelled else { return }
+        let started = SuccessCue.shared.playFinish()
+        let wait = (started ? SuccessCue.finishSeconds : 0) + SuccessCue.readAfterTune
+        try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
+        guard !Task.isCancelled else { return }
+        Speaker.shared.readOnArrival(key: "done", text: FixedLines.doneText(
+            justBloomed: s.earned.flowerJustBloomed, grewToday: s.earned.flowerGrewToday, streak: s.streak, sticker: true))
     }
 
     /// The kid's other passed skills, the same flowers the home meadow shows, up to six.
@@ -860,8 +875,9 @@ struct CloseView: View {
             GrowingFlower(stage: shownStage ?? s.earned.flowerStage)
                 .id(shownStage)
                 .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
-                .scaleEffect(1.45, anchor: .bottom).offset(y: -18)
+                .scaleEffect(FinishPollen.flowerScale, anchor: .bottom).offset(y: -FinishPollen.flowerLift)
             GuideView(size: 60).offset(x: 88, y: -118)
+            FinishPollen(stage: s.earned.flowerStage)
         }
         .frame(maxWidth: .infinity).frame(height: 220)
     }
@@ -872,22 +888,22 @@ struct CloseView: View {
 
     private var card: some View {
         VStack(spacing: 14) {
-            Text("Done for today!").roundedFont(32, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("doneTitle")
+            Text(FixedLines.doneTitle).roundedFont(32, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("doneTitle")
             if let s = model.summary {
                 VStack(spacing: 2) {
-                    Text(s.earned.flowerJustBloomed ? "Your flower bloomed!" : (s.earned.flowerGrewToday ? "Your flower grew today" : "Your flower is growing"))
+                    Text(FixedLines.doneFlowerLine(justBloomed: s.earned.flowerJustBloomed, grewToday: s.earned.flowerGrewToday))
                         .roundedFont(18, .heavy).multilineTextAlignment(.center).accessibilityIdentifier("flowerCaption")
-                    Text("It grew because you finished.").roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+                    Text(FixedLines.doneBecause).roundedFont(15, .semibold).foregroundColor(Theme.muted).multilineTextAlignment(.center)
                 }
                 HStack(spacing: 12) {
                     VStack(spacing: 6) {
                         Spacer(minLength: 0)
                         Image(systemName: "sun.max.fill").font(.system(size: 30)).foregroundColor(Theme.honeyEdge).accessibilityHidden(true)
                         // The count rolls up from the day before; the spoken and tested label is always the final count.
-                        Text("\(rolledStreak(s)) \(rolledStreak(s) == 1 ? "day" : "days") in a row").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Text(FixedLines.streakLine(rolledStreak(s))).roundedFont(16, .heavy).multilineTextAlignment(.center)
                             .contentTransition(.numericText())
                             .animation(reduceMotion ? nil : Motion.move, value: settled)
-                            .accessibilityLabel("\(s.streak) \(s.streak == 1 ? "day" : "days") in a row")
+                            .accessibilityLabel(FixedLines.streakLine(s.streak))
                             .accessibilityIdentifier("streakLabel")
                         Spacer(minLength: 0)
                     }
@@ -896,7 +912,7 @@ struct CloseView: View {
                     VStack(spacing: 6) {
                         Spacer(minLength: 0)
                         StickerView(id: s.earned.sticker.id, size: 52).accessibilityIdentifier("stickerEarned")
-                        Text("A sticker for you").roundedFont(16, .heavy).multilineTextAlignment(.center)
+                        Text(FixedLines.doneSticker).roundedFont(16, .heavy).multilineTextAlignment(.center)
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 12)

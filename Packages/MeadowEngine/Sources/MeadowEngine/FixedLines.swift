@@ -38,6 +38,25 @@ public enum FixedLines {
         return closed ? "\(title) \(line)" : "\(title). \(line)"
     }
 
+    // The Done screen. The flower line is shown without a full stop; Bee says it with one.
+    public static let doneTitle = "Done for today!"
+    public static func doneFlowerLine(justBloomed: Bool, grewToday: Bool) -> String {
+        justBloomed ? "Your flower bloomed!" : (grewToday ? "Your flower grew today" : "Your flower is growing")
+    }
+    public static let doneBecause = "It grew because you finished."
+    public static let doneSticker = "A sticker for you"
+    /// The streak the Done screen shows, without its full stop, as the card writes it; Bee says it with one (`doneText`). The number is a clip of the shipped number voice.
+    public static func streakLine(_ days: Int) -> String { "\(days) \(days == 1 ? "day" : "days") in a row" }
+    private static func closed(_ line: String) -> String { ".!?".contains(line.last ?? " ") ? line : line + "." }
+
+    /// What Bee reads on the Done card, in the order the card shows it: the title, the flower line, why it grew, the streak and, when a sticker shows, the sticker.
+    public static func doneText(justBloomed: Bool, grewToday: Bool, streak: Int, sticker: Bool) -> String {
+        var lines = [doneTitle, closed(doneFlowerLine(justBloomed: justBloomed, grewToday: grewToday)), doneBecause]
+        if streak > 0 { lines.append(closed(streakLine(streak))) }
+        if sticker { lines.append(closed(doneSticker)) }
+        return lines.joined(separator: " ")
+    }
+
     /// Bee's lines when a wrong tap on a step or in the teach step has no reviewed slip line that fits, or the one that fits would say the answer.
     public static let stepSlipFallback = "Look at the lit part of the picture, then try again."
     public static let teachSlipFallback = "Let's look at this one together."
@@ -92,9 +111,9 @@ public enum FixedLines {
         Set(spokenTexts(seeds: seeds, graph: graph).flatMap(fixedSentences(in:)))
     }
 
-    /// Sentences from the generators with a number in them, each built from number clips and template pieces. The digits are the shown numbers.
+    /// Sentences with a number in them, each built from number clips and template pieces: the generators' and the Done screen's streak. The digits are the shown numbers.
     public static func numberSentences(seeds: Range<UInt64> = sweepSeeds, graph: SkillGraph) -> Set<String> {
-        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) })
+        Set(spokenTexts(seeds: seeds, graph: graph).flatMap(SpeechText.sentences).filter { !isFixed($0) } + [closed(streakLine(1)), closed(streakLine(2))])
     }
 
     /// Seeds the whole-sentence list is built from. The problems a generator makes repeat: past these seeds those skills have almost no sentence the list lacks, and one it lacks plays pieced.
@@ -143,6 +162,9 @@ public enum FixedLines {
             out.formUnion(fixedSentences(in: stageText(title: placementDoneTitle(recheck: recheck), line: placementDoneLine(recheck: recheck))))
         }
         out.formUnion(fixedSentences(in: stageText(title: welcomeTitle, line: welcome)))
+        for (bloomed, grew) in [(true, true), (false, true), (false, false)] {
+            out.formUnion(fixedSentences(in: doneText(justBloomed: bloomed, grewToday: grew, streak: 0, sticker: true)))
+        }
         out.formUnion(fixedSentences(in: stepSlipFallback)); out.formUnion(fixedSentences(in: teachSlipFallback))
         out.formUnion(SlipLines.bundled.lines.filter { !($0.reviewed ?? "").isEmpty }.flatMap { fixedSentences(in: $0.text) })
         out.formUnion(sweep(seeds: seeds, graph: graph))
