@@ -157,8 +157,13 @@ struct BudFrameKey: PreferenceKey {
 }
 
 /// The Done screen's own animation for the Pollen trail direction, played once as the flower starts to grow: ten grains of pollen fly from the
-/// top of the meadow into the flower. Under Reduce Motion nothing travels: a soft glow fades in on the flower and out again.
+/// top of the meadow to the top of the flower. Under Reduce Motion nothing travels: a soft glow fades in on the flower and out again.
 struct FinishPollen: View {
+    /// The stage the flower reaches today: the grains fly to the top of that plant, however tall it is.
+    var stage: Int
+    /// The hero draws the flower 1.45 times larger from its bottom edge, which sits 18 pt above the hero's bottom (see `CloseView.hero`).
+    static let flowerScale: CGFloat = 1.45
+    static let flowerLift: CGFloat = 18
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var go = false
     /// The grains are drawn only once the flower starts to grow, so a row of them does not wait at the top before the move.
@@ -167,7 +172,8 @@ struct FinishPollen: View {
 
     var body: some View {
         GeometryReader { geo in
-            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height - 100)
+            let tipAbove = Self.flowerLift + (132 - GrowingFlowerArt.tipY(stage: stage)) * Self.flowerScale
+            let target = CGPoint(x: geo.size.width / 2, y: geo.size.height - tipAbove - 4)
             ZStack {
                 if reduceMotion {
                     Circle().fill(Theme.butter).frame(width: 110, height: 110).blur(radius: 16).opacity(go ? 0.6 : 0).position(target)

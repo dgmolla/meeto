@@ -875,9 +875,9 @@ struct CloseView: View {
             GrowingFlower(stage: shownStage ?? s.earned.flowerStage)
                 .id(shownStage)
                 .transition(.scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
-                .scaleEffect(1.45, anchor: .bottom).offset(y: -18)
+                .scaleEffect(FinishPollen.flowerScale, anchor: .bottom).offset(y: -FinishPollen.flowerLift)
             GuideView(size: 60).offset(x: 88, y: -118)
-            FinishPollen()
+            FinishPollen(stage: s.earned.flowerStage)
         }
         .frame(maxWidth: .infinity).frame(height: 220)
     }

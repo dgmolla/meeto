@@ -26,11 +26,16 @@ enum GrowingFlowerArt {
     /// Stem heights per stage; the top stage is as tall as the one before so the bloom sits where the bud was.
     private static let stemHeights: [CGFloat] = [0, 20, 44, 62, 76, 76]
 
+    /// Where a stage's stem ends on the 132-high grid (a seed has no stem: the mound's top). The finish pollen aims at it.
+    static func tipY(stage s: Int) -> CGFloat {
+        ground - 4 - stemHeights[max(0, min(s, stemHeights.count - 1))]
+    }
+
     static func draw(stage s: Int, top: Int, petal: Color, in ctx: inout GraphicsContext) {
         mound(&ctx)
         if s == 0 { seed(&ctx); return }
         let h = stemHeights[min(s, stemHeights.count - 1)]
-        let tip = CGPoint(x: 45, y: ground - 4 - h)
+        let tip = CGPoint(x: 45, y: tipY(stage: s))
         stem(&ctx, from: CGPoint(x: 45, y: ground - 4), to: tip)
         if s == 1 {
             leaf(&ctx, at: CGPoint(x: 45, y: tip.y + 4), angle: -50, length: 13)
