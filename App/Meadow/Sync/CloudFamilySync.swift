@@ -82,12 +82,11 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
         switch event {
         case .stateUpdate(let update):
-            lock.lock(); saved.state = update.stateSerialization; lock.unlock()
-            persist()
+            setState(update.stateSerialization)
         case .accountChange(let change):
             switch change.changeType {
             case .signIn:
-                lock.lock(); saved.zoneSaved = false; lock.unlock()
+                setZoneSaved(false)
                 requeueEverything()
                 await reportAccount()
             case .signOut, .switchAccounts:
@@ -106,7 +105,7 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
             for failure in sent.failedRecordSaves { handleFailedSave(failure, syncEngine: syncEngine) }
             persist()
         case .sentDatabaseChanges(let sent):
-            if !sent.savedZones.isEmpty { lock.lock(); saved.zoneSaved = true; lock.unlock(); persist() }
+            if !sent.savedZones.isEmpty { setZoneSaved(true) }
             if !sent.failedZoneSaves.isEmpty { onStatus?(.problem) }
         case .didFetchChanges:
             onStatus?(.upToDate(Date()))
@@ -217,6 +216,17 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         case .restricted: onStatus?(.restricted)
         default: onStatus?(.problem)
         }
+    }
+
+    // Plain functions, since NSLock cannot be held across the suspension points of the async handler.
+    private func setState(_ state: CKSyncEngine.State.Serialization) {
+        lock.lock(); saved.state = state; lock.unlock()
+        persist()
+    }
+
+    private func setZoneSaved(_ value: Bool) {
+        lock.lock(); saved.zoneSaved = value; lock.unlock()
+        persist()
     }
 
     private func persist() {
