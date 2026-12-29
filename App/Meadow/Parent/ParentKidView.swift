@@ -2,7 +2,7 @@ import SwiftUI
 import MeadowEngine
 
 /// One kid's grown-up page: today's state with the miss card and its four actions, the daily plan,
-/// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
+/// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device, and in the family's iCloud when a grown-up turns sync on.
 /// It sits in a tab's navigation stack and pushes the reports and the summary onto it; the plan editor is a sheet.
 struct ParentKidView: View {
     /// Read fresh from the book on every change, so what the plan sheet or another tab changes shows here.
@@ -322,6 +322,7 @@ struct StartingCheckRow: View {
 
 /// The setup: goal (one session a day), deadline, quiet hours, reward. Per mockup 08.
 struct PlanEditorView: View {
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
     @State var profile: ChildProfile
     var onSave: (ParentPlan) -> Void
     var onCancel: () -> Void
@@ -352,7 +353,7 @@ struct PlanEditorView: View {
                     .padding(.horizontal, 16).frame(minHeight: 48)
                     .accessibilityIdentifier("planReward")
             }
-            SettingsGroup(header: "What you will hear", footer: "Both stay on this device.", footerID: "planStaysOnDevice") {
+            SettingsGroup(header: "What you will hear", footer: cloudOn ? "Both are planned on this device. The plan itself syncs through your iCloud." : "Both stay on this device.", footerID: "planStaysOnDevice") {
                 SettingsRow(title: "A quiet note when \(profile.nickname) finishes") {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green).accessibilityHidden(true)
                 }

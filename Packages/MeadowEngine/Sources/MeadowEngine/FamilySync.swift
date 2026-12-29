@@ -31,6 +31,7 @@ public final class FamilyBookKeeper {
     public var sync: FamilySync
     private var ledger: FamilyLedger
     private var waiting: [FamilyRecord] = []
+    private var resendAll = false
     private let ledgerFile: URL
 
     /// The ledger is kept beside the kids file: without it every launch would stamp every record as edited now, and
@@ -42,13 +43,9 @@ public final class FamilyBookKeeper {
         ledger = (try? Data(contentsOf: self.ledgerFile)).flatMap { try? JSONDecoder().decode(FamilyLedger.self, from: $0) } ?? FamilyLedger()
     }
 
-    /// Forgets what earlier syncs carried, for when a family's copy is removed from the cloud: turning sync on again then
-    /// sends everything anew.
-    public func forgetLedger() {
-        ledger = FamilyLedger()
-        waiting = []
-        try? FileManager.default.removeItem(at: ledgerFile)
-    }
+    /// Sends every record again at the next save, with the edit times the ledger kept, for when sync is turned back on:
+    /// the family's copy may be gone or behind, and a record this device never changed must not look like a new edit.
+    public func resendEverything() { resendAll = true }
 
     public func load(reset: Bool = false, seedDemo: Bool = false) -> ProfileBook {
         store.load(reset: reset, seedDemo: seedDemo)
@@ -80,6 +77,11 @@ public final class FamilyBookKeeper {
         for kid in Set(ledger.records.values.map(\.kidId)).subtracting(present).subtracting(ledger.removedKids).sorted() {
             ledger.removedKids.insert(kid)
             outgoing.append(FamilyRecord(id: "tomb/\(kid)", kidId: kid, editedAt: now, body: .tombstone))
+        }
+        if resendAll {
+            let current = book.profiles.filter { !ledger.removedKids.contains($0.id) }.flatMap { FamilyRecords.split($0, previous: ledger.records, now: now) }
+            outgoing = current + ledger.records.values.filter { $0.kind == .tombstone }
+            resendAll = false
         }
         if !outgoing.isEmpty { sync.send(outgoing) }
         for r in outgoing { ledger.records[r.id] = r }

@@ -125,5 +125,5 @@ A reviewer of a Careful change checks these before anything else:
 
 1. Kid safety: no new wording or visual that a child could read as a test, a score, a penalty or a comparison with other kids; no red for wrong; no timers.
 2. Accessibility: 44 pt targets, Dynamic Type at the largest allowed size on an SE-size screen, VoiceOver labels, Reduce Motion.
-3. Offline: nothing reaches the network, adds an SDK or adds a permission prompt; no new data leaves the device.
+3. Offline: nothing reaches the network except iCloud sync, which is off until a grown-up turns it on; no SDK, no permission prompt, no new data leaves the device, and nothing but encrypted kid values goes to iCloud.
 4. Scope: no signing, bundle id or team changes in any change; a build-number bump only in the ship-hygiene or release change.

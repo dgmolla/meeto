@@ -375,11 +375,13 @@ CloudKit sync is built in pieces, each its own change, with its task key:
 2. A prototype on real devices that ships nothing: whether a grown-up's iPhone can hold back a missed-day alert once the kid is done, and whether a child Apple Account can join the family's records (MDW-265).
 3. Same-account sync, behind a grown-up's switch that starts off (MDW-266).
    This is built: `CloudFamilySync` in `App/Meadow/Sync` uses `CKSyncEngine` on iOS 17 and later, one custom zone `MeadowFamily` in the private database, one record per `FamilyRecord`.
-   Only the kind and the kid's random id are plain fields; the rest is one sealed payload in `encryptedValues` (`FamilyWire`).
+   Only the record's kind is a plain field. Each record is named by a SHA-256 of its id, so no skill id, day key or kid id is readable, and the rest is one sealed payload in `encryptedValues` (`FamilyWire`).
+   The store keeps one copy per name, so `FamilyReplica` merges every fetched or conflicting record into this device's copy before it is saved again, and a removed kid's other records are deleted from iCloud, keeping only the tombstone.
+   Sync turns itself off when the Apple Account signs out or changes, so kids are never sent to an account nobody chose.
    The keeper keeps its ledger on disk, so a relaunch does not re-stamp records as new edits.
    Family has a Sync with iCloud switch, a status line and Remove Meadow's copy from iCloud, which deletes the zone and turns sync off.
    First run has This family already uses Meadow, which turns sync on and waits for the kids.
-   The container is `iCloud.com.dgmolla.meadow`; it, its Production schema and the App Store profile with iCloud and push are Dawit's to set up in the developer account.
+   The container is `iCloud.com.dgmolla.meadow`. The container, iCloud and push on the app identifier, a remade Meadow App Store profile and the Production schema deploy are done by the crew in the developer account (`asc`, and Grok Bot for the portal and CloudKit Console), with Dawit giving only a sign-in or code; until they are done, every TestFlight upload after this merge fails.
 4. A family invite for devices on other Apple Accounts (MDW-267).
 5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
 

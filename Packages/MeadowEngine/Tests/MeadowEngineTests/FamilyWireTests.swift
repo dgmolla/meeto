@@ -14,14 +14,13 @@ final class FamilyWireTests: XCTestCase {
         return p
     }
 
-    func testOnlyTheKindAndTheKidsRandomIdAreReadableOutsideTheSealedPayload() throws {
+    func testOnlyTheKindIsReadableOutsideTheSealedPayloadAndNoNameShowsASkillOrADay() throws {
         let p = try kid()
         for r in FamilyRecords.split(p, now: t0) {
             let wire = try FamilyWire(r)
-            XCTAssertEqual(Set(wire.plain.keys), [FamilyWire.kindKey, FamilyWire.kidKey], r.id)
-            XCTAssertEqual(wire.plain[FamilyWire.kidKey], p.id)
+            XCTAssertEqual(Set(wire.plain.keys), [FamilyWire.kindKey], r.id)
             let readable = ([wire.name] + wire.plain.values).joined(separator: " ")
-            XCTAssertFalse(readable.contains("Maya"), "a nickname leaked into \(r.id)")
+            for secret in ["Maya", "count20", Rewards.dayKey(t0), p.id] { XCTAssertFalse(readable.contains(secret), "\(secret) is readable in \(r.id)") }
         }
         let kidRecord = try XCTUnwrap(FamilyRecords.split(p, now: t0).first { $0.kind == .kid })
         XCTAssertTrue(String(decoding: try FamilyWire(kidRecord).sealed, as: UTF8.self).contains("Maya Rose"))
@@ -56,15 +55,131 @@ final class FamilyWireTests: XCTestCase {
         XCTAssertEqual(book.profiles.first?.nickname, "Maya B")
     }
 
-    func testForgettingTheLedgerSendsTheWholeFamilyAgain() throws {
+    func testTurningSyncBackOnDoesNotLetAnOlderNicknameOverwriteAnotherPhonesLaterRename() throws {
         let hub = FamilySyncTests.Hub()
         let a = FamilySyncTests.Device("a", hub: hub), b = FamilySyncTests.Device("b", hub: hub)
+        let maya = try a.book.add(nickname: "Maya", ageGuess: 7).id
+        for _ in 0..<2 { a.save(t0); b.save(t0) }
+        let sync = a.keeper.sync
+        a.keeper.sync = DeviceOnlySync()          // switched off on a
+        try b.edit(maya) { $0.nickname = "Maya B" }
+        b.save(t0.addingTimeInterval(60))
+        a.save(t0.addingTimeInterval(120))
+        a.keeper.sync = sync                      // switched on again an hour later
+        a.keeper.resendEverything()
+        a.save(t0.addingTimeInterval(3600)); b.save(t0.addingTimeInterval(3600)); a.save(t0.addingTimeInterval(3600))
+        XCTAssertEqual(try a.kid(maya).nickname, "Maya B")
+        XCTAssertEqual(try b.kid(maya).nickname, "Maya B")
+    }
+
+    // MARK: A store that keeps one copy per name
+
+    /// iCloud as the engine sees it: one record per name, the last save wins unless the sender merges first.
+    final class OneCopyStore {
+        var copies: [String: (version: Int, record: FamilyRecord)] = [:]
+    }
+
+    /// A phone's side of such a store, built from the same replica the app uses.
+    final class OneCopySync: FamilySync {
+        let mode = FamilySyncMode.family
+        let store: OneCopyStore
+        var replica = FamilyReplica()
+        var seen: [String: Int] = [:]
+        var inbox: [FamilyRecord] = []
+        init(_ store: OneCopyStore) { self.store = store }
+
+        func send(_ records: [FamilyRecord]) {
+            var changes = replica.stage(records)
+            var saves = changes.save
+            while let name = saves.popLast() {
+                if let held = store.copies[name], held.version != seen[name] {
+                    // The store has a version this phone never saw: merge it in, as a conflict answer would, and save the merge.
+                    seen[name] = held.version
+                    let absorbed = replica.absorb(held.record)
+                    if absorbed.kept { inbox.append(held.record) }
+                }
+                guard let record = replica.latest[name] else { continue }
+                let version = (store.copies[name]?.version ?? 0) + 1
+                store.copies[name] = (version, record)
+                seen[name] = version
+            }
+            for name in changes.delete { store.copies[name] = nil; seen[name] = nil }
+            changes = .init()
+        }
+
+        func fetch() -> [FamilyRecord] {
+            for (name, held) in store.copies.sorted(by: { $0.key < $1.key }) where held.version != seen[name] {
+                seen[name] = held.version
+                let absorbed = replica.absorb(held.record)
+                if absorbed.kept { inbox.append(held.record) }
+                if absorbed.changes.save.contains(name), let mine = replica.latest[name] {
+                    store.copies[name] = (held.version + 1, mine); seen[name] = held.version + 1
+                }
+                for gone in absorbed.changes.delete { store.copies[gone] = nil }
+            }
+            defer { inbox = [] }
+            return inbox
+        }
+    }
+
+    func device(_ name: String, store: OneCopyStore) -> (FamilySyncTests.Device, FamilySyncTests.Hub) {
+        let hub = FamilySyncTests.Hub()
+        let d = FamilySyncTests.Device(name, hub: hub)
+        d.keeper.sync = OneCopySync(store)
+        return (d, hub)
+    }
+
+    func testAThirdPhoneJoiningAfterTwoPhonesChangedDifferentThingsAtOnceGetsBothChanges() throws {
+        let store = OneCopyStore()
+        let (a, _) = device("a", store: store), (b, _) = device("b", store: store), (c, _) = device("c", store: store)
+        let maya = try a.book.add(nickname: "Maya", ageGuess: 7).id
+        a.save(t0); b.save(t0); b.save(t0)
+        // Both change the same record before either hears of the other: a's answer times, b's streak. The store keeps one copy.
+        try a.edit(maya) { $0.answerSeconds["count"] = [1.5, 2.5] }
+        try b.edit(maya) { _ = $0.rewards.finishSession(on: t0.addingTimeInterval(60)); $0.streak = 4; $0.lastStreakDay = Rewards.dayKey(t0.addingTimeInterval(60)) }
+        a.save(t0.addingTimeInterval(61)); b.save(t0.addingTimeInterval(62))
+        a.save(t0.addingTimeInterval(63)); b.save(t0.addingTimeInterval(63))
+        c.save(t0.addingTimeInterval(120)); c.save(t0.addingTimeInterval(120))
+        let joined = try c.kid(maya)
+        XCTAssertEqual(joined.answerSeconds["count"], [1.5, 2.5], "a's change reached the third phone")
+        XCTAssertEqual(joined.streak, 4, "b's change reached the third phone")
+        XCTAssertEqual(joined.rewards.finishedDays.count, 1)
+    }
+
+    func testTurningSyncOnAfterTheFamilysCopyWasRemovedSendsEverythingAgain() throws {
+        let store = OneCopyStore()
+        let (a, _) = device("a", store: store)
         _ = try a.book.add(nickname: "Maya", ageGuess: 7)
         a.save(t0)
-        hub.inboxes["b"] = []
-        a.keeper.forgetLedger()
-        a.save(t0.addingTimeInterval(5))
-        XCTAssertFalse((hub.inboxes["b"] ?? []).isEmpty)
-        _ = b
+        let sent = store.copies.count
+        store.copies = [:]          // Remove Meadow's copy from iCloud
+        a.save(t0.addingTimeInterval(60))
+        XCTAssertTrue(store.copies.isEmpty, "nothing changed, so nothing is sent without a resend")
+        a.keeper.resendEverything()
+        a.save(t0.addingTimeInterval(120))
+        XCTAssertEqual(store.copies.count, sent)
+    }
+
+    func testRemovingAKidDeletesTheirOtherRecordsFromTheStoreAndKeepsOnlyTheTombstone() throws {
+        let store = OneCopyStore()
+        let (a, _) = device("a", store: store)
+        let maya = try a.book.add(nickname: "Maya", ageGuess: 7).id
+        a.save(t0)
+        XCTAssertGreaterThan(store.copies.count, 3)
+        try Reminders.removeKid(maya, from: &a.book, notifier: SilentNotifier())
+        a.save(t0.addingTimeInterval(60))
+        XCTAssertEqual(store.copies.values.map(\.record.kind), [.tombstone])
+        let replica = try XCTUnwrap((a.keeper.sync as? OneCopySync)?.replica)
+        XCTAssertEqual(replica.latest.values.map(\.kind), [.tombstone], "nothing of the kid stays on this phone either")
+    }
+
+    func testARecordOfAKidAlreadyRemovedIsNotKeptAndIsDeleted() {
+        var replica = FamilyReplica()
+        _ = replica.stage([FamilyRecord(id: "tomb/k", kidId: "k", editedAt: t0, body: .tombstone)])
+        let late = FamilyRecord(id: "kid/k", kidId: "k", editedAt: t0, body: .kid(.init(nickname: "Maya", ageGuess: 7)))
+        let result = replica.absorb(late)
+        XCTAssertFalse(result.kept)
+        XCTAssertEqual(result.changes.delete, [FamilyWire.name(for: "kid/k")])
+        XCTAssertNil(replica.latest[FamilyWire.name(for: "kid/k")])
     }
 }

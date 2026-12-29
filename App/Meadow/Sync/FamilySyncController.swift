@@ -23,14 +23,20 @@ final class FamilySyncController: ObservableObject {
     /// At launch: resumes sync only if a grown-up turned it on earlier, on a system that can run it.
     func start(keeper: FamilyBookKeeper) {
         self.keeper = keeper
-        guard Self.supported else { status = UserDefaults.standard.bool(forKey: Self.switchKey) ? .needsNewerIOS : .off; return }
+        guard Self.supported else { status = .needsNewerIOS; return }
         if isOn { connect() } else { status = .off }
     }
 
     func set(_ on: Bool) {
         guard Self.supported else { status = .needsNewerIOS; return }
-        if on { UserDefaults.standard.set(true, forKey: Self.switchKey); connect(); onNews() }
-        else { disconnect() }
+        if on {
+            guard cloud == nil else { return }
+            UserDefaults.standard.set(true, forKey: Self.switchKey)
+            connect()
+            // The family's copy may be empty or behind after sync was off, so every record goes again, on its kept edit time.
+            keeper?.resendEverything()
+            onNews()
+        } else { disconnect() }
     }
 
     /// Removes the family's records from iCloud, then turns sync off. Kids stay on this device.
@@ -39,7 +45,7 @@ final class FamilySyncController: ObservableObject {
         removing = true; removeError = nil
         Task {
             do {
-                try await CloudFamilySync.removeCloudCopy()
+                if !LaunchOptions.current.standInSync { try await CloudFamilySync.removeCloudCopy() }
                 disconnect()
             } catch {
                 removeError = "Could not remove Meadow's copy. Check your connection and try again."
@@ -50,7 +56,17 @@ final class FamilySyncController: ObservableObject {
 
     private func connect() {
         guard #available(iOS 17, *), let keeper else { return }
+        #if DEBUG
+        if LaunchOptions.current.standInSync {
+            let sync = StandInSync()
+            cloud = sync
+            keeper.sync = sync
+            status = .upToDate(AppClock.now)
+            return
+        }
+        #endif
         let sync = CloudFamilySync()
+        sync.onAccountLost = { [weak self] in Task { @MainActor in self?.disconnect(); self?.status = .noAccount } }
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }
         sync.onIncoming = { [weak self] in Task { @MainActor in self?.onNews() } }
         sync.onZoneRemoved = { [weak self] in Task { @MainActor in self?.disconnect() } }
@@ -64,7 +80,15 @@ final class FamilySyncController: ObservableObject {
         if #available(iOS 17, *), let sync = cloud as? CloudFamilySync { sync.discardLocalState() }
         cloud = nil
         keeper?.sync = DeviceOnlySync()
-        keeper?.forgetLedger()
         status = .off
     }
 }
+
+#if DEBUG
+/// What `-uitest-familysync` connects to: it reports sync as on and carries nothing anywhere.
+final class StandInSync: FamilySync {
+    let mode = FamilySyncMode.family
+    func send(_ records: [FamilyRecord]) {}
+    func fetch() -> [FamilyRecord] { [] }
+}
+#endif

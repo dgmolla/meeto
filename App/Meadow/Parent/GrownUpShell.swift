@@ -18,7 +18,7 @@ enum GrownUpTab: Hashable, CaseIterable {
 }
 
 /// The grown-up side after the parental gate: four tabs, each its own stack. Detail pages push onto the stack instead of
-/// covering it with a sheet, so Back always returns to where a grown-up came from. Everything is on this device.
+/// covering it with a sheet, so Back always returns to where a grown-up came from. Everything is on this device, and in the family's iCloud when a grown-up turns sync on.
 struct GrownUpShell: View {
     @Binding var book: ProfileBook
     var notifier: LocalNotifier
@@ -134,11 +134,12 @@ struct TodayTab: View {
     var onChange: (ChildProfile) -> Void
     var editPlan: (String) -> Void
     private var graph: SkillGraph? { try? SkillGraph.loadBundled() }
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
 
     var body: some View {
         GrownUpPage(title: "Today", titleID: "todayTitle", leading: nil, trailing: done) {
             if book.profiles.isEmpty {
-                SettingsGroup(header: "Kids on this device") {
+                SettingsGroup(header: cloudOn ? "Kids in your family" : "Kids on this device") {
                     SettingsText(text: "Add a kid in Family to see their day here.", id: "todayEmpty", weight: .medium).foregroundColor(Theme.muted)
                 }
             }

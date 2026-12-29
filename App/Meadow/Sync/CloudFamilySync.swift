@@ -23,8 +23,11 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     private struct Saved: Codable {
         var state: CKSyncEngine.State.Serialization?
-        var latest: [String: FamilyRecord] = [:]
+        /// What this device holds of the family's records, by their CloudKit names.
+        var replica = FamilyReplica()
         var systemFields: [String: Data] = [:]
+        /// True once this device has saved the zone. A zone that is missing after that was removed by another device.
+        var zoneSaved = false
     }
 
     private let lock = NSLock()
@@ -33,6 +36,9 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     private let file: URL
     private let container: CKContainer
     private var engine: CKSyncEngine!
+
+    /// Called when the signed-in Apple Account signed out or changed, so the kids are never sent to an account nobody chose.
+    var onAccountLost: (() -> Void)?
 
     init(folder: URL = URL.applicationSupportDirectory) {
         file = folder.appending(path: "family-cloud.json")
@@ -49,11 +55,9 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     // MARK: FamilySync
 
     func send(_ records: [FamilyRecord]) {
-        lock.lock()
-        for r in records { saved.latest[r.id] = r }
-        lock.unlock()
+        lock.lock(); let changes = saved.replica.stage(records); lock.unlock()
+        apply(changes)
         persist()
-        engine.state.add(pendingRecordZoneChanges: records.map { .saveRecord(CKRecord.ID(recordName: $0.id, zoneID: Self.zoneID)) })
     }
 
     func fetch() -> [FamilyRecord] {
@@ -83,22 +87,26 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         case .accountChange(let change):
             switch change.changeType {
             case .signIn:
+                lock.lock(); saved.zoneSaved = false; lock.unlock()
                 requeueEverything()
                 await reportAccount()
             case .signOut, .switchAccounts:
-                onStatus?(.noAccount)
+                onAccountLost?()
             @unknown default: break
             }
         case .fetchedDatabaseChanges(let changes):
             if changes.deletions.contains(where: { $0.zoneID == Self.zoneID }) { onZoneRemoved?() }
         case .fetchedRecordZoneChanges(let changes):
             var arrived = false
-            for modification in changes.modifications { arrived = ingest(modification.record) || arrived }
+            for modification in changes.modifications { arrived = ingest(modification.record, syncEngine: syncEngine) || arrived }
+            persist()
             if arrived { onIncoming?() }
         case .sentRecordZoneChanges(let sent):
             for record in sent.savedRecords { remember(record) }
             for failure in sent.failedRecordSaves { handleFailedSave(failure, syncEngine: syncEngine) }
+            persist()
         case .sentDatabaseChanges(let sent):
+            if !sent.savedZones.isEmpty { lock.lock(); saved.zoneSaved = true; lock.unlock(); persist() }
             if !sent.failedZoneSaves.isEmpty { onStatus?(.problem) }
         case .didFetchChanges:
             onStatus?(.upToDate(Date()))
@@ -120,7 +128,7 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     private func record(for id: CKRecord.ID) -> CKRecord? {
         lock.lock()
-        let family = saved.latest[id.recordName]
+        let family = saved.replica.latest[id.recordName]
         let fields = saved.systemFields[id.recordName]
         lock.unlock()
         guard let family, let wire = try? FamilyWire(family) else { return nil }
@@ -130,21 +138,37 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         return record
     }
 
-    /// Returns whether it held a record this version understands. A record from a newer build is kept out of the inbox.
-    private func ingest(_ record: CKRecord) -> Bool {
+    /// Merges a record the store holds into this device's copy before anything is saved again: the store keeps one copy
+    /// per name, so saving this device's older copy would overwrite what another device saved. Returns whether the
+    /// record was one this version understands and its kid is not removed.
+    private func ingest(_ record: CKRecord, syncEngine: CKSyncEngine) -> Bool {
         remember(record)
         guard let sealed = record.encryptedValues[FamilyWire.sealedKey] as? Data,
               let family = FamilyWire(name: record.recordID.recordName, plain: [:], sealed: sealed).record() else { return false }
-        lock.lock(); inbox.append(family); lock.unlock()
-        return true
+        lock.lock()
+        let result = saved.replica.absorb(family)
+        if result.kept { inbox.append(family) }
+        lock.unlock()
+        apply(result.changes, on: syncEngine)
+        return result.kept
     }
 
+    private func apply(_ changes: FamilyReplica.Changes, on syncEngine: CKSyncEngine? = nil) {
+        let target = syncEngine ?? engine!
+        func id(_ name: String) -> CKRecord.ID { CKRecord.ID(recordName: name, zoneID: Self.zoneID) }
+        if !changes.save.isEmpty { target.state.add(pendingRecordZoneChanges: changes.save.map { .saveRecord(id($0)) }) }
+        if !changes.delete.isEmpty {
+            lock.lock(); for name in changes.delete { saved.systemFields[name] = nil }; lock.unlock()
+            target.state.add(pendingRecordZoneChanges: changes.delete.map { .deleteRecord(id($0)) })
+        }
+    }
+
+    /// Keeps the record's change tag. The caller saves the file once after the whole event.
     private func remember(_ record: CKRecord) {
         let coder = NSKeyedArchiver(requiringSecureCoding: true)
         record.encodeSystemFields(with: coder)
         coder.finishEncoding()
         lock.lock(); saved.systemFields[record.recordID.recordName] = coder.encodedData; lock.unlock()
-        persist()
     }
 
     private static func record(fromSystemFields data: Data) -> CKRecord? {
@@ -157,12 +181,17 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         let id = failure.record.recordID
         switch failure.error.code {
         case .serverRecordChanged:
-            // Another device saved first: take its words into the merge, and send this device's records again on its tag.
-            if let server = failure.error.serverRecord, ingest(server) { onIncoming?() }
+            // Another device saved first: merge its record in, then save the merge on its change tag.
+            if let server = failure.error.serverRecord, ingest(server, syncEngine: syncEngine) { onIncoming?() }
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
         case .zoneNotFound:
-            syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
-            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+            lock.lock(); let savedBefore = saved.zoneSaved; lock.unlock()
+            if savedBefore {
+                onZoneRemoved?()   // this device had saved the zone, so another device removed it
+            } else {
+                syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
+                syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+            }
         case .unknownItem:
             lock.lock(); saved.systemFields[id.recordName] = nil; lock.unlock()
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
@@ -176,9 +205,9 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     }
 
     private func requeueEverything() {
-        lock.lock(); let ids = Array(saved.latest.keys); lock.unlock()
+        lock.lock(); let names = Array(saved.replica.latest.keys); lock.unlock()
         engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
-        engine.state.add(pendingRecordZoneChanges: ids.map { .saveRecord(CKRecord.ID(recordName: $0, zoneID: Self.zoneID)) })
+        engine.state.add(pendingRecordZoneChanges: names.map { .saveRecord(CKRecord.ID(recordName: $0, zoneID: Self.zoneID)) })
     }
 
     private func reportAccount() async {

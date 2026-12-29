@@ -1,7 +1,7 @@
 import SwiftUI
 import MeadowEngine
 
-/// Kids on this device, then the voice, feedback and privacy notes. Adding a kid happens here; a row opens that kid's page.
+/// Kids on this device (and in the family's iCloud when sync is on), then the iCloud, voice, feedback and privacy notes. Adding a kid happens here; a row opens that kid's page.
 struct FamilyTab: View {
     @Binding var book: ProfileBook
     var done: BarItem
@@ -26,8 +26,9 @@ struct FamilyTab: View {
 
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
-            SettingsGroup(header: "Kids on this device",
-                          footer: "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
+            SettingsGroup(header: cloudOn ? "Kids in your family" : "Kids on this device",
+                          footer: cloudOn ? "Only a nickname and an age guess are kept, on this device and in your iCloud."
+                                          : "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
                           footerID: "kidsFooter") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
                     if index > 0 { RowDivider() }

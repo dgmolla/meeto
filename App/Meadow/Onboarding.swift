@@ -3,7 +3,7 @@ import MeadowEngine
 
 /// First run: Welcome, a grown-up sets up (behind the parental gate), the first kid, "Pass the phone", then placement.
 /// It shows only while the device has no kid, and it hands over to placement with no dead end.
-/// Only a nickname and an age guess are kept, on this device. No accounts, no notification prompt.
+/// Only a nickname and an age guess are kept, on this device (and in the family's iCloud once a grown-up turns sync on). No accounts, no notification prompt.
 struct OnboardingFlow: View {
     /// Saves the first kid. Throws a `ProfileBook.BookError` when the form is not valid.
     var addKid: (_ nickname: String, _ age: Int) throws -> Void
@@ -109,7 +109,7 @@ private struct FirstKidForm: View {
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
                     note("A guess is fine. It only picks where to begin.")
-                    note("Only a nickname and an age are kept, on this device.").padding(.top, 14)
+                    note(family.isOn ? "Only a nickname and an age are kept, on this device and in your iCloud." : "Only a nickname and an age are kept, on this device.").padding(.top, 14)
                     if FamilySyncController.supported { familyLink }
                     if let message { Text(message).roundedFont(16, .semibold).accessibilityIdentifier("formError").padding(.top, 6) }
                 }
