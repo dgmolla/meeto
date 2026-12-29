@@ -27,7 +27,7 @@ final class FamilySyncController: ObservableObject {
     /// Shown where Join was pressed, not under the owner's invite row, which a joining grown-up never sees.
     @Published private(set) var joining = false
     @Published var joinError: String?
-    private static let joinFailed = "Could not join this family. Check your connection and open the invite again."
+    private static let joinFailed = "Check your connection and open the invite again."
     @Published private(set) var removing = false
     @Published var removeError: String?
 
