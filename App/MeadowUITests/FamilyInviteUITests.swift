@@ -35,8 +35,11 @@ final class FamilyInviteUITests: XCTestCase {
     }
 
     func joinTheFamily() {
+        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5))
+        TapTarget.save(app, "invite-gate")
         FirstRun.passGate(app)
         XCTAssertTrue(app.alerts["Join this family?"].waitForExistence(timeout: 5))
+        TapTarget.save(app, "invite-join-alert")
         app.alerts.buttons["Join"].tap()
     }
 
@@ -107,6 +110,7 @@ final class FamilyInviteUITests: XCTestCase {
         launch(invite: true, joinFails: true)
         joinTheFamily()
         XCTAssertTrue(app.alerts["Could not join this family"].waitForExistence(timeout: 5))
+        TapTarget.save(app, "invite-join-failed")
         app.alerts.buttons["OK"].tap()
         openFamily()
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0")
