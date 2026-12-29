@@ -13,7 +13,7 @@ Replace the bracketed parts; keep the wording plain.
 > What it takes: about 10 to 15 minutes a day for your child, for a month, and four short calls with you, about 10 minutes each and 15 for the last.
 > You can stop any time and nothing changes between us.
 >
-> Meadow keeps everything on your phone or iPad, and the app itself sends nothing to us, unless you choose to turn on iCloud sync, which the form explains. Apple shares crash reports with us, and anonymous usage counts if your device allows it. If you test through Apple's TestFlight, Apple also shows us your name, email, device and how often the app was opened. Beyond that we learn only what you choose to tell us.
+> Meadow keeps everything on your phone or iPad unless you choose to turn on iCloud sync, which the form explains, and the app itself sends nothing to us. Apple shares crash reports with us, and anonymous usage counts if your device allows it. If you test through Apple's TestFlight, Apple also shows us your name, email, device and how often the app was opened. Beyond that we learn only what you choose to tell us.
 >
 > If you are up for it, reply and I will send the details and the form.
 
@@ -59,7 +59,7 @@ Best way to reach me: ____________________
 Signature: ____________________
 ```
 
-Return a photo or scan of the signed form to the address above. A family that
+Return a photo or scan of the signed form by replying to the message it came in. A family that
 wants iCloud sync needs this signed form with its sync line ticked and signed.
 A reply that says yes does not cover sync: the sync line is not part of the yes.
 
@@ -70,4 +70,4 @@ Record who said yes and which options they ticked before anything else.
 
 - Invite only families in the United States until a lawyer has read the text for other places.
 - Have a lawyer read the consent text before inviting anyone you do not already know.
-- A child under 13 is covered by children's privacy law (COPPA). Keep both true: the child is never asked a question, and Meadow sends nothing from the device. The one exception is iCloud sync: it sends encrypted data only to the family's own iCloud, and only after the grown-up has signed the form's sync line. Until a lawyer reads the text, sync is for pilot families you invite, never for the App Store build or any other family. See the [pilot security and retention note](pilot-security-and-retention.md).
+- A child under 13 is covered by children's privacy law (COPPA). Keep both true: the child is never asked a question, and Meadow sends nothing from the device. The one exception is iCloud sync: it sends encrypted data only to the family's own iCloud, and only after the grown-up has signed the form's sync line. Until a lawyer's COPPA read, sync is for pilot families you invite, never for the App Store build or any other family. See the [pilot security and retention note](pilot-security-and-retention.md).

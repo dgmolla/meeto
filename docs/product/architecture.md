@@ -352,7 +352,7 @@ The skill map says they should be tuned in the pilot.
 - Practice records queue locally and sync later.
 - Verifiable parental consent comes before any child practice data is collected or synced.
   The method is open for counsel (see [Risks](../risks.md)).
-  Interim, until a lawyer reads the COPPA brief: for pilot families the captain invites, the grown-up's signed consent form, with its sync line signed, is the consent for iCloud sync, a method the COPPA rule lists among its accepted ones (a reading of the rule's text, not legal advice). The switch still starts off. Issue #41 stays Dawit's decision (see [Backend](#backend)).
+  Interim, until a lawyer's COPPA read: for pilot families the captain invites, the grown-up's signed consent form, with its sync line signed, is the consent for iCloud sync, a method the COPPA rule lists among its accepted ones (a reading of the rule's text, not legal advice). The switch still starts off. Issue #41 stays Dawit's decision (see [Backend](#backend)).
 
 ### What needs a server
 
@@ -400,7 +400,7 @@ While CloudKit is the backend:
 - The CloudKit code lives in the app, behind `FamilySync`.
   MeadowEngine never imports CloudKit, so a server can replace CloudKit or run beside it.
 - Meadow adds no account, sign-in or server code of its own.
-- Until a lawyer's COPPA read, a build may reach only pilot families the captain invites, and only once a parent has signed the consent form's sync line (see [invite and consent](../validation/invite-and-consent.md) and [pilot security and retention](../validation/pilot-security-and-retention.md)). The App Store build and every other family wait for that read.
+- Until a lawyer's COPPA read, a build may reach only pilot families the captain invites, and only once a parent has signed the consent form's sync line (see [invite and consent](../validation/invite-and-consent.md) and [pilot security and retention](../validation/pilot-security-and-retention.md)). The App Store build and every other family wait for that read. A build that carries the family invite (MDW-267) or grown-up alerts (MDW-268) waits for that read for every family, pilot families included.
   Section 6 puts verifiable parental consent before any sync; the signed form is the interim consent for the pilot. Whether that holds for sync to a family's own iCloud, which Meadow cannot read, is Dawit's decision (#41) after that read.
 
 #### When to build a Meadow server

@@ -5,11 +5,11 @@ It is not legal advice. The App Store build and every other family wait for a la
 
 ## What sync keeps, and where
 
-- Sync is off until a grown-up turns it on in Family, behind the parental gate.
+- Sync is off until a grown-up turns it on, behind the parental gate: in Family, or through This family already uses Meadow on the first-run form.
 - With it on, a child's nickname, age guess, progress and plan (with any reward the grown-up writes) are saved encrypted in the family's own iCloud, in the private database of the Apple Account signed in on the device.
-- Each record is sealed on the device before it goes. Apple's keys stay in the account holder's iCloud Keychain, and Meadow has no key of its own.
+- Each record is sealed on the device before it goes. The keys that seal it stay in the account holder's iCloud Keychain, and Meadow has no key of its own.
 - Meadow runs no server, has no account of its own, and cannot read what is stored there.
-- Apple can see each record's kind and metadata, such as when it changed and its size. It never sees the nickname in readable form.
+- Apple can see each record's kind and metadata, such as when it changed and its size. It never sees any child value in readable form.
 
 ## What Meadow and the team keep
 
@@ -37,5 +37,6 @@ Signed forms and the study sheet never go into this repository, a public place.
 ## Limits
 
 - Sync needs iOS 17 or later. On an Apple Account change or sign-out, sync turns itself off.
+- A build that carries the family invite (MDW-267) or grown-up alerts (MDW-268) waits for a lawyer's COPPA read for every family, pilot families included.
 - Apple's iCloud backups may include Meadow's data under the family's own settings. Meadow does not control that.
 - The App Store build with sync waits for a lawyer's read, and so does any family outside this pilot. Issue #41 (verifiable parental consent) stays the captain's decision.

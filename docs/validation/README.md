@@ -9,7 +9,7 @@ It replaces the pre-launch validation table in [Validation and go-to-market](../
 
 ## The rules this playbook keeps
 
-- Meadow sends nothing off the device.
+- Meadow sends nothing off the device, except iCloud sync: it sends encrypted data only to the family's own iCloud, and only for a pilot family that has signed the sync line ([pilot note](pilot-security-and-retention.md)).
   Every signal below comes from Apple's own reports, from what a family chooses to tell us, or from a call.
   Do not add an analytics SDK to run this playbook.
 - A grown-up consents for every child, in writing, before anything is asked of the child.
