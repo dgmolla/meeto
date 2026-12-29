@@ -2,7 +2,7 @@ import SwiftUI
 import MeadowEngine
 
 /// One kid's grown-up page: today's state with the miss card and its four actions, the daily plan,
-/// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device.
+/// the placement summary and a rest day. Reached only through the parental gate. Everything is on this device, and in the family's iCloud when a grown-up turns sync on.
 /// It sits in a tab's navigation stack and pushes the reports and the summary onto it; the plan editor is a sheet.
 struct ParentKidView: View {
     /// Read fresh from the book on every change, so what the plan sheet or another tab changes shows here.
@@ -16,6 +16,8 @@ struct ParentKidView: View {
 
     @State private var confirmRemove = false
     private var now: Date { AppClock.now }
+
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
 
     var body: some View {
         GrownUpPage(title: profile.nickname, titleID: "kidPageTitle",
@@ -35,7 +37,8 @@ struct ParentKidView: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { onRemove(profile) }
         } message: {
-            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+            Text(cloudOn ? "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
+                         : "Their progress and streak on this device will be deleted. This cannot be undone.")
         }
     }
 
@@ -284,8 +287,11 @@ struct KidReportsGroup: View {
     var push: (GrownUpRoute) -> Void
     private var now: Date { AppClock.now }
 
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
+
     var body: some View {
-        SettingsGroup(header: "Reports", footer: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", footerID: "onDeviceOnly") {
+        SettingsGroup(header: "Reports", footer: cloudOn ? "No Meadow account. Your kids' records are also kept in your own iCloud. Only what a grown-up chooses to share goes anywhere else."
+                                                         : "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", footerID: "onDeviceOnly") {
             if WeeklyReport.isReportDay(now) {
                 SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
                 RowDivider()
@@ -316,6 +322,7 @@ struct StartingCheckRow: View {
 
 /// The setup: goal (one session a day), deadline, quiet hours, reward. Per mockup 08.
 struct PlanEditorView: View {
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
     @State var profile: ChildProfile
     var onSave: (ParentPlan) -> Void
     var onCancel: () -> Void
@@ -346,7 +353,7 @@ struct PlanEditorView: View {
                     .padding(.horizontal, 16).frame(minHeight: 48)
                     .accessibilityIdentifier("planReward")
             }
-            SettingsGroup(header: "What you will hear", footer: "Both stay on this device.", footerID: "planStaysOnDevice") {
+            SettingsGroup(header: "What you will hear", footer: cloudOn ? "Both are planned on this device. The plan itself syncs through your iCloud." : "Both stay on this device.", footerID: "planStaysOnDevice") {
                 SettingsRow(title: "A quiet note when \(profile.nickname) finishes") {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(Theme.green).accessibilityHidden(true)
                 }

@@ -166,19 +166,19 @@ Answer from Apple's own view of what the app does, and nothing more.
 
 | Question in App Store Connect | Answer | Where it comes from |
 | --- | --- | --- |
-| Do you or your third-party partners collect data from this app? | No. The label reads "Data Not Collected". | Meadow sends no data off the device. `NSPrivacyCollectedDataTypes` in `App/Meadow/PrivacyInfo.xcprivacy` is empty. |
+| Do you or your third-party partners collect data from this app? | No. The label reads "Data Not Collected". | Meadow runs no server and receives nothing. With iCloud sync on (a grown-up's switch, off by default), kid data is saved encrypted in the grown-up's own iCloud, which Meadow cannot read. `NSPrivacyCollectedDataTypes` in `App/Meadow/PrivacyInfo.xcprivacy` is empty. |
 | Tracking | No. | `NSPrivacyTracking` is false and there are no tracking domains. |
 | Third-party SDKs | None. | The app has no package dependencies beyond `MeadowEngine`, which is in this repository. |
 | Required-reason APIs | UserDefaults, reason CA92.1 (the app's own saved settings). | Declared in the privacy manifest. |
-| Permission prompts | One: notifications. | Local reminders only. No camera, microphone, location, contacts or photos. |
+| Permission prompts | One: notifications. | Local reminders only. iCloud sync adds no prompt. No camera, microphone, location, contacts or photos. |
 
-Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
+Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage, or in the grown-up's own iCloud when they turn sync on: every value is encrypted there and only that Apple Account's devices can read it. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
 
 Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The two share buttons are behind the grown-up question.
 
 Apple's own crash and usage reports come from Apple's systems, not from Meadow, and need no answer in the label.
 
-If a later version adds anything that leaves the device, this table and `site/privacy.html` change in the same pull request, before the build ships.
+The lawyer's COPPA read is still pending, and it can overturn the "Data Not Collected" answer for sync. No build that reaches families carries sync before it. If a later version adds anything that leaves the device, this table and `site/privacy.html` change in the same pull request, before the build ships.
 
 ## Screenshots plan
 

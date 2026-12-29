@@ -5,6 +5,10 @@ import MeadowEngine
 struct LaunchOptions {
     var resetProfile = false
     var silent = false
+    /// `-uitest-familysync`: the iCloud switch drives a stand-in that talks to nothing, since a simulator has no iCloud account (UI tests only).
+    var standInSync = false
+    /// `-uitest-accountlost`: with the stand-in on, the stand-in reports the Apple Account gone a moment after it connects, as CloudKit does on sign-out.
+    var standInAccountLost = false
     var seed: UInt64?
     /// `-uitest-noprofiles`: a reset that leaves no profiles, to test adding the first kid.
     var noProfiles = false
@@ -75,6 +79,8 @@ struct LaunchOptions {
         var o = LaunchOptions()
         o.resetProfile = args.contains("-uitest-reset")
         o.silent = args.contains("-uitest-silent")
+        o.standInSync = args.contains("-uitest-familysync")
+        o.standInAccountLost = args.contains("-uitest-accountlost")
         if let i = args.firstIndex(of: "-uitest-walkrate"), args.indices.contains(i + 1), let rate = Double(args[i + 1]), rate > 0 { o.walkRate = rate }
         else if o.silent { o.walkRate = 40 }
         o.noProfiles = args.contains("-uitest-noprofiles")

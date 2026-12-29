@@ -3,12 +3,14 @@ import MeadowEngine
 
 /// First run: Welcome, a grown-up sets up (behind the parental gate), the first kid, "Pass the phone", then placement.
 /// It shows only while the device has no kid, and it hands over to placement with no dead end.
-/// Only a nickname and an age guess are kept, on this device. No accounts, no notification prompt.
+/// Only a nickname and an age guess are kept, on this device (and in the family's iCloud once a grown-up turns sync on). No accounts, no notification prompt.
 struct OnboardingFlow: View {
     /// Saves the first kid. Throws a `ProfileBook.BookError` when the form is not valid.
     var addKid: (_ nickname: String, _ age: Int) throws -> Void
     /// The kid is ready: start "Let's see where you are".
     var begin: () -> Void
+    /// A grown-up says this family already uses Meadow on another device: turn on iCloud sync and wait for the kids.
+    var useFamily: () -> Void = {}
 
     enum Step: Equatable { case welcome, gate, form, handoff(String) }
     @State private var step: Step = .welcome
@@ -25,7 +27,7 @@ struct OnboardingFlow: View {
                 FirstKidForm(onSave: { name, age in
                     try addKid(name, age)
                     step = .handoff(BookNickname.clean(name))
-                }, onBack: { step = .welcome })
+                }, onBack: { step = .welcome }, useFamily: useFamily)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             case .handoff(let name):
                 HandoffStep(name: name, ready: begin)
@@ -58,6 +60,8 @@ private struct WelcomeStep: View {
 private struct FirstKidForm: View {
     var onSave: (String, Int) throws -> Void
     var onBack: () -> Void
+    var useFamily: () -> Void
+    @EnvironmentObject private var family: FamilySyncController
     @State private var nickname = ""
     @State private var age = 7
     @State private var message: String?
@@ -105,7 +109,8 @@ private struct FirstKidForm: View {
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white))
                     note("A guess is fine. It only picks where to begin.")
-                    note("Only a nickname and an age are kept, on this device.").padding(.top, 14)
+                    note(family.isOn ? "Only a nickname and an age are kept, on this device and in your iCloud." : "Only a nickname and an age are kept, on this device.").padding(.top, 14)
+                    if FamilySyncController.supported { familyLink }
                     if let message { Text(message).roundedFont(16, .semibold).accessibilityIdentifier("formError").padding(.top, 6) }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 20)
@@ -122,6 +127,19 @@ private struct FirstKidForm: View {
         .foregroundColor(Theme.ink)
         .readableWidth()
         .background(Theme.cream.ignoresSafeArea())
+    }
+
+    /// For a grown-up who set Meadow up on another device with the same Apple Account: iCloud brings the kids here.
+    private var familyLink: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { focused = false; useFamily() } label: {
+                Text("This family already uses Meadow").roundedFont(17, .semibold).foregroundColor(Theme.greenEdge)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("familyAlreadyUses")
+            if family.isOn { note(family.status.line).accessibilityIdentifier("familyAlreadyUsesStatus") }
+        }
+        .padding(.top, 8)
     }
 
     private var backButton: some View {
