@@ -41,7 +41,12 @@ final class FamilySyncSwitchUITests: XCTestCase {
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
         XCTAssertEqual(toggle.value as? String, "0", "sync starts off")
-        XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Off. Kids stay on this device only.")
+        // On iOS 16 the switch stays off and the line says why; the iOS 17 line would claim a choice the phone cannot make.
+        if #available(iOS 17, *) {
+            XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Off. Kids stay on this device only.")
+        } else {
+            XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Needs iOS 17 or later. Kids stay on this device only.")
+        }
         XCTAssertFalse(app.buttons["icloudRemove"].exists, "there is no iCloud copy to remove while sync is off")
     }
 
