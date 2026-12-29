@@ -172,7 +172,7 @@ Answer from Apple's own view of what the app does, and nothing more.
 | Required-reason APIs | UserDefaults, reason CA92.1 (the app's own saved settings). | Declared in the privacy manifest. |
 | Permission prompts | One: notifications. | Local reminders only. iCloud sync adds no prompt. No camera, microphone, location, contacts or photos. |
 
-Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage, or in the grown-up's own iCloud when they turn sync on: every value is encrypted there and only that Apple Account's devices can read it. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
+Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage, or in the grown-up's own iCloud when they turn sync on: every value is encrypted there and only that Apple Account's devices, and the Apple Accounts of grown-ups it invites through Apple's share sheet, can read it. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
 
 Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The two share buttons are behind the grown-up question.
 

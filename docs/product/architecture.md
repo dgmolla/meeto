@@ -383,6 +383,13 @@ CloudKit sync is built in pieces, each its own change, with its task key:
    First run has This family already uses Meadow, which turns sync on and waits for the kids.
    The container is `iCloud.com.dgmolla.meadow`. The container, iCloud and push on the app identifier, a remade App Store profile and the Production schema are set up in the Apple developer account before the first upload that carries sync (MDW-323); until then every TestFlight upload after this merge fails.
 4. A family invite for devices on other Apple Accounts (MDW-267).
+   This is built: the owner's family zone gets one zone-wide `CKShare` (`CloudFamilySync.familyShare`) with no public access, shown in Apple's share sheet from Invite a grown-up on Family.
+   A grown-up who opens the invite passes the gate and says yes; then `CloudFamilySync(joining:)` syncs the owner's zone through the shared database, never saves the zone, and keeps its own state file.
+   Kids on the joining device are sent to the family on joining and the family's kids come back, by the same merge rules as same-account sync.
+   Leave this family deletes the zone from that device's shared database and turns sync off; the kids stay on the device.
+   Stop sharing, in Apple's share sheet, or the owner's Remove Meadow's copy from iCloud deletes the zone for a joined device, which then turns sync off and keeps its kids.
+   `CKSharingSupported` is set in `App/Meadow-Info.plist` and a scene delegate hands the invite to the app.
+   A real two-account run, a child account joining and a participant's writes through `CKSyncEngine` are not proven yet: only a stand-in carries the screens in tests.
 5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
 
 Apple's sync engine needs iOS 17, so Meadow keeps iOS 16 as its lowest version and syncs only on iOS 17 and later.

@@ -3,6 +3,7 @@ import MeadowEngine
 
 @main
 struct MeadowApp: App {
+    @UIApplicationDelegateAdaptor(MeadowAppDelegate.self) private var appDelegate
     var body: some Scene {
         WindowGroup {
             #if DEBUG
@@ -34,6 +35,10 @@ struct RootView: View {
     private static let silentNotifier = SilentNotifier()
 
     enum Screen { case home, gateForManage, manage }
+    /// An invite waits for a grown-up: first the gate, then a plain yes or no.
+    enum InviteStage { case none, gate, confirm }
+    @State private var inviteStage = InviteStage.none
+    private var invitePending: Bool { family.invite != nil && session == nil && placement == nil }
 
     var body: some View {
         ZStack {
@@ -78,8 +83,30 @@ struct RootView: View {
         #if DEBUG
         .overlay(alignment: .topLeading) { ArrivalMarker() }
         #endif
+        .overlay {
+            if inviteStage == .gate && invitePending {
+                ParentalGate(title: "A grown-up joins", onPass: { inviteStage = .confirm }, onCancel: { inviteStage = .none; family.invite = nil })
+                    .background(Theme.cream.ignoresSafeArea())
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            }
+        }
+        .alert(FamilySyncController.supported ? "Join this family?" : "Needs iOS 17 or later",
+               isPresented: Binding(get: { inviteStage == .confirm && invitePending }, set: { if !$0 { inviteStage = .none } })) {
+            if FamilySyncController.supported {
+                Button("Not now", role: .cancel) { family.invite = nil }
+                Button("Join") { family.acceptInvite() }
+            } else {
+                Button("OK", role: .cancel) { family.invite = nil }
+            }
+        } message: {
+            Text(FamilySyncController.supported
+                 ? "The kids on this device join this family, and the family's kids come here. Everyone in the family sees them. Your kids stay on this device if you leave."
+                 : "This device can keep kids on it only. Joining a family works on iOS 17 or later.")
+        }
+        .onChange(of: family.invite == nil) { gone in if !gone, inviteStage == .none { inviteStage = .gate } }
         .environmentObject(family)
         .onAppear {
+            InviteInbox.shared.handler = { family.receive($0) }
             Speaker.shared.enabled = !options.silent
             Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
             // A reset launch starts from the default Sounds setting, not one an earlier run left on the device. A launch-argument value stays.
@@ -89,6 +116,9 @@ struct RootView: View {
             // News from other devices waits while a session or check is open: the kid's own save merges it right after.
             family.onNews = { if session == nil, placement == nil { keeper.refresh(&book, notifier: notifier, now: AppClock.now) } }
             family.start(keeper: keeper)
+            #if DEBUG
+            if options.standInInvite { family.invite = FamilySyncController.Invite(metadata: nil) }
+            #endif
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {
                 try? book.add(nickname: "Leo", ageGuess: 6)

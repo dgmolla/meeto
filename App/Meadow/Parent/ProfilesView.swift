@@ -16,6 +16,7 @@ struct FamilyTab: View {
     @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
     @EnvironmentObject private var family: FamilySyncController
     @State private var confirmingCloudRemoval = false
+    @State private var confirmingLeave = false
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -50,7 +51,8 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "iCloud", footer: "Keeps your kids' nicknames and progress in your own iCloud so your family's devices on this Apple Account match. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
+            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames and progress are kept in their iCloud for everyone in the family. Meadow has no server and cannot read them."
+                                         : "Keeps your kids' nicknames and progress in your own iCloud so your family's devices match, and in the iCloud of any grown-up you invite. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
                 Toggle(isOn: Binding(get: { family.isOn }, set: { family.set($0) })) {
                     Text("Sync with iCloud").roundedFont(17, .semibold)
                 }
@@ -60,7 +62,14 @@ struct FamilyTab: View {
                 .accessibilityIdentifier("icloudSwitch")
                 RowDivider()
                 SettingsText(text: family.status.line, id: "icloudStatus", weight: .medium).foregroundColor(Theme.muted)
-                if cloudOn {
+                if cloudOn && family.joined {
+                    RowDivider()
+                    SettingsRow(title: family.leaving ? "Leaving…" : "Leave this family…", titleColor: .red, id: "familyLeave") { confirmingLeave = true }
+                    if let error = family.removeError { SettingsText(text: error, id: "familyLeaveError", weight: .medium).foregroundColor(Theme.muted) }
+                } else if cloudOn {
+                    RowDivider()
+                    SettingsRow(title: family.preparingInvite ? "Getting the invite ready…" : "Invite a grown-up…", subtitle: "They need an iPhone or iPad with iOS 17 or later.", chevron: true, id: "familyInvite") { family.prepareInvite() }
+                    if let error = family.inviteError { SettingsText(text: error, id: "familyInviteError", weight: .medium).foregroundColor(Theme.muted) }
                     RowDivider()
                     SettingsRow(title: family.removing ? "Removing…" : "Remove Meadow's copy from iCloud…", titleColor: .red, id: "icloudRemove") { confirmingCloudRemoval = true }
                     if let error = family.removeError { SettingsText(text: error, id: "icloudRemoveError", weight: .medium).foregroundColor(Theme.muted) }
@@ -104,7 +113,7 @@ struct FamilyTab: View {
             }
             SettingsGroup(header: "Privacy") {
                 if cloudOn {
-                    SettingsRow(title: "On this device and in your iCloud", subtitle: "No Meadow account. Your kids' records are kept in your own iCloud, which Meadow cannot read. Only what a grown-up chooses to share goes anywhere else.", id: "privacyNote")
+                    SettingsRow(title: family.joined ? "On this device and in your family's iCloud" : "On this device and in your iCloud", subtitle: "No Meadow account. Your kids' records are kept in iCloud, in the family's own space, which Meadow cannot read. Only the grown-ups you invite can reach them.", id: "privacyNote")
                 } else {
                     SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
                 }
@@ -117,11 +126,20 @@ struct FamilyTab: View {
             Text(cloudOn ? "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
                          : "Their progress and streak on this device will be deleted. This cannot be undone.")
         }
+        .alert("Leave this family?", isPresented: $confirmingLeave) {
+            Button("Cancel", role: .cancel) {}
+            Button("Leave", role: .destructive) { family.leaveFamily() }
+        } message: {
+            Text("Sync turns off. Your kids stay on this device and stop matching the family's other devices.")
+        }
+        .sheet(item: $family.sharePrompt) { prompt in
+            FamilyShareSheet(prompt: prompt) { family.sharePrompt = nil }
+        }
         .alert("Remove Meadow's copy from iCloud?", isPresented: $confirmingCloudRemoval) {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { family.removeCloudCopy() }
         } message: {
-            Text("Sync turns off. Your kids stay on this device, and other devices keep what they have but stop matching.")
+            Text("Sync turns off for everyone you invited too. Your kids stay on this device, and other devices keep what they have but stop matching.")
         }
     }
 

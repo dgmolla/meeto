@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import MeadowEngine
 import SwiftUI
@@ -9,11 +10,26 @@ final class FamilySyncController: ObservableObject {
     static let switchKey = "meadow.familySync.on"
     static var supported: Bool { if #available(iOS 17, *) { return true } else { return false } }
 
+    /// Where a joined family's zone lives: the owner's name and the zone's name, kept so a relaunch reconnects to it.
+    static let joinedOwnerKey = "meadow.familySync.joinedOwner"
+    static let joinedZoneKey = "meadow.familySync.joinedZone"
+
+    /// An invite this device opened and a grown-up has not yet answered.
+    struct Invite { var metadata: CKShare.Metadata? }
+
     @Published private(set) var status: FamilySyncStatus = .off
+    @Published var invite: Invite?
+    /// What the share sheet is shown for: the family's share and its container, ready once the owner asks to invite.
+    @Published var sharePrompt: SharePrompt?
+    @Published private(set) var preparingInvite = false
+    @Published var inviteError: String?
+    @Published private(set) var leaving = false
     @Published private(set) var removing = false
     @Published var removeError: String?
 
     var isOn: Bool { UserDefaults.standard.bool(forKey: Self.switchKey) && Self.supported }
+    /// True while this device reads another Apple Account's family instead of its own.
+    @Published private(set) var joined = false
 
     private var keeper: FamilyBookKeeper?
     private var cloud: AnyObject?
@@ -24,7 +40,77 @@ final class FamilySyncController: ObservableObject {
     func start(keeper: FamilyBookKeeper) {
         self.keeper = keeper
         guard Self.supported else { status = .needsNewerIOS; return }
+        joined = isOn && UserDefaults.standard.string(forKey: Self.joinedZoneKey) != nil
         if isOn { connect() } else { status = .off }
+    }
+
+    struct SharePrompt: Identifiable { let id = UUID(); let share: CKShare; let container: CKContainer }
+
+    /// A grown-up opened an invite link. Nothing happens until they pass the gate and say yes (`acceptInvite`).
+    func receive(_ metadata: CKShare.Metadata) { invite = Invite(metadata: metadata) }
+
+    /// Joins the family the invite names. Kids on this device stay and are sent to the family, which sends its kids back.
+    func acceptInvite() {
+        guard Self.supported, let pending = invite else { invite = nil; return }
+        invite = nil
+        guard #available(iOS 17, *) else { return }
+        inviteError = nil
+        #if DEBUG
+        if LaunchOptions.current.standInSync, pending.metadata == nil {
+            join(zone: CKRecordZone.ID(zoneName: "MeadowFamily", ownerName: "stand-in-owner"))
+            return
+        }
+        #endif
+        guard let metadata = pending.metadata else { return }
+        Task {
+            do {
+                try await CloudFamilySync.accept(metadata)
+                join(zone: metadata.share.recordID.zoneID)
+            } catch {
+                inviteError = "Could not join this family. Check your connection and open the invite again."
+            }
+        }
+    }
+
+    private func join(zone: CKRecordZone.ID) {
+        if cloud != nil { disconnect() }
+        UserDefaults.standard.set(zone.ownerName, forKey: Self.joinedOwnerKey)
+        UserDefaults.standard.set(zone.zoneName, forKey: Self.joinedZoneKey)
+        UserDefaults.standard.set(true, forKey: Self.switchKey)
+        joined = true
+        connect()
+        keeper?.resendEverything()
+        onNews()
+    }
+
+    /// Makes the family's share and hands it to Apple's share sheet, where the owner picks who to invite and can stop sharing.
+    func prepareInvite() {
+        guard #available(iOS 17, *), isOn, !joined else { return }
+        preparingInvite = true; inviteError = nil
+        Task {
+            do {
+                let (share, container) = try await CloudFamilySync.familyShare()
+                sharePrompt = SharePrompt(share: share, container: container)
+            } catch {
+                inviteError = "Could not prepare the invite. Check your connection and try again."
+            }
+            preparingInvite = false
+        }
+    }
+
+    /// Leaves another Apple Account's family. Kids stay on this device and stop matching the family's other devices.
+    func leaveFamily() {
+        guard #available(iOS 17, *) else { return }
+        leaving = true; removeError = nil
+        Task {
+            do {
+                if let sync = cloud as? CloudFamilySync { try await sync.leave() }
+                disconnect()
+            } catch {
+                removeError = "Could not leave this family. Check your connection and try again."
+            }
+            leaving = false
+        }
     }
 
     func set(_ on: Bool) {
@@ -68,7 +154,11 @@ final class FamilySyncController: ObservableObject {
             return
         }
         #endif
-        let sync = CloudFamilySync()
+        let defaults = UserDefaults.standard
+        let joinedZone = defaults.string(forKey: Self.joinedZoneKey).flatMap { zone in
+            defaults.string(forKey: Self.joinedOwnerKey).map { CKRecordZone.ID(zoneName: zone, ownerName: $0) }
+        }
+        let sync = CloudFamilySync(joining: joinedZone)
         sync.onAccountLost = { [weak self] in Task { @MainActor in self?.accountLost() } }
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }
         sync.onIncoming = { [weak self] in Task { @MainActor in self?.onNews() } }
@@ -86,6 +176,9 @@ final class FamilySyncController: ObservableObject {
 
     private func disconnect() {
         UserDefaults.standard.set(false, forKey: Self.switchKey)
+        UserDefaults.standard.removeObject(forKey: Self.joinedOwnerKey)
+        UserDefaults.standard.removeObject(forKey: Self.joinedZoneKey)
+        joined = false
         if #available(iOS 17, *), let sync = cloud as? CloudFamilySync { sync.discardLocalState() }
         cloud = nil
         keeper?.sync = DeviceOnlySync()
