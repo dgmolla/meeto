@@ -24,6 +24,10 @@ final class FamilySyncController: ObservableObject {
     @Published private(set) var preparingInvite = false
     @Published var inviteError: String?
     @Published private(set) var leaving = false
+    /// Shown where Join was pressed, not under the owner's invite row, which a joining grown-up never sees.
+    @Published private(set) var joining = false
+    @Published var joinError: String?
+    private static let joinFailed = "Could not join this family. Check your connection and open the invite again."
     @Published private(set) var removing = false
     @Published var removeError: String?
 
@@ -40,40 +44,48 @@ final class FamilySyncController: ObservableObject {
     func start(keeper: FamilyBookKeeper) {
         self.keeper = keeper
         guard Self.supported else { status = .needsNewerIOS; return }
-        joined = isOn && UserDefaults.standard.string(forKey: Self.joinedZoneKey) != nil
+        joined = UserDefaults.standard.string(forKey: Self.joinedZoneKey) != nil
         if isOn { connect() } else { status = .off }
     }
 
     struct SharePrompt: Identifiable { let id = UUID(); let share: CKShare; let container: CKContainer }
 
     /// A grown-up opened an invite link. Nothing happens until they pass the gate and say yes (`acceptInvite`).
-    func receive(_ metadata: CKShare.Metadata) { invite = Invite(metadata: metadata) }
+    /// An invite to this Apple Account's own family (the owner tapped the link they sent) is dropped: joining it would swap the
+    /// working sync for a participant's that never sees the owner's own zone.
+    func receive(_ metadata: CKShare.Metadata) {
+        guard metadata.participantRole != .owner else { return }
+        invite = Invite(metadata: metadata)
+    }
 
     /// Joins the family the invite names. Kids on this device stay and are sent to the family, which sends its kids back.
     func acceptInvite() {
         guard Self.supported, let pending = invite else { invite = nil; return }
         invite = nil
         guard #available(iOS 17, *) else { return }
-        inviteError = nil
+        joinError = nil
         #if DEBUG
         if LaunchOptions.current.standInSync, pending.metadata == nil {
+            if LaunchOptions.current.standInJoinFails { joinError = Self.joinFailed; return }
             join(zone: CKRecordZone.ID(zoneName: "MeadowFamily", ownerName: "stand-in-owner"))
             return
         }
         #endif
         guard let metadata = pending.metadata else { return }
+        joining = true
         Task {
             do {
                 try await CloudFamilySync.accept(metadata)
                 join(zone: metadata.share.recordID.zoneID)
             } catch {
-                inviteError = "Could not join this family. Check your connection and open the invite again."
+                joinError = Self.joinFailed
             }
+            joining = false
         }
     }
 
     private func join(zone: CKRecordZone.ID) {
-        if cloud != nil { disconnect() }
+        if cloud != nil { disconnect(forgetFamily: true) }
         UserDefaults.standard.set(zone.ownerName, forKey: Self.joinedOwnerKey)
         UserDefaults.standard.set(zone.zoneName, forKey: Self.joinedZoneKey)
         UserDefaults.standard.set(true, forKey: Self.switchKey)
@@ -85,7 +97,7 @@ final class FamilySyncController: ObservableObject {
 
     /// Makes the family's share and hands it to Apple's share sheet, where the owner picks who to invite and can stop sharing.
     func prepareInvite() {
-        guard #available(iOS 17, *), isOn, !joined else { return }
+        guard #available(iOS 17, *), isOn, !joined, !preparingInvite else { return }
         preparingInvite = true; inviteError = nil
         Task {
             do {
@@ -105,7 +117,7 @@ final class FamilySyncController: ObservableObject {
         Task {
             do {
                 if let sync = cloud as? CloudFamilySync { try await sync.leave() }
-                disconnect()
+                disconnect(forgetFamily: true)
             } catch {
                 removeError = "Could not leave this family. Check your connection and try again."
             }
@@ -122,7 +134,7 @@ final class FamilySyncController: ObservableObject {
             // The family's copy may be empty or behind after sync was off, so every record goes again, on its kept edit time.
             keeper?.resendEverything()
             onNews()
-        } else { disconnect() }
+        } else { disconnect(forgetFamily: false) }
     }
 
     /// Removes the family's records from iCloud, then turns sync off. Kids stay on this device.
@@ -132,7 +144,7 @@ final class FamilySyncController: ObservableObject {
         Task {
             do {
                 if !LaunchOptions.current.standInSync { try await CloudFamilySync.removeCloudCopy() }
-                disconnect()
+                disconnect(forgetFamily: true)
             } catch {
                 removeError = "Could not remove Meadow's copy. Check your connection and try again."
             }
@@ -162,7 +174,7 @@ final class FamilySyncController: ObservableObject {
         sync.onAccountLost = { [weak self] in Task { @MainActor in self?.accountLost() } }
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }
         sync.onIncoming = { [weak self] in Task { @MainActor in self?.onNews() } }
-        sync.onZoneRemoved = { [weak self] in Task { @MainActor in self?.disconnect() } }
+        sync.onZoneRemoved = { [weak self] in Task { @MainActor in self?.disconnect(forgetFamily: true) } }
         cloud = sync
         keeper.sync = sync
         status = .starting
@@ -170,15 +182,19 @@ final class FamilySyncController: ObservableObject {
 
     /// The Apple Account signed out or switched: the family's copy belongs to the other account, so sync turns itself off.
     private func accountLost() {
-        disconnect()
+        disconnect(forgetFamily: true)
         status = .noAccount
     }
 
-    private func disconnect() {
+    /// Turning the switch off keeps the joined family, so turning it on again rejoins it instead of starting a new zone of this
+    /// grown-up's own; leaving, the family's zone going, or the Apple Account going forgets it.
+    private func disconnect(forgetFamily: Bool) {
         UserDefaults.standard.set(false, forKey: Self.switchKey)
-        UserDefaults.standard.removeObject(forKey: Self.joinedOwnerKey)
-        UserDefaults.standard.removeObject(forKey: Self.joinedZoneKey)
-        joined = false
+        if forgetFamily {
+            UserDefaults.standard.removeObject(forKey: Self.joinedOwnerKey)
+            UserDefaults.standard.removeObject(forKey: Self.joinedZoneKey)
+            joined = false
+        }
         if #available(iOS 17, *), let sync = cloud as? CloudFamilySync { sync.discardLocalState() }
         cloud = nil
         keeper?.sync = DeviceOnlySync()

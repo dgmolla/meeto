@@ -7,11 +7,11 @@ import XCTest
 final class FamilyInviteUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(invite: Bool, sync: Bool = true) {
+    func launch(invite: Bool, sync: Bool = true, joinFails: Bool = false) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
-            + (sync ? ["-uitest-familysync"] : []) + (invite ? ["-uitest-familyinvite"] : [])
+            + (sync ? ["-uitest-familysync"] : []) + (invite ? ["-uitest-familyinvite"] : []) + (joinFails ? ["-uitest-joinfails"] : [])
         app.launch()
     }
 
@@ -84,6 +84,33 @@ final class FamilyInviteUITests: XCTestCase {
         XCTAssertFalse(app.buttons["icloudRemove"].exists, "the owner's copy is not this grown-up's to remove")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(app.buttons["family-open-Maya"].exists, "the kid stays on this device after joining")
+    }
+
+    /// MDW-327 review: switching a joined device off and on again rejoins the family instead of starting a zone of its own.
+    func testSwitchingAJoinedDeviceOffAndOnKeepsItInTheFamily() {
+        launch(invite: true)
+        joinTheFamily()
+        openFamily()
+        let toggle = app.switches["icloudSwitch"]
+        reveal(toggle)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.buttons["familyLeave"].exists)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertTrue(app.buttons["familyLeave"].waitForExistence(timeout: 3), "still in the family")
+        XCTAssertFalse(app.buttons["familyInvite"].exists, "not the owner of a new family")
+    }
+
+    /// MDW-327 review: the failure shows where Join was pressed, which is not the owner's invite row.
+    func testAFailedJoinSaysSoWhereJoinWasPressedAndJoinsNothing() {
+        launch(invite: true, joinFails: true)
+        joinTheFamily()
+        XCTAssertTrue(app.alerts["Could not join this family"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+        openFamily()
+        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0")
+        XCTAssertFalse(app.buttons["familyLeave"].exists)
     }
 
     func testLeavingTheFamilyKeepsTheKidsAndTurnsSyncOffAndCancellingStays() {

@@ -88,8 +88,17 @@ struct RootView: View {
                 ParentalGate(title: "A grown-up joins", onPass: { inviteStage = .confirm }, onCancel: { inviteStage = .none; family.invite = nil })
                     .background(Theme.cream.ignoresSafeArea())
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .accessibilityAddTraits(.isModal)
+            }
+            if family.joining {
+                ZStack { Color.black.opacity(0.25).ignoresSafeArea(); Text("Joining this family…").roundedFont(20, .heavy).padding(24).background(Theme.cream).cornerRadius(16).accessibilityIdentifier("joiningFamily") }
+                    .accessibilityAddTraits(.isModal)
             }
         }
+        // On its own view: two alerts on one view can shadow each other on iOS 16.
+        .background(Color.clear.alert("Could not join this family", isPresented: Binding(get: { family.joinError != nil }, set: { if !$0 { family.joinError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(family.joinError ?? "") })
         .alert(FamilySyncController.supported ? "Join this family?" : "Needs iOS 17 or later",
                isPresented: Binding(get: { inviteStage == .confirm && invitePending }, set: { if !$0 { inviteStage = .none } })) {
             if FamilySyncController.supported {

@@ -28,7 +28,7 @@ struct FamilyTab: View {
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
             SettingsGroup(header: cloudOn ? "Kids in your family" : "Kids on this device",
-                          footer: cloudOn ? "Only a nickname and an age guess are kept, on this device and in your iCloud."
+                          footer: cloudOn ? (family.joined ? "Only a nickname and an age guess are kept, on this device and in the family's iCloud." : "Only a nickname and an age guess are kept, on this device and in your iCloud.")
                                           : "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
                           footerID: "kidsFooter") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
@@ -51,8 +51,8 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames and progress are kept in their iCloud for everyone in the family. Meadow has no server and cannot read them."
-                                         : "Keeps your kids' nicknames and progress in your own iCloud so your family's devices match, and in the iCloud of any grown-up you invite. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
+            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames and progress are kept in the iCloud of the grown-up who invited you, and every grown-up in the family can see and change them. Meadow has no server and cannot read them."
+                                         : "Keeps your kids' nicknames and progress in your own iCloud so your family's devices match. A grown-up you invite can see and change them there too. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
                 Toggle(isOn: Binding(get: { family.isOn }, set: { family.set($0) })) {
                     Text("Sync with iCloud").roundedFont(17, .semibold)
                 }
@@ -113,7 +113,8 @@ struct FamilyTab: View {
             }
             SettingsGroup(header: "Privacy") {
                 if cloudOn {
-                    SettingsRow(title: family.joined ? "On this device and in your family's iCloud" : "On this device and in your iCloud", subtitle: "No Meadow account. Your kids' records are kept in iCloud, in the family's own space, which Meadow cannot read. Only the grown-ups you invite can reach them.", id: "privacyNote")
+                    SettingsRow(title: family.joined ? "On this device and in your family's iCloud" : "On this device and in your iCloud", subtitle: family.joined ? "No Meadow account. Your kids' records are kept in the iCloud of the grown-up who invited you, which Meadow cannot read. Only grown-ups they invited can reach them."
+                                                                                                                                                               : "No Meadow account. Your kids' records are kept in your iCloud, which Meadow cannot read. Grown-ups you invite can reach them too.", id: "privacyNote")
                 } else {
                     SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
                 }
@@ -123,7 +124,7 @@ struct FamilyTab: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { onRemove(kid) }
         } message: { _ in
-            Text(cloudOn ? "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
+            Text(cloudOn ? "Their progress and streak will be deleted on this device, in iCloud and on every device in your family, including grown-ups you invited. This cannot be undone."
                          : "Their progress and streak on this device will be deleted. This cannot be undone.")
         }
         .alert("Leave this family?", isPresented: $confirmingLeave) {

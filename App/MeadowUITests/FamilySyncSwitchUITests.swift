@@ -59,7 +59,7 @@ final class FamilySyncSwitchUITests: XCTestCase {
         app.swipeDown(velocity: .fast)
         XCTAssertEqual(app.staticTexts["kidsFooter"].label, "Only a nickname and an age guess are kept, on this device and in your iCloud.")
         app.buttons["family-remove-Maya"].tap()
-        XCTAssertTrue(app.alerts.staticTexts["Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.alerts.staticTexts["Their progress and streak will be deleted on this device, in iCloud and on every device in your family, including grown-ups you invited. This cannot be undone."].waitForExistence(timeout: 3))
         app.alerts.buttons["Cancel"].tap()
     }
 

@@ -133,7 +133,10 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
             if changes.deletions.contains(where: { $0.zoneID == zoneID }) { onZoneRemoved?() }
         case .fetchedRecordZoneChanges(let changes):
             var arrived = false
-            for modification in changes.modifications { arrived = ingest(modification.record, syncEngine: syncEngine) || arrived }
+            // A shared database holds every family this Apple Account ever accepted; only this device's family is read.
+            for modification in changes.modifications where modification.record.recordID.zoneID == zoneID {
+                arrived = ingest(modification.record, syncEngine: syncEngine) || arrived
+            }
             persist()
             if arrived { onIncoming?() }
         case .sentRecordZoneChanges(let sent):
@@ -148,6 +151,12 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         default:
             break
         }
+    }
+
+    func nextFetchChangesOptions(_ context: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions {
+        var options = context.options
+        options.scope = .zoneIDs([zoneID])
+        return options
     }
 
     func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
