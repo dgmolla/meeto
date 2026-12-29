@@ -62,17 +62,26 @@ final class FamilySyncController: ObservableObject {
             cloud = sync
             keeper.sync = sync
             status = .upToDate(AppClock.now)
+            if LaunchOptions.current.standInAccountLost {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.accountLost() }
+            }
             return
         }
         #endif
         let sync = CloudFamilySync()
-        sync.onAccountLost = { [weak self] in Task { @MainActor in self?.disconnect(); self?.status = .noAccount } }
+        sync.onAccountLost = { [weak self] in Task { @MainActor in self?.accountLost() } }
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }
         sync.onIncoming = { [weak self] in Task { @MainActor in self?.onNews() } }
         sync.onZoneRemoved = { [weak self] in Task { @MainActor in self?.disconnect() } }
         cloud = sync
         keeper.sync = sync
         status = .starting
+    }
+
+    /// The Apple Account signed out or switched: the family's copy belongs to the other account, so sync turns itself off.
+    private func accountLost() {
+        disconnect()
+        status = .noAccount
     }
 
     private func disconnect() {

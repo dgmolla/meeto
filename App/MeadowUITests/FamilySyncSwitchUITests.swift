@@ -6,11 +6,11 @@ import XCTest
 final class FamilySyncSwitchUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(noProfiles: Bool = false, standIn: Bool = false, largestText: Bool = false) {
+    func launch(noProfiles: Bool = false, standIn: Bool = false, accountLost: Bool = false, largestText: Bool = false) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
-            + (noProfiles ? ["-uitest-noprofiles"] : []) + (standIn ? ["-uitest-familysync"] : [])
+            + (noProfiles ? ["-uitest-noprofiles"] : []) + (standIn ? ["-uitest-familysync"] : []) + (accountLost ? ["-uitest-accountlost"] : [])
             + (largestText ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         app.launch()
     }
@@ -114,5 +114,21 @@ final class FamilySyncSwitchUITests: XCTestCase {
         let link = app.buttons["familyAlreadyUses"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         TapTarget.assertFullFrame(link, in: app)
+    }
+
+    /// The captain's ruling on MDW-266: an iCloud sign-out or account switch turns sync off. The stand-in reports the account gone
+    /// as CloudKit does; the CKSyncEngine event itself is only seen on real devices.
+    func testSyncTurnsItselfOffWhenTheAppleAccountIsGoneAndSaysWhy() {
+        launch(standIn: true, accountLost: true)
+        openFamily()
+        turnOn()
+        let status = app.staticTexts["icloudStatus"]
+        let gone = NSPredicate(format: "label == %@", "Sign in to iCloud in the Settings app to sync.")
+        expectation(for: gone, evaluatedWith: status)
+        waitForExpectations(timeout: 8)
+        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0")
+        XCTAssertFalse(app.buttons["icloudRemove"].exists, "no iCloud copy is managed once the account is gone")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.buttons["family-open-Maya"].exists, "the kid stays on this device")
     }
 }
