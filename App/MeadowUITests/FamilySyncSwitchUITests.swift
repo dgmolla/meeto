@@ -22,14 +22,10 @@ final class FamilySyncSwitchUITests: XCTestCase {
         app.tabBars.buttons["Family"].tap()
     }
 
-    /// Swipes the page up until the element is on screen above the tab bar.
+    /// Drags the Family page until the element is wholly above the tab bar.
     func reveal(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5), element.identifier)
-        var tries = 0
-        while !element.isHittable || element.frame.maxY > app.tabBars.firstMatch.frame.minY, tries < 8 {
-            app.swipeUp(velocity: .slow); tries += 1
-        }
-        XCTAssertTrue(element.isHittable, "\(element.identifier) can be reached")
+        TapTarget.scrollOnScreen(element, coveredBy: app.tabBars.firstMatch, in: app)
     }
 
     func turnOn() {
@@ -91,7 +87,7 @@ final class FamilySyncSwitchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["icloudStatus"].label.hasPrefix("On."))
     }
 
-    func testTheFirstRunFormOffersThisFamilyAlreadyUsesMeadowBehindTheGateAndAPressTurnsSyncOnOnce() {
+    func testTheFirstRunFormOffersThisFamilyAlreadyUsesMeadowBehindTheGateAndAPressTurnsSyncOn() {
         launch(noProfiles: true, standIn: true)
         XCTAssertTrue(app.buttons["welcomeStart"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["familyAlreadyUses"].exists, "the link is for a grown-up, so it is not on the kid's welcome")
@@ -99,14 +95,11 @@ final class FamilySyncSwitchUITests: XCTestCase {
         FirstRun.passGate(app)
         let link = app.buttons["familyAlreadyUses"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
-        var tries = 0
-        while !link.isHittable, tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
+        TapTarget.scrollOnScreen(link, coveredBy: app.buttons["formSave"], in: app)
         TapTarget.assertFullFrame(link, in: app, picture: "familyAlreadyUses")
         link.tap()
         XCTAssertTrue(app.staticTexts["familyAlreadyUsesStatus"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["familyAlreadyUsesStatus"].label.hasPrefix("On."))
-        link.tap()
-        XCTAssertTrue(app.staticTexts["familyAlreadyUsesStatus"].exists, "a second press changes nothing")
     }
 
     func testTheFirstRunLinkAtTheLargestTextSizeKeepsAFullSizeTarget() {

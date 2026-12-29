@@ -79,6 +79,8 @@ public final class FamilyBookKeeper {
             outgoing.append(FamilyRecord(id: "tomb/\(kid)", kidId: kid, editedAt: now, body: .tombstone))
         }
         if resendAll {
+            // A kid removed while sync was off is not announced when it comes back on: the remove alert then said
+            // on this device only, so the kid stays in the family's copy and on the other devices.
             let current = book.profiles.filter { !ledger.removedKids.contains($0.id) }.flatMap { FamilyRecords.split($0, previous: ledger.records, now: now) }
             outgoing = current + ledger.records.values.filter { $0.kind == .tombstone }
             resendAll = false

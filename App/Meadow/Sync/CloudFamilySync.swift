@@ -3,8 +3,8 @@ import Foundation
 import MeadowEngine
 
 /// A family's records in the grown-up's own iCloud: the private database, one custom zone, one record per
-/// `FamilyRecord`. Only the kind and the kid's random id are plain fields; everything else is in one sealed payload set
-/// through `encryptedValues` (`FamilyWire`). Meadow runs no server: this talks only to the signed-in iCloud account.
+/// `FamilyRecord`. Only the record's kind is a plain field and each record is named by a hash of its id; everything else is in one sealed
+/// payload set through `encryptedValues` (`FamilyWire`). Meadow runs no server: this talks only to the signed-in iCloud account.
 ///
 /// `CKSyncEngine` needs iOS 17, so the app builds this object only there and leaves older systems device-only.
 @available(iOS 17, *)

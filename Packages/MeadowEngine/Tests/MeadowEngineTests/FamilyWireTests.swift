@@ -182,4 +182,57 @@ final class FamilyWireTests: XCTestCase {
         XCTAssertEqual(result.changes.delete, [FamilyWire.name(for: "kid/k")])
         XCTAssertNil(replica.latest[FamilyWire.name(for: "kid/k")])
     }
+
+    final class SpyNotifier: LocalNotifier {
+        var cancelled: [String] = []
+        func requestPermission() {}
+        func schedule(id: String, at date: Date, title: String, body: String) {}
+        func cancel(ids: [String]) { cancelled += ids }
+    }
+
+    func testAKidRemovedOnOnePhoneIsRemovedFromTheOtherPhoneAndItsReminders() throws {
+        let store = OneCopyStore()
+        let (a, _) = device("a", store: store), (b, _) = device("b", store: store)
+        var maya = try a.book.add(nickname: "Maya", ageGuess: 7)
+        maya.saveParentPlan(ParentPlan(), now: t0)
+        try a.book.update(maya)
+        a.save(t0); b.save(t0); b.save(t0)
+        XCTAssertEqual(b.book.profiles.map(\.id), [maya.id])
+        try Reminders.removeKid(maya.id, from: &a.book, notifier: SilentNotifier())
+        a.save(t0.addingTimeInterval(60))
+        let spy = SpyNotifier()
+        b.keeper.refresh(&b.book, notifier: spy, now: t0.addingTimeInterval(120))
+        XCTAssertEqual(b.book.profiles, [], "the kid is gone from the other phone")
+        XCTAssertEqual(Set(spy.cancelled), Set(Reminders.IDs(kid: maya.id).all), "and so are its reminders")
+    }
+
+    func testAChangeMadeWhileAFetchedCopyWaitsUnmergedDoesNotHideTheOtherPhonesChange() {
+        var replica = FamilyReplica()
+        func stats(_ streak: Int, _ day: String, _ seconds: [String: [Double]], _ at: TimeInterval) -> FamilyRecord {
+            FamilyRecord(id: "stats/k", kidId: "k", editedAt: t0.addingTimeInterval(at),
+                         body: .stats(.init(placement: nil, recheck: nil, streak: streak, lastStreakDay: day, answerSeconds: seconds)))
+        }
+        // The other phone's streak arrives and waits for the keeper; this phone then sends its answer times on the old copy.
+        _ = replica.absorb(stats(4, "2026-12-02", [:], 10))
+        _ = replica.stage([stats(1, "2026-12-01", ["count": [1.5, 2.5]], 20)])
+        guard case let .stats(held)? = replica.latest[FamilyWire.name(for: "stats/k")]?.body else { return XCTFail("no stats record") }
+        XCTAssertEqual(held.streak, 4, "the other phone's later streak is kept")
+        XCTAssertEqual(held.answerSeconds["count"], [1.5, 2.5], "and so is this phone's change")
+    }
+
+    func testAKidRemovedWhileSyncWasOffIsNotAnnouncedWhenSyncComesBackOn() throws {
+        let store = OneCopyStore()
+        let (a, _) = device("a", store: store), (b, _) = device("b", store: store)
+        let maya = try a.book.add(nickname: "Maya", ageGuess: 7).id
+        a.save(t0); b.save(t0); b.save(t0)
+        let sync = a.keeper.sync
+        a.keeper.sync = DeviceOnlySync()
+        try Reminders.removeKid(maya, from: &a.book, notifier: SilentNotifier())
+        a.save(t0.addingTimeInterval(60))
+        a.keeper.sync = sync
+        a.keeper.resendEverything()
+        a.save(t0.addingTimeInterval(120)); b.save(t0.addingTimeInterval(120))
+        XCTAssertEqual(b.book.profiles.map(\.id), [maya], "the other phone keeps the kid: the remove alert said this device only")
+        XCTAssertTrue(a.book.profiles.isEmpty)
+    }
 }

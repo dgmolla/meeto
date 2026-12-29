@@ -381,7 +381,7 @@ CloudKit sync is built in pieces, each its own change, with its task key:
    The keeper keeps its ledger on disk, so a relaunch does not re-stamp records as new edits.
    Family has a Sync with iCloud switch, a status line and Remove Meadow's copy from iCloud, which deletes the zone and turns sync off.
    First run has This family already uses Meadow, which turns sync on and waits for the kids.
-   The container is `iCloud.com.dgmolla.meadow`. The container, iCloud and push on the app identifier, a remade Meadow App Store profile and the Production schema deploy are done by the crew in the developer account (`asc`, and Grok Bot for the portal and CloudKit Console), with Dawit giving only a sign-in or code; until they are done, every TestFlight upload after this merge fails.
+   The container is `iCloud.com.dgmolla.meadow`. The container, iCloud and push on the app identifier, a remade App Store profile and the Production schema are set up in the Apple developer account before the first upload that carries sync (MDW-323); until then every TestFlight upload after this merge fails.
 4. A family invite for devices on other Apple Accounts (MDW-267).
 5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
 

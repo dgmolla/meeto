@@ -57,21 +57,22 @@ public struct FamilyReplica: Codable, Equatable {
             if r.kind == .tombstone { removeKid(r.kidId, into: &changes) }
             else if removedKids.contains(r.kidId) { continue }
             let name = FamilyWire.name(for: r.id)
-            latest[name] = r
+            // Merged, not overwritten: a copy fetched meanwhile may hold another device's change that the keeper has not merged yet.
+            latest[name] = latest[name].map { FamilyMerge.merge($0, r) } ?? r
             changes.save.append(name)
         }
         return changes
     }
 
     /// A record the store holds that another device saved: merged into this device's copy. `kept` is false for a record
-    /// of a removed kid. The store's copy is saved again when this device's copy is later than it.
+    /// of a removed kid. A tombstone is kept, so the keeper removes the kid here too. The store's copy is saved again when this device's copy is later than it.
     public mutating func absorb(_ r: FamilyRecord) -> (kept: Bool, changes: Changes) {
         var changes = Changes()
         let name = FamilyWire.name(for: r.id)
         if r.kind == .tombstone {
             removeKid(r.kidId, into: &changes)
             latest[name] = r
-            return (false, changes)
+            return (true, changes)
         }
         if removedKids.contains(r.kidId) { changes.delete.append(name); return (false, changes) }
         let merged = latest[name].map { FamilyMerge.merge($0, r) } ?? r
