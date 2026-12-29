@@ -86,8 +86,8 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     }
 
     /// A participant leaves by deleting the owner's zone from their own shared database, which removes only their access.
-    func leave() async throws {
-        do { _ = try await container.sharedCloudDatabase.deleteRecordZone(withID: zoneID) }
+    static func leave(zone: CKRecordZone.ID) async throws {
+        do { _ = try await CKContainer(identifier: containerID).sharedCloudDatabase.deleteRecordZone(withID: zone) }
         catch let error as CKError where error.code == .zoneNotFound { return }
     }
 

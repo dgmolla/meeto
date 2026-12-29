@@ -121,7 +121,9 @@ struct RootView: View {
             // A reset launch starts from the default Sounds setting, not one an earlier run left on the device. A launch-argument value stays.
             if options.resetProfile { UserDefaults.standard.removeObject(forKey: SuccessCue.switchKey) }
             book = keeper.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
-            if options.resetProfile { UserDefaults.standard.removeObject(forKey: FamilySyncController.switchKey) }
+            if options.resetProfile {
+                for key in [FamilySyncController.switchKey, FamilySyncController.joinedOwnerKey, FamilySyncController.joinedZoneKey] { UserDefaults.standard.removeObject(forKey: key) }
+            }
             // News from other devices waits while a session or check is open: the kid's own save merges it right after.
             family.onNews = { if session == nil, placement == nil { keeper.refresh(&book, notifier: notifier, now: AppClock.now) } }
             family.start(keeper: keeper)

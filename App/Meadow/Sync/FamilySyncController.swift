@@ -48,6 +48,14 @@ final class FamilySyncController: ObservableObject {
         if isOn { connect() } else { status = .off }
     }
 
+    /// The family's zone this device joined, kept while its switch is off.
+    private var joinedZone: CKRecordZone.ID? {
+        let defaults = UserDefaults.standard
+        return defaults.string(forKey: Self.joinedZoneKey).flatMap { zone in
+            defaults.string(forKey: Self.joinedOwnerKey).map { CKRecordZone.ID(zoneName: zone, ownerName: $0) }
+        }
+    }
+
     struct SharePrompt: Identifiable { let id = UUID(); let share: CKShare; let container: CKContainer }
 
     /// A grown-up opened an invite link. Nothing happens until they pass the gate and say yes (`acceptInvite`).
@@ -116,7 +124,8 @@ final class FamilySyncController: ObservableObject {
         leaving = true; removeError = nil
         Task {
             do {
-                if let sync = cloud as? CloudFamilySync { try await sync.leave() }
+                // Straight to the kept zone, so a device whose switch is off leaves without sending its kids on the way out.
+                if let zone = joinedZone, !LaunchOptions.current.standInSync { try await CloudFamilySync.leave(zone: zone) }
                 disconnect(forgetFamily: true)
             } catch {
                 removeError = "Could not leave this family. Check your connection and try again."
@@ -166,10 +175,6 @@ final class FamilySyncController: ObservableObject {
             return
         }
         #endif
-        let defaults = UserDefaults.standard
-        let joinedZone = defaults.string(forKey: Self.joinedZoneKey).flatMap { zone in
-            defaults.string(forKey: Self.joinedOwnerKey).map { CKRecordZone.ID(zoneName: zone, ownerName: $0) }
-        }
         let sync = CloudFamilySync(joining: joinedZone)
         sync.onAccountLost = { [weak self] in Task { @MainActor in self?.accountLost() } }
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }

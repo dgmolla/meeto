@@ -62,7 +62,7 @@ struct FamilyTab: View {
                 .accessibilityIdentifier("icloudSwitch")
                 RowDivider()
                 SettingsText(text: family.status.line, id: "icloudStatus", weight: .medium).foregroundColor(Theme.muted)
-                if cloudOn && family.joined {
+                if family.joined {
                     RowDivider()
                     SettingsRow(title: family.leaving ? "Leaving…" : "Leave this family…", titleColor: .red, id: "familyLeave") { confirmingLeave = true }
                     if let error = family.removeError { SettingsText(text: error, id: "familyLeaveError", weight: .medium).foregroundColor(Theme.muted) }

@@ -95,7 +95,7 @@ final class FamilyInviteUITests: XCTestCase {
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "0")
-        XCTAssertFalse(app.buttons["familyLeave"].exists)
+        XCTAssertTrue(app.buttons["familyLeave"].exists, "a joined device can leave without turning sync on first")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "1")
         XCTAssertTrue(app.buttons["familyLeave"].waitForExistence(timeout: 3), "still in the family")
@@ -111,6 +111,25 @@ final class FamilyInviteUITests: XCTestCase {
         openFamily()
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0")
         XCTAssertFalse(app.buttons["familyLeave"].exists)
+    }
+
+    /// MDW-327 review: leaving with sync off must not turn sync on, which would send every kid on the way out.
+    func testALeaveWithSyncOffLeavesWithoutTurningSyncOn() {
+        launch(invite: true)
+        joinTheFamily()
+        openFamily()
+        let toggle = app.switches["icloudSwitch"]
+        reveal(toggle)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let leave = app.buttons["familyLeave"]
+        reveal(leave)
+        leave.tap()
+        app.alerts.buttons["Leave"].tap()
+        XCTAssertTrue(app.staticTexts["icloudStatus"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["familyLeave"].exists)
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["familyInvite"].waitForExistence(timeout: 3), "after leaving, turning sync on is this grown-up's own family")
     }
 
     func testLeavingTheFamilyKeepsTheKidsAndTurnsSyncOffAndCancellingStays() {
