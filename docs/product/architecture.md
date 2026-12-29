@@ -344,8 +344,8 @@ The skill map says they should be tuned in the pilot.
 - Up to 3 child profiles per family in the MVP, set up by a grown-up (see MVP scope in [Validation and go-to-market](../validation-and-go-to-market.md)).
 - The child has a profile, not an account (see [Risks](../risks.md)).
 - Meadow has no account of its own while CloudKit is the backend (see [Backend](#backend)).
-  Once CloudKit sync is built, a family's records sync through the grown-up's own Apple Account, and only after a grown-up turns sync on.
-  Until then, nothing leaves the device, and a session never needs the network.
+  With sync on, a family's records sync through the grown-up's own Apple Account, and only after a grown-up turns sync on in Family, which starts off.
+  With it off, nothing leaves the device, and a session never needs the network either way.
 - Minimum child data: nickname, age guess, practice record.
 - **A session runs fully offline.**
   That covers the engine, content and the session's audio.
@@ -374,6 +374,12 @@ CloudKit sync is built in pieces, each its own change, with its task key:
    This is built (MDW-193).
 2. A prototype on real devices that ships nothing: whether a grown-up's iPhone can hold back a missed-day alert once the kid is done, and whether a child Apple Account can join the family's records (MDW-265).
 3. Same-account sync, behind a grown-up's switch that starts off (MDW-266).
+   This is built: `CloudFamilySync` in `App/Meadow/Sync` uses `CKSyncEngine` on iOS 17 and later, one custom zone `MeadowFamily` in the private database, one record per `FamilyRecord`.
+   Only the kind and the kid's random id are plain fields; the rest is one sealed payload in `encryptedValues` (`FamilyWire`).
+   The keeper keeps its ledger on disk, so a relaunch does not re-stamp records as new edits.
+   Family has a Sync with iCloud switch, a status line and Remove Meadow's copy from iCloud, which deletes the zone and turns sync off.
+   First run has This family already uses Meadow, which turns sync on and waits for the kids.
+   The container is `iCloud.com.dgmolla.meadow`; it, its Production schema and the App Store profile with iCloud and push are Dawit's to set up in the developer account.
 4. A family invite for devices on other Apple Accounts (MDW-267).
 5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
 

@@ -28,6 +28,7 @@ struct RootView: View {
     @State private var grew: Set<String> = []
     /// Every save of the kids' book goes through the keeper, so a family sync added later sees each change.
     @State private var keeper = FamilyBookKeeper()
+    @StateObject private var family = FamilySyncController()
     private let options = LaunchOptions.current
     private var notifier: LocalNotifier { options.silent ? Self.silentNotifier : SystemNotifier() }
     private static let silentNotifier = SilentNotifier()
@@ -54,7 +55,8 @@ struct RootView: View {
                         firstRunOpen = true
                         do { try book.add(nickname: name, ageGuess: age) } catch { firstRunOpen = false; throw error }
                         keeper.save(&book, notifier: notifier, now: AppClock.now)
-                    }, begin: { firstRunOpen = false; startPlacement() })
+                    }, begin: { firstRunOpen = false; startPlacement() },
+                       useFamily: { family.set(true) })
                 case .home:
                     HomeView(book: book, graph: graph,
                              profile: options.uncheckedProfile ? ChildProfile(nickname: "Maya") : book.active,
@@ -76,12 +78,17 @@ struct RootView: View {
         #if DEBUG
         .overlay(alignment: .topLeading) { ArrivalMarker() }
         #endif
+        .environmentObject(family)
         .onAppear {
             Speaker.shared.enabled = !options.silent
             Speaker.shared.recordedVoice = SpokenClips.recordedVoiceIsLive
             // A reset launch starts from the default Sounds setting, not one an earlier run left on the device. A launch-argument value stays.
             if options.resetProfile { UserDefaults.standard.removeObject(forKey: SuccessCue.switchKey) }
             book = keeper.load(reset: options.resetProfile, seedDemo: options.resetProfile && !options.noProfiles)
+            if options.resetProfile { UserDefaults.standard.removeObject(forKey: FamilySyncController.switchKey) }
+            // News from other devices waits while a session or check is open: the kid's own save merges it right after.
+            family.onNews = { if session == nil, placement == nil { keeper.refresh(&book, notifier: notifier, now: AppClock.now) } }
+            family.start(keeper: keeper)
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {
                 try? book.add(nickname: "Leo", ageGuess: 6)

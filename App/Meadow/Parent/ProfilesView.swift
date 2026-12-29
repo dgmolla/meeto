@@ -13,6 +13,9 @@ struct FamilyTab: View {
     @State private var adding = false
     @State private var removing: ChildProfile?
     @AppStorage(SuccessCue.switchKey) private var soundsOn = SuccessCue.soundsDefault
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
+    @EnvironmentObject private var family: FamilySyncController
+    @State private var confirmingCloudRemoval = false
     @State private var nickname = ""
     @State private var age = 7
     @State private var error: String?
@@ -44,6 +47,22 @@ struct FamilyTab: View {
                     }
                 } else {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
+                }
+            }
+            SettingsGroup(header: "iCloud", footer: "Keeps your kids' nicknames and progress in your own iCloud so your family's devices on this Apple Account match. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
+                Toggle(isOn: Binding(get: { family.isOn }, set: { family.set($0) })) {
+                    Text("Sync with iCloud").roundedFont(17, .semibold)
+                }
+                .tint(Theme.green)
+                .disabled(!FamilySyncController.supported)
+                .padding(.horizontal, 16).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityIdentifier("icloudSwitch")
+                RowDivider()
+                SettingsText(text: family.status.line, id: "icloudStatus", weight: .medium).foregroundColor(Theme.muted)
+                if cloudOn {
+                    RowDivider()
+                    SettingsRow(title: family.removing ? "Removing…" : "Remove Meadow's copy from iCloud…", titleColor: .red, id: "icloudRemove") { confirmingCloudRemoval = true }
+                    if let error = family.removeError { SettingsText(text: error, id: "icloudRemoveError", weight: .medium).foregroundColor(Theme.muted) }
                 }
             }
             SettingsGroup(header: "Voice", footer: "Questions are read aloud in the voice this device has. Sounds are a short chime when an answer is right and a short tune when the day is done; Bee's voice stays on either way.") {
@@ -83,14 +102,25 @@ struct FamilyTab: View {
                 #endif
             }
             SettingsGroup(header: "Privacy") {
-                SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
+                if cloudOn {
+                    SettingsRow(title: "On this device and in your iCloud", subtitle: "No Meadow account. Your kids' records are kept in your own iCloud, which Meadow cannot read. Only what a grown-up chooses to share goes anywhere else.", id: "privacyNote")
+                } else {
+                    SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
+                }
             }
         }
         .alert("Remove \(removing?.nickname ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { kid in
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { onRemove(kid) }
         } message: { _ in
-            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+            Text(cloudOn ? "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
+                         : "Their progress and streak on this device will be deleted. This cannot be undone.")
+        }
+        .alert("Remove Meadow's copy from iCloud?", isPresented: $confirmingCloudRemoval) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { family.removeCloudCopy() }
+        } message: {
+            Text("Sync turns off. Your kids stay on this device, and other devices keep what they have but stop matching.")
         }
     }
 

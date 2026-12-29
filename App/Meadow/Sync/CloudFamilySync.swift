@@ -1,0 +1,197 @@
+import CloudKit
+import Foundation
+import MeadowEngine
+
+/// A family's records in the grown-up's own iCloud: the private database, one custom zone, one record per
+/// `FamilyRecord`. Only the kind and the kid's random id are plain fields; everything else is in one sealed payload set
+/// through `encryptedValues` (`FamilyWire`). Meadow runs no server: this talks only to the signed-in iCloud account.
+///
+/// `CKSyncEngine` needs iOS 17, so the app builds this object only there and leaves older systems device-only.
+@available(iOS 17, *)
+final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchecked Sendable {
+    static let containerID = "iCloud.com.dgmolla.meadow"
+    static let zoneID = CKRecordZone.ID(zoneName: "MeadowFamily", ownerName: CKCurrentUserDefaultName)
+    static let recordType = "FamilyRecord"
+
+    let mode = FamilySyncMode.family
+
+    /// Called on an arbitrary queue when records from another device have arrived.
+    var onIncoming: (() -> Void)?
+    var onStatus: ((FamilySyncStatus) -> Void)?
+    /// Called when the family's zone is found deleted, which another device's "Remove Meadow's copy" does.
+    var onZoneRemoved: (() -> Void)?
+
+    private struct Saved: Codable {
+        var state: CKSyncEngine.State.Serialization?
+        var latest: [String: FamilyRecord] = [:]
+        var systemFields: [String: Data] = [:]
+    }
+
+    private let lock = NSLock()
+    private var saved: Saved
+    private var inbox: [FamilyRecord] = []
+    private let file: URL
+    private let container: CKContainer
+    private var engine: CKSyncEngine!
+
+    init(folder: URL = URL.applicationSupportDirectory) {
+        file = folder.appending(path: "family-cloud.json")
+        container = CKContainer(identifier: Self.containerID)
+        saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        super.init()
+        var config = CKSyncEngine.Configuration(database: container.privateCloudDatabase, stateSerialization: saved.state, delegate: self)
+        config.automaticallySync = true
+        engine = CKSyncEngine(config)
+        if saved.state == nil { engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))]) }
+        Task { await reportAccount() }
+    }
+
+    // MARK: FamilySync
+
+    func send(_ records: [FamilyRecord]) {
+        lock.lock()
+        for r in records { saved.latest[r.id] = r }
+        lock.unlock()
+        persist()
+        engine.state.add(pendingRecordZoneChanges: records.map { .saveRecord(CKRecord.ID(recordName: $0.id, zoneID: Self.zoneID)) })
+    }
+
+    func fetch() -> [FamilyRecord] {
+        lock.lock(); defer { lock.unlock() }
+        defer { inbox = [] }
+        return inbox
+    }
+
+    // MARK: Removing the family's copy
+
+    /// Deletes the family's zone from iCloud, and with it every record Meadow keeps there. Kids stay on this device.
+    static func removeCloudCopy() async throws {
+        do { _ = try await CKContainer(identifier: containerID).privateCloudDatabase.deleteRecordZone(withID: zoneID) }
+        catch let error as CKError where error.code == .zoneNotFound { return }
+    }
+
+    /// Forgets this device's sync state, for when sync is turned off.
+    func discardLocalState() { try? FileManager.default.removeItem(at: file) }
+
+    // MARK: CKSyncEngineDelegate
+
+    func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        switch event {
+        case .stateUpdate(let update):
+            lock.lock(); saved.state = update.stateSerialization; lock.unlock()
+            persist()
+        case .accountChange(let change):
+            switch change.changeType {
+            case .signIn:
+                requeueEverything()
+                await reportAccount()
+            case .signOut, .switchAccounts:
+                onStatus?(.noAccount)
+            @unknown default: break
+            }
+        case .fetchedDatabaseChanges(let changes):
+            if changes.deletions.contains(where: { $0.zoneID == Self.zoneID }) { onZoneRemoved?() }
+        case .fetchedRecordZoneChanges(let changes):
+            var arrived = false
+            for modification in changes.modifications { arrived = ingest(modification.record) || arrived }
+            if arrived { onIncoming?() }
+        case .sentRecordZoneChanges(let sent):
+            for record in sent.savedRecords { remember(record) }
+            for failure in sent.failedRecordSaves { handleFailedSave(failure, syncEngine: syncEngine) }
+        case .sentDatabaseChanges(let sent):
+            if !sent.failedZoneSaves.isEmpty { onStatus?(.problem) }
+        case .didFetchChanges:
+            onStatus?(.upToDate(Date()))
+        default:
+            break
+        }
+    }
+
+    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        let pending = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { recordID in
+            if let record = self.record(for: recordID) { return record }
+            syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(recordID)])
+            return nil
+        }
+    }
+
+    // MARK: Records
+
+    private func record(for id: CKRecord.ID) -> CKRecord? {
+        lock.lock()
+        let family = saved.latest[id.recordName]
+        let fields = saved.systemFields[id.recordName]
+        lock.unlock()
+        guard let family, let wire = try? FamilyWire(family) else { return nil }
+        let record = fields.flatMap(Self.record(fromSystemFields:)) ?? CKRecord(recordType: Self.recordType, recordID: id)
+        for (key, value) in wire.plain { record[key] = value as CKRecordValue }
+        record.encryptedValues[FamilyWire.sealedKey] = wire.sealed
+        return record
+    }
+
+    /// Returns whether it held a record this version understands. A record from a newer build is kept out of the inbox.
+    private func ingest(_ record: CKRecord) -> Bool {
+        remember(record)
+        guard let sealed = record.encryptedValues[FamilyWire.sealedKey] as? Data,
+              let family = FamilyWire(name: record.recordID.recordName, plain: [:], sealed: sealed).record() else { return false }
+        lock.lock(); inbox.append(family); lock.unlock()
+        return true
+    }
+
+    private func remember(_ record: CKRecord) {
+        let coder = NSKeyedArchiver(requiringSecureCoding: true)
+        record.encodeSystemFields(with: coder)
+        coder.finishEncoding()
+        lock.lock(); saved.systemFields[record.recordID.recordName] = coder.encodedData; lock.unlock()
+        persist()
+    }
+
+    private static func record(fromSystemFields data: Data) -> CKRecord? {
+        guard let coder = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        coder.requiresSecureCoding = true
+        return CKRecord(coder: coder)
+    }
+
+    private func handleFailedSave(_ failure: CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave, syncEngine: CKSyncEngine) {
+        let id = failure.record.recordID
+        switch failure.error.code {
+        case .serverRecordChanged:
+            // Another device saved first: take its words into the merge, and send this device's records again on its tag.
+            if let server = failure.error.serverRecord, ingest(server) { onIncoming?() }
+            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+        case .zoneNotFound:
+            syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
+            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+        case .unknownItem:
+            lock.lock(); saved.systemFields[id.recordName] = nil; lock.unlock()
+            syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+        case .quotaExceeded:
+            onStatus?(.iCloudFull)
+        case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .requestRateLimited, .notAuthenticated:
+            break   // the engine retries these itself
+        default:
+            onStatus?(.problem)
+        }
+    }
+
+    private func requeueEverything() {
+        lock.lock(); let ids = Array(saved.latest.keys); lock.unlock()
+        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
+        engine.state.add(pendingRecordZoneChanges: ids.map { .saveRecord(CKRecord.ID(recordName: $0, zoneID: Self.zoneID)) })
+    }
+
+    private func reportAccount() async {
+        switch try? await container.accountStatus() {
+        case .available: onStatus?(.upToDate(Date()))
+        case .noAccount: onStatus?(.noAccount)
+        case .restricted: onStatus?(.restricted)
+        default: onStatus?(.problem)
+        }
+    }
+
+    private func persist() {
+        lock.lock(); let data = try? JSONEncoder().encode(saved); lock.unlock()
+        if let data { try? data.write(to: file, options: .atomic) }
+    }
+}

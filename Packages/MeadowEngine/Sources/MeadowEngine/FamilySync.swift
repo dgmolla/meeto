@@ -26,13 +26,28 @@ public final class DeviceOnlySync: FamilySync {
 /// nothing beyond the file write.
 public final class FamilyBookKeeper {
     public let store: ProfileStore
-    public let sync: FamilySync
-    private var ledger = FamilyLedger()
+    /// Swapped when a grown-up turns family sync on or off. Records that changed while it was off are sent once it is on,
+    /// because the ledger only counts what an earlier sync carried.
+    public var sync: FamilySync
+    private var ledger: FamilyLedger
     private var waiting: [FamilyRecord] = []
+    private let ledgerFile: URL
 
-    public init(store: ProfileStore = ProfileStore(), sync: FamilySync = DeviceOnlySync()) {
+    /// The ledger is kept beside the kids file: without it every launch would stamp every record as edited now, and
+    /// this device's nickname and plan would beat another device's later edit after each relaunch.
+    public init(store: ProfileStore = ProfileStore(), sync: FamilySync = DeviceOnlySync(), ledgerFile: URL? = nil) {
         self.store = store
         self.sync = sync
+        self.ledgerFile = ledgerFile ?? store.file.deletingLastPathComponent().appending(path: "family-ledger.json")
+        ledger = (try? Data(contentsOf: self.ledgerFile)).flatMap { try? JSONDecoder().decode(FamilyLedger.self, from: $0) } ?? FamilyLedger()
+    }
+
+    /// Forgets what earlier syncs carried, for when a family's copy is removed from the cloud: turning sync on again then
+    /// sends everything anew.
+    public func forgetLedger() {
+        ledger = FamilyLedger()
+        waiting = []
+        try? FileManager.default.removeItem(at: ledgerFile)
     }
 
     public func load(reset: Bool = false, seedDemo: Bool = false) -> ProfileBook {
@@ -56,6 +71,7 @@ public final class FamilyBookKeeper {
 
     private func exchange(_ book: inout ProfileBook, notifier: LocalNotifier, now: Date) {
         guard sync.mode == .family else { return }
+        defer { saveLedger() }
         var outgoing: [FamilyRecord] = []
         for p in book.profiles where !ledger.removedKids.contains(p.id) {
             outgoing += FamilyRecords.diff(previous: ledger.records, current: FamilyRecords.split(p, previous: ledger.records, now: now))
@@ -81,5 +97,10 @@ public final class FamilyBookKeeper {
         for kid in applied.removedKids { notifier.cancel(ids: Reminders.IDs(kid: kid).all) }
         for p in book.profiles where applied.changedKids.contains(p.id) { Reminders.sync(p, notifier: notifier, now: now) }
         for p in book.profiles { for r in FamilyRecords.split(p, previous: ledger.records, now: now) { ledger.records[r.id] = r } }
+    }
+
+    private func saveLedger() {
+        guard let data = try? JSONEncoder().encode(ledger) else { return }
+        try? data.write(to: ledgerFile, options: .atomic)
     }
 }

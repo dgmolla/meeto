@@ -17,6 +17,8 @@ struct ParentKidView: View {
     @State private var confirmRemove = false
     private var now: Date { AppClock.now }
 
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
+
     var body: some View {
         GrownUpPage(title: profile.nickname, titleID: "kidPageTitle",
                     leading: BarItem(label: "Grown-ups", id: "kidPageBack", systemImage: "chevron.left", action: onClose), trailing: nil) {
@@ -35,7 +37,8 @@ struct ParentKidView: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { onRemove(profile) }
         } message: {
-            Text("Their progress and streak on this device will be deleted. This cannot be undone.")
+            Text(cloudOn ? "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
+                         : "Their progress and streak on this device will be deleted. This cannot be undone.")
         }
     }
 
@@ -284,8 +287,11 @@ struct KidReportsGroup: View {
     var push: (GrownUpRoute) -> Void
     private var now: Date { AppClock.now }
 
+    @AppStorage(FamilySyncController.switchKey) private var cloudOn = false
+
     var body: some View {
-        SettingsGroup(header: "Reports", footer: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", footerID: "onDeviceOnly") {
+        SettingsGroup(header: "Reports", footer: cloudOn ? "No Meadow account. Your kids' records are also kept in your own iCloud. Only what a grown-up chooses to share goes anywhere else."
+                                                         : "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", footerID: "onDeviceOnly") {
             if WeeklyReport.isReportDay(now) {
                 SettingsText(text: "It's Sunday: \(profile.nickname)'s week is ready.", id: "sundayReady").foregroundColor(Theme.greenEdge)
                 RowDivider()
