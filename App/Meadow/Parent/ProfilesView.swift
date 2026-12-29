@@ -28,7 +28,7 @@ struct FamilyTab: View {
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
             SettingsGroup(header: cloudOn ? "Kids in your family" : "Kids on this device",
-                          footer: cloudOn ? (family.joined ? "Only a nickname and an age guess are kept, on this device and in the family's iCloud." : "Only a nickname and an age guess are kept, on this device and in your iCloud.")
+                          footer: cloudOn ? (family.joined ? "Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in the family's iCloud." : "Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in your iCloud.")
                                           : "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
                           footerID: "kidsFooter") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in

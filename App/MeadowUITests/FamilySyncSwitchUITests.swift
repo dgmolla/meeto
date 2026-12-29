@@ -57,7 +57,7 @@ final class FamilySyncSwitchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["icloudStatus"].label.hasPrefix("On. Last checked"), app.staticTexts["icloudStatus"].label)
         XCTAssertTrue(app.buttons["icloudRemove"].exists)
         app.swipeDown(velocity: .fast)
-        XCTAssertEqual(app.staticTexts["kidsFooter"].label, "Only a nickname and an age guess are kept, on this device and in your iCloud.")
+        XCTAssertEqual(app.staticTexts["kidsFooter"].label, "Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in your iCloud.")
         app.buttons["family-remove-Maya"].tap()
         // The words are longer than the 128 characters an identifier query allows, so they are matched by predicate.
         let warning = "Their progress and streak will be deleted on this device, in iCloud and on every device in your family, including grown-ups you invited. This cannot be undone."
@@ -107,6 +107,7 @@ final class FamilySyncSwitchUITests: XCTestCase {
         link.tap()
         XCTAssertTrue(app.staticTexts["familyAlreadyUsesStatus"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["familyAlreadyUsesStatus"].label.hasPrefix("On."))
+        XCTAssertTrue(app.staticTexts["Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in your iCloud."].exists, "the first-run note names what sync keeps")
     }
 
     func testTheFirstRunLinkAtTheLargestTextSizeKeepsAFullSizeTarget() {

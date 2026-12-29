@@ -178,7 +178,7 @@ Kids Category rules this meets: no third-party analytics or advertising, no link
 
 Apple's own crash and usage reports come from Apple's systems, not from Meadow, and need no answer in the label.
 
-The lawyer's COPPA read is still pending, and it can overturn the "Data Not Collected" answer for sync. No build that reaches families carries sync before it. If a later version adds anything that leaves the device, this table and `site/privacy.html` change in the same pull request, before the build ships.
+The lawyer's COPPA read is still pending, and it can overturn the "Data Not Collected" answer for sync. It gates the App Store build: no App Store build carries sync before it. The pilot families the captain invites may use sync once a parent signs the consent form's sync line (see [pilot security and retention](../../validation/pilot-security-and-retention.md)), so the pilot does not wait for the read. If a later version adds anything that leaves the device, this table and `site/privacy.html` change in the same pull request, before the build ships.
 
 ## Screenshots plan
 

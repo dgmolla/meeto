@@ -79,4 +79,5 @@ Review the bars monthly; a bar that has held for a month needs no more work.
 ## Files
 
 - [Invite and consent](invite-and-consent.md): the message, what a family agrees to, and the consent form.
+- [Pilot security and retention](pilot-security-and-retention.md): what iCloud sync keeps for a pilot family, what the team keeps, and how a family removes it.
 - [Check-ins and interview](check-ins-and-interview.md): the day 2, 7 and 21 calls, the optional watch session, and the week 4 interview with the fit survey.
