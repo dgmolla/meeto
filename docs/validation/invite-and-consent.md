@@ -27,7 +27,7 @@ Say these aloud or in writing, in this order.
 1. What Meadow is, and that it is still being made.
 2. What we ask: daily sessions, four calls (about 10 minutes each, 15 for the last), and optionally sharing the weekly summary.
 3. What we keep: your first name, how to reach you, your child's nickname and age, your answers, and our notes. Nothing else. The app itself sends us nothing; Apple shares crash reports and, if your device allows it, anonymous usage counts. Through TestFlight, Apple also shows us your name, email, device and how often the app was opened.
-   If you turn on iCloud sync, your child's nickname, age guess and progress are also kept in your own iCloud, encrypted. Meadow cannot read them.
+   If you turn on iCloud sync, your child's nickname, age guess, progress and the plan (with any reward you write) are also kept in your own iCloud, encrypted. Meadow cannot read them.
 4. Where it lives: one private sheet, seen only by the people building Meadow, not by anyone else.
 5. How long: until the study ends, then deleted within [30] days unless you ask us to delete sooner.
 6. Your choices: skip any question, share or not share a weekly summary, stop, or ask us to delete everything, at any time and for any reason.
@@ -48,7 +48,8 @@ I am the parent or guardian of: [nickname(s) only] (age [ ]).
 [ ] Optional: you may watch my child use Meadow once, for about 30 minutes,
     in person or on a video call I am present for. No recording.
 [ ] Optional: a grown-up may turn on iCloud sync, which keeps my child's
-    nickname, age and progress, encrypted, in my own iCloud so our devices
+    nickname, age, progress and the plan (with any reward I write), encrypted,
+    in my own iCloud so our devices
     match. Meadow cannot read them, and I can remove them at any time.
 
 I know I can skip anything, stop at any time, and ask for everything to be
