@@ -47,6 +47,10 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     /// Called when the signed-in Apple Account signed out or changed, so the kids are never sent to an account nobody chose.
     var onAccountLost: (() -> Void)?
+    #if DEBUG
+    /// Called once a fetch has finished and its status was reported, so a UI test knows when the line under the switch is final.
+    var onFetchFinished: (() -> Void)?
+    #endif
 
     init(folder: URL = URL.applicationSupportDirectory, joining: CKRecordZone.ID? = nil) {
         zoneID = joining ?? Self.ownZoneID
@@ -147,7 +151,12 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
             if !sent.savedZones.isEmpty { setZoneSaved(true) }
             if !sent.failedZoneSaves.isEmpty { onStatus?(.problem) }
         case .didFetchChanges:
-            onStatus?(.upToDate(Date()))
+            // The engine posts this after a failed fetch too, and the event carries no error. With no Apple Account it follows the
+            // account check by half a second, so calling it up to date would replace the sign-in line. Only an available account counts.
+            await reportAccount()
+            #if DEBUG
+            onFetchFinished?()
+            #endif
         default:
             break
         }

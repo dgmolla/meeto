@@ -62,6 +62,14 @@ struct FamilyTab: View {
                 .accessibilityIdentifier("icloudSwitch")
                 RowDivider()
                 SettingsText(text: family.status.line, id: "icloudStatus", weight: .medium).foregroundColor(Theme.muted)
+                    #if DEBUG
+                    .overlay(alignment: .topLeading) {
+                        if family.fetchesFinished > 0 {
+                            Color.clear.frame(width: 1, height: 1).allowsHitTesting(false)
+                                .accessibilityIdentifier("icloudFetchesDone").accessibilityLabel("\(family.fetchesFinished)")
+                        }
+                    }
+                    #endif
                 if family.joined {
                     RowDivider()
                     SettingsRow(title: family.leaving ? "Leaving…" : "Leave this family…", titleColor: .red, id: "familyLeave") { confirmingLeave = true }
