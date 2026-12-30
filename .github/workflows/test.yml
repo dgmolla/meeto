@@ -23,3 +23,33 @@ jobs:
         run: xcodebuild -version
       - name: Run the gate
         run: scripts/verify.sh
+
+  # The app's UI tests on two phones, as checks of their own so the Verify check the TestFlight
+  # gate reads keeps its meaning. A failed one fails the Test workflow, which the gate needs to succeed.
+  UI-tests:
+    name: UI tests (${{ matrix.label }})
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - phone: se
+            label: iPhone SE, oldest iOS
+          - phone: pro
+            label: iPhone Pro, newest iOS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Run the UI tests
+        run: scripts/verify.sh --ui ${{ matrix.phone }}
+      - name: Keep the result bundles of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-results-${{ matrix.phone }}
+          path: .build/ui-results
+          retention-days: 7
