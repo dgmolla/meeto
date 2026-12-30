@@ -177,6 +177,7 @@ public enum FamilyMerge {
         p.loop.missedDays = []; p.loop.resolutions = [:]; p.loop.lastDoneDay = nil; p.loop.lastDoneSentence = nil
         var sessions: [(String, SessionLogEntry)] = [], stickers: [(String, EarnedSticker)] = []
         var doneDays: [(String, String)] = []
+        var growthDays: [String] = []
         for r in merged {
             switch r.body {
             case let .plan(b):
@@ -198,9 +199,14 @@ public enum FamilyMerge {
                 p.rewards.flowerStage = g.total % Rewards.flowerStages
                 p.rewards.bloomed = g.total / Rewards.flowerStages
                 p.rewards.lastBloomDay = g.lastBloomDay
+                growthDays = g.days
             case .kid, .tombstone: break
             }
         }
+        // The flower's total can arrive before the day records it counted. A day it counts is finished, so it is kept here:
+        // otherwise this phone's own growth record would claim the total over fewer days, and the days arriving later
+        // would be counted again.
+        for day in growthDays where !p.rewards.finishedDays.contains(day) { p.rewards.finishedDays.append(day) }
         func dayOrder(_ a: String, _ b: String) -> Bool {
             (Rewards.date(fromDayKey: a) ?? .distantPast, a) < (Rewards.date(fromDayKey: b) ?? .distantPast, b)
         }
