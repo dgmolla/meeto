@@ -192,8 +192,8 @@ final class FamilySyncTests: XCTestCase {
         }
     }
 
-    /// Found by FamilySyncSimulationTests (seed 25): records reach a phone in batches, so the batch that holds the flower
-    /// of two days can arrive before the batch that holds the first day.
+    /// Records reach a phone in batches, so the batch that holds the flower of two days can arrive before the batch that
+    /// holds the first day.
     func testAFlowerThatArrivesBeforeOneOfItsDaysDoesNotCountThatDayTwice() throws {
         try a.edit(maya) { _ = $0.rewards.finishSession(on: day(0)) }
         let afterOne = FamilyRecords.split(try a.kid(maya), now: at(5))

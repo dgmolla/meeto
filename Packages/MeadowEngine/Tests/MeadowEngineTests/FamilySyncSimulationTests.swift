@@ -1,13 +1,14 @@
 import XCTest
 @testable import MeadowEngine
 
-/// Piece 2 of the family-sync plan (the seeded simulation SCR-459 asked for): two or three phones each make random
-/// edits, their records reach each other in random orders with repeats, and once every record has been delivered the
-/// rules FamilySyncTests names must hold for every seed: the same book on every phone, nothing a phone recorded lost
-/// or invented, a removed kid still removed, and the later edit winning a nickname, a plan and a skill check.
+/// Two or three phones each make random edits, their records reach each other in random orders with repeats, and once
+/// every record has been delivered the rules FamilySyncTests names must hold for every seed: the same book on every
+/// phone, nothing a phone recorded lost or invented, a removed kid still removed, and the later edit winning a kid's
+/// name and age, a plan, a skill check, a placement and a streak.
 ///
-/// A history is plain data drawn from the seed alone, so a failing seed replays exactly. A failure prints the seed and
-/// the shortest history that still fails. Replay one seed with `MEADOW_SIM_SEED=<n> swift test --filter FamilySyncSimulationTests`.
+/// A history is plain data drawn from the seed alone, and kids are picked by the minute they were added, never by their
+/// random ids, so a failing seed replays exactly. A failure prints the seed and the shortest history that still fails.
+/// Replay one seed with `MEADOW_SIM_SEED=<n> swift test --filter FamilySyncSimulationTests`.
 final class FamilySyncSimulationTests: XCTestCase {
     /// A fixed list, so every run on every machine checks the same histories.
     static let seeds: [UInt64] = Array(1...60)
@@ -15,15 +16,15 @@ final class FamilySyncSimulationTests: XCTestCase {
     // MARK: A history
 
     struct Op {
-        enum Kind: CaseIterable { case addKid, rename, removeKid, plan, session, finish, rest, miss, skillCheck, save, deliver }
+        enum Kind: CaseIterable { case addKid, rename, changeAge, removeKid, plan, session, finish, rest, miss, resolveMiss, skillCheck, stats, save, deliver }
         var t: Int          // minutes on the shared clock, strictly increasing, so no two edits tie
         var phone: Int
         var kind: Kind
         var r: UInt64       // this op's own randomness: dropping other ops never changes what it does
     }
 
-    static let weights: [(Op.Kind, Int)] = [(.addKid, 8), (.rename, 12), (.removeKid, 4), (.plan, 10), (.session, 12), (.finish, 12),
-                                            (.rest, 8), (.miss, 6), (.skillCheck, 12), (.save, 10), (.deliver, 26)]
+    static let weights: [(Op.Kind, Int)] = [(.addKid, 8), (.rename, 10), (.changeAge, 6), (.removeKid, 4), (.plan, 10), (.session, 10),
+                                            (.finish, 12), (.rest, 6), (.miss, 6), (.resolveMiss, 6), (.skillCheck, 10), (.stats, 8), (.save, 10), (.deliver, 26)]
 
     static func history(seed: UInt64) -> (phones: Int, ops: [Op]) {
         var g = SeededGenerator(seed: seed)
@@ -73,7 +74,9 @@ final class FamilySyncSimulationTests: XCTestCase {
 
     struct Truth {
         var added: Set<String> = [], removed: Set<String> = []
-        var names: [String: (t: Int, name: String)] = [:]
+        var addedAt: [String: Int] = [:]
+        var kidRecord: [String: (t: Int, name: String, age: Int?)] = [:]
+        var stats: [String: Int] = [:]
         var deadlines: [String: (t: Int, minutes: Int)] = [:]
         var finished: [String: Set<String>] = [:], rest: [String: Set<String>] = [:]
         var sessions: [String: Set<String>] = [:], stickers: [String: Set<String>] = [:]
@@ -93,25 +96,29 @@ final class FamilySyncSimulationTests: XCTestCase {
         for op in ops {
             var g = SeededGenerator(seed: op.r)
             let phone = phones[op.phone]
-            func kidIndex() -> Int? { phone.book.profiles.isEmpty ? nil : Int.random(in: 0..<phone.book.profiles.count, using: &g) }
+            /// The ids are random, so kids are put in the order they were added before one is picked.
+            func pickKid() -> ChildProfile? {
+                let kids = phone.book.profiles.sorted { (truth.addedAt[$0.id] ?? 0) < (truth.addedAt[$1.id] ?? 0) }
+                return kids.isEmpty ? nil : kids[Int.random(in: 0..<kids.count, using: &g)]
+            }
             func edit(_ change: (inout ChildProfile) -> Void) {
-                guard let i = kidIndex() else { return }
-                var p = phone.book.profiles[i]
+                guard var p = pickKid() else { return }
                 change(&p)
                 try? phone.book.update(p)
             }
             switch op.kind {
             case .addKid:
                 if let p = try? phone.book.add(nickname: "K\(op.t)", ageGuess: 4 + Int(op.r % 9)) {
-                    truth.added.insert(p.id); truth.names[p.id] = (op.t, "K\(op.t)")
+                    truth.added.insert(p.id); truth.addedAt[p.id] = op.t; truth.kidRecord[p.id] = (op.t, p.nickname, p.ageGuess)
                 }
             case .rename:
-                edit { p in p.nickname = "N\(op.t)"; truth.names[p.id] = (op.t, "N\(op.t)") }
+                edit { p in p.nickname = "N\(op.t)"; truth.kidRecord[p.id] = (op.t, p.nickname, p.ageGuess) }
+            case .changeAge:
+                // The name and the age are one record, so an age change made without a rename brings the phone's name with it. The age always
+                // differs from the phone's own, or the record would not count as edited.
+                edit { p in p.ageGuess = 4 + ((p.ageGuess ?? 4) - 4 + 1 + Int(op.r % 8)) % 10; truth.kidRecord[p.id] = (op.t, p.nickname, p.ageGuess) }
             case .removeKid:
-                if let i = kidIndex() {
-                    let id = phone.book.profiles[i].id
-                    try? phone.book.remove(id: id); truth.removed.insert(id)
-                }
+                if let p = pickKid() { try? phone.book.remove(id: p.id); truth.removed.insert(p.id) }
             case .plan:
                 edit { p in
                     var plan = ParentPlan(); plan.deadline = TimeOfDay(op.t / 60 % 24, op.t % 60)
@@ -143,6 +150,22 @@ final class FamilySyncSimulationTests: XCTestCase {
                     let key = Rewards.dayKey(Self.dayDate(minute: op.t))
                     if !p.rewards.finishedDays.contains(key) && !p.rewards.restDays.contains(key) && !p.loop.missedDays.contains(key) { p.loop.missedDays.append(key) }
                 }
+            case .resolveMiss:
+                edit { p in
+                    let action = MissAction.allCases[Int(op.r % 4)]
+                    let key = Rewards.dayKey(Self.dayDate(minute: op.t))
+                    p.applyMissAction(action, now: Self.dayDate(minute: op.t))
+                    if action == .restDay { truth.rest[p.id, default: []].insert(key) }
+                    if action == .restDay || action == .moveToTomorrow { p.loop.missedDays.removeAll { $0 == key } }
+                }
+            case .stats:
+                edit { p in
+                    p.placement = PlacementResult(shown: ["count20"], inferred: [], unverified: [], startSkillId: "count20",
+                                                  startedBelowAgeGuess: false, ageGuess: p.ageGuess, date: Self.clock(op.t))
+                    p.streak = op.t; p.lastStreakDay = Rewards.dayKey(Self.dayDate(minute: op.t))
+                    p.answerSeconds["add", default: []].append(Double(op.t))
+                    truth.stats[p.id] = op.t
+                }
             case .skillCheck:
                 edit { p in
                     let skill = ["count20", "parts5", "add10"][Int(op.r % 3)]
@@ -156,7 +179,8 @@ final class FamilySyncSimulationTests: XCTestCase {
                 let others = hub.log.filter { $0.from != op.phone }
                 guard !others.isEmpty else { break }
                 for _ in 0..<Int.random(in: 1...3, using: &g) {   // the same batch may be picked again: a repeat
-                    hub.inboxes[op.phone] += others[Int.random(in: 0..<others.count, using: &g)].records.shuffled(using: &g)
+                    // A fetch can hold part of one send: records arrive one by one as they are paged in.
+                    hub.inboxes[op.phone] += others[Int.random(in: 0..<others.count, using: &g)].records.shuffled(using: &g).filter { _ in Int.random(in: 0..<3, using: &g) > 0 }
                 }
             }
             if op.kind != .deliver { phone.save(op.t) }
@@ -199,7 +223,12 @@ final class FamilySyncSimulationTests: XCTestCase {
         for (n, b) in books.enumerated() {
             for p in b.profiles where alive.contains(p.id) {
                 let who = "phone \(n) kid \(p.nickname)"
-                if let v = truth.names[p.id], p.nickname != v.name { out.append("\(who) should be named \(v.name), the latest edit, not \(p.nickname)") }
+                if let v = truth.kidRecord[p.id], p.nickname != v.name || p.ageGuess != v.age {
+                    out.append("\(who) should be \(v.name) aged \(String(describing: v.age)), the latest edit, not \(p.nickname) aged \(String(describing: p.ageGuess))")
+                }
+                if let t = truth.stats[p.id], p.placement?.date != Self.clock(t) || p.streak != t || p.lastStreakDay != Rewards.dayKey(Self.dayDate(minute: t)) {
+                    out.append("\(who) should hold the placement and streak of minute \(t), holds streak \(p.streak) placed \(String(describing: p.placement?.date))")
+                }
                 if let v = truth.deadlines[p.id], p.loop.plan.deadline.minutes != v.minutes { out.append("\(who) plan deadline \(p.loop.plan.deadline.minutes) is not the latest edit's \(v.minutes)") }
                 check(Set(p.rewards.finishedDays), truth.finished[p.id] ?? [], "finished days", who, &out)
                 check(Set(p.rewards.restDays), truth.rest[p.id] ?? [], "rest days", who, &out)
@@ -207,7 +236,8 @@ final class FamilySyncSimulationTests: XCTestCase {
                 check(Set(p.rewards.stickers.map(\.uid)), truth.stickers[p.id] ?? [], "stickers", who, &out)
                 if p.sessionLog.count != Set(p.sessionLog.map(\.uid)).count { out.append("\(who) holds a session twice") }
                 if p.rewards.stickers.count != Set(p.rewards.stickers.map(\.uid)).count { out.append("\(who) holds a sticker twice") }
-                if !Set(p.loop.missedDays).isDisjoint(with: Set(p.rewards.finishedDays).union(p.rewards.restDays)) { out.append("\(who) still has a miss on a finished or rest day") }
+                let handled = Set(p.rewards.finishedDays).union(p.rewards.restDays).union(p.loop.resolutions.filter { $0.value == .moveToTomorrow }.keys)
+                if !Set(p.loop.missedDays).isDisjoint(with: handled) { out.append("\(who) still has a miss on a finished, rest or moved day") }
                 if p.rewards.bloomed * Rewards.flowerStages + p.rewards.flowerStage != p.rewards.finishedDays.count {
                     out.append("\(who) flower counts \(p.rewards.bloomed * Rewards.flowerStages + p.rewards.flowerStage) days, \(p.rewards.finishedDays.count) were finished")
                 }
@@ -271,6 +301,20 @@ final class FamilySyncSimulationTests: XCTestCase {
         XCTAssertEqual(one.phones, two.phones)
         XCTAssertEqual(one.ops.map { "\($0.t) \($0.phone) \($0.kind) \($0.r)" }, two.ops.map { "\($0.t) \($0.phone) \($0.kind) \($0.r)" })
         XCTAssertNotEqual(one.ops.map(\.r), Self.history(seed: 8).ops.map(\.r))
+    }
+
+    /// Kid ids are random, so two runs of one seed must still end with the same kids, named and filled the same.
+    func testASeedReplaysToTheSameBooks() {
+        func summary() -> [String] {
+            let (phones, ops) = Self.history(seed: 11)
+            var out: [String] = []
+            _ = violations(phones: phones, ops: ops) { books in
+                out = books[0].profiles.map { "\($0.nickname) \(String(describing: $0.ageGuess)) \($0.rewards.finishedDays) \($0.sessionLog.map(\.uid).sorted()) \($0.loop.missedDays)" }.sorted()
+            }
+            return out
+        }
+        XCTAssertFalse(summary().isEmpty)
+        XCTAssertEqual(summary(), summary())
     }
 
     /// The simulation is only worth running if it can fail: a phone whose final book lost a finished day must be named
