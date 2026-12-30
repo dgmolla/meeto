@@ -18,5 +18,8 @@ expect no-tests     0 ""
 expect infra        65 ""
 expect infra        65 "50 0 0"
 expect infra        70 "0 0 0"
+expect no-tests     0 "None 0 0"
+expect no-tests     0 x
+expect infra        65 x
 [ "$fail" -eq 0 ] && echo "ui-tests classification: ok"
 exit "$fail"
