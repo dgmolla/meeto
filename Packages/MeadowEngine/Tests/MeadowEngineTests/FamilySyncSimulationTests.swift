@@ -148,7 +148,7 @@ final class FamilySyncSimulationTests: XCTestCase {
             case .miss:
                 edit { p in
                     let key = Rewards.dayKey(Self.dayDate(minute: op.t))
-                    if !p.rewards.finishedDays.contains(key) && !p.rewards.restDays.contains(key) && !p.loop.missedDays.contains(key) { p.loop.missedDays.append(key) }
+                    if !p.rewards.finishedDays.contains(key) && !p.rewards.restDays.contains(key) && p.loop.resolutions[key] != .moveToTomorrow && !p.loop.missedDays.contains(key) { p.loop.missedDays.append(key) }
                 }
             case .resolveMiss:
                 edit { p in
@@ -305,16 +305,21 @@ final class FamilySyncSimulationTests: XCTestCase {
 
     /// Kid ids are random, so two runs of one seed must still end with the same kids, named and filled the same.
     func testASeedReplaysToTheSameBooks() {
-        func summary() -> [String] {
-            let (phones, ops) = Self.history(seed: 11)
+        func summary(_ seed: UInt64) -> [String] {
+            let (phones, ops) = Self.history(seed: seed)
             var out: [String] = []
             _ = violations(phones: phones, ops: ops) { books in
                 out = books[0].profiles.map { "\($0.nickname) \(String(describing: $0.ageGuess)) \($0.rewards.finishedDays) \($0.sessionLog.map(\.uid).sorted()) \($0.loop.missedDays)" }.sorted()
             }
             return out
         }
-        XCTAssertFalse(summary().isEmpty)
-        XCTAssertEqual(summary(), summary())
+        var kept = 0
+        for seed in Self.seeds.prefix(20) {
+            let first = summary(seed)
+            XCTAssertEqual(first, summary(seed), "seed \(seed)")
+            kept += first.count
+        }
+        XCTAssertGreaterThan(kept, 0, "the seeds leave kids to compare")
     }
 
     /// The simulation is only worth running if it can fail: a phone whose final book lost a finished day must be named
