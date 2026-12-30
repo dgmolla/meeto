@@ -47,7 +47,7 @@ run_once() { # attempt number; leaves the result at $RESULTS/attempt-N.xcresult
         CODE_SIGNING_ALLOWED=NO \
       || status=$?
   else
-    status=$?
+    status=1 # a boot that timed out is infrastructure, not the test run's own time limit
     echo "ui-tests: the simulator did not come up" >&2
   fi
   LAST_STATUS=$status
