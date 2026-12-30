@@ -11,9 +11,9 @@ rt = [r for r in rt if r.get("isAvailable") and r["identifier"].startswith("com.
 if not rt:
     sys.exit("ui-tests: no iOS simulator runtime is installed")
 key = lambda r: tuple(int(x) for x in r["version"].split("."))
-# A runtime newer than the selected Xcode's simulator SDK (a beta image) cannot be driven by it.
+# Major and minor only: runtime 26.4.1 belongs to SDK 26.4. A runtime newer than the selected Xcode's simulator SDK (a beta image) cannot be driven by it.
 sdk = tuple(int(x) for x in subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip().split("."))
-rt = [r for r in rt if key(r) <= sdk] or sys.exit("ui-tests: no iOS runtime the selected Xcode supports")
+rt = [r for r in rt if key(r)[:2] <= sdk[:2]] or sys.exit("ui-tests: no iOS runtime the selected Xcode supports")
 if phone == "se":
     runtime = min(rt, key=key)
     types = [d for d in dt if d["name"] == "iPhone SE (3rd generation)"]
