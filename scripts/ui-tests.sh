@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the app's UI tests (App/MeadowUITests) on one simulator phone: `se` (iPhone SE, 3rd generation,
-# on the oldest iOS runtime installed) or `pro` (the newest iPhone Pro on the newest runtime).
+# on the oldest iOS runtime installed) or `pro` (the newest iPhone Pro on the newest runtime the selected Xcode supports).
 # scripts/verify.sh --ui <se|pro> calls it. Every review-capture test skips itself without
 # MEADOW_SCREENSHOT_DIR, so none runs. It fails when any test fails, and when no test passed.
 # Optional: UI_TEST_TIMEOUT_SECONDS (default 1500) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
