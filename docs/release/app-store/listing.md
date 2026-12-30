@@ -199,7 +199,7 @@ No app preview video in the first version.
 
 Paste into the review notes field. The captain submits; no agent does.
 
-> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week opens the system share sheet with plain text; a grown-up chooses where it goes. Send feedback opens a mail to the support address, which the grown-up sends from their own mail app. Reminders are local notifications planned on the device. Meadow makes no network requests and has no analytics, ads or third-party SDKs.
+> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week opens the system share sheet with plain text; a grown-up chooses where it goes. Send feedback opens a mail to the support address, which the grown-up sends from their own mail app. Reminders are local notifications planned on the device. Meadow makes no network requests of its own: the only network path is iCloud sync, which is off until a grown-up turns it on. Meadow has no analytics, ads or third-party SDKs.
 
 ## Words to avoid
 
