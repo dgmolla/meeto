@@ -391,6 +391,7 @@ CloudKit sync is built in pieces, each its own change, with its task key:
    Stop sharing, in Apple's share sheet, or the owner's Remove Meadow's copy from iCloud deletes the zone for a joined device, which then turns sync off and keeps its kids.
    `CKSharingSupported` is set in `App/Meadow-Info.plist` and a scene delegate hands the invite to the app.
    A real two-account run, a child account joining and a participant's writes through `CKSyncEngine` are not proven yet: only a stand-in carries the screens in tests.
+   Until a lawyer's COPPA read, only a debug build has the invite: `FamilyInvites.available` is off in the Release configuration that TestFlight and the App Store get, so those builds show no Invite a grown-up row, drop an invite they open before the gate, and keep the iCloud words that name no invited grown-up.
 5. Done notes and missed-day alerts on the grown-up's phone, in the shape the prototype proves (MDW-268).
 
 Apple's sync engine needs iOS 17, so Meadow keeps iOS 16 as its lowest version and syncs only on iOS 17 and later.

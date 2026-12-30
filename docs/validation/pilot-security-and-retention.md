@@ -38,6 +38,6 @@ Signed forms and the study sheet never go into this repository, a public place.
 
 - Sync needs iOS 17 or later. On an Apple Account change or sign-out, sync turns itself off.
 - The TestFlight invite goes only to a family whose signed form has the sync line ticked. A family that leaves it unticked waits.
-- A build that carries the family invite (MDW-267) or grown-up alerts (MDW-268) waits for a lawyer's COPPA read for every family, pilot families included.
+- A build that carries the family invite (MDW-267) or grown-up alerts (MDW-268) waits for a lawyer's COPPA read for every family, pilot families included. TestFlight and App Store builds leave the family invite out until that read (`FamilyInvites.available`), so it holds no pilot build back.
 - Apple's iCloud backups may include Meadow's data under the family's own settings. Meadow does not control that.
 - The App Store build with sync waits for a lawyer's read, and so does any family outside this pilot. Issue #41 (verifiable parental consent) stays the captain's decision.

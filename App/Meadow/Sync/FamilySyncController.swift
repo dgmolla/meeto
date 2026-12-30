@@ -67,7 +67,14 @@ final class FamilySyncController: ObservableObject {
     /// working sync for a participant's that never sees the owner's own zone.
     func receive(_ metadata: CKShare.Metadata) {
         guard metadata.participantRole != .owner else { return }
-        invite = Invite(metadata: metadata)
+        hold(Invite(metadata: metadata))
+    }
+
+    /// Every invite waits here for a grown-up, the UI tests' stand-in too, so a build without family invites drops each one
+    /// before the gate shows.
+    func hold(_ pending: Invite) {
+        guard FamilyInvites.available else { return }
+        invite = pending
     }
 
     /// Joins the family the invite names. Kids on this device stay and are sent to the family, which sends its kids back.
@@ -109,7 +116,7 @@ final class FamilySyncController: ObservableObject {
 
     /// Makes the family's share and hands it to Apple's share sheet, where the owner picks who to invite and can stop sharing.
     func prepareInvite() {
-        guard #available(iOS 17, *), isOn, !joined, !preparingInvite else { return }
+        guard #available(iOS 17, *), FamilyInvites.available, isOn, !joined, !preparingInvite else { return }
         preparingInvite = true; inviteError = nil
         Task {
             do {
