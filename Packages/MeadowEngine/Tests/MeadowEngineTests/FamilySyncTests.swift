@@ -239,6 +239,27 @@ final class FamilySyncTests: XCTestCase {
         XCTAssertEqual(a.keeper.store.load().profiles.count, 4, "saved with every kid")
     }
 
+    /// MDW-186 piece 4: a grown-up on another Apple Account joins the family with kids and days of their own; local kids merge in.
+    func testAPhoneThatWorkedAloneAndThenJoinsTheFamilyKeepsItsKidsAndGivesThemToTheFamily() throws {
+        try a.edit(maya) { _ = $0.rewards.finishSession(on: day(0)) }
+        exchange(at(5))
+        let c = Device("c", hub: hub)
+        c.keeper.sync = DeviceOnlySync()
+        let leo = try c.book.add(nickname: "Leo", ageGuess: 6).id
+        try c.edit(leo) { p in _ = p.rewards.finishSession(on: day(1)); p.records["count20"] = SkillRecord(state: .passedAlone, lastCheck: day(1)) }
+        c.save(at(6))
+        XCTAssertEqual(c.book.profiles.map(\.id), [leo], "alone, nothing has arrived")
+
+        c.keeper.sync = MemorySync(name: "c", hub: hub)
+        c.keeper.resendEverything()
+        a.keeper.resendEverything()   // the hub keeps no history; the family's store hands a newcomer every record
+        a.save(at(10)); c.save(at(10)); a.save(at(11)); c.save(at(11)); b.save(at(12))
+        for d in [a!, b!, c] { XCTAssertEqual(Set(d.book.profiles.map(\.id)), [maya, leo]) }
+        XCTAssertEqual(try a.kid(leo).rewards.finishedDays, [Rewards.dayKey(day(1))])
+        XCTAssertEqual(try c.kid(maya).rewards.finishedDays, [Rewards.dayKey(day(0))])
+        XCTAssertEqual(try b.kid(leo).records["count20"]?.state, .passedAlone)
+    }
+
     func testTheActiveKidAndAlertSettingsStayOnTheirPhone() throws {
         let leo = try b.book.add(nickname: "Leo", ageGuess: 6).id
         try b.book.select(id: leo)

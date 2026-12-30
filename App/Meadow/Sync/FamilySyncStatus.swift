@@ -19,7 +19,7 @@ enum FamilySyncStatus: Equatable {
         case .starting: return "Turning on…"
         case .noAccount: return "Sign in to iCloud in the Settings app to sync."
         case .restricted: return "iCloud is turned off for Meadow on this device."
-        case .iCloudFull: return "Your iCloud is full. Free some space to keep syncing."
+        case .iCloudFull: return "The iCloud that keeps your family's kids is full, so syncing is paused. The grown-up who owns that iCloud can free some space."
         case .problem: return "Could not reach iCloud. Meadow tries again by itself."
         case .upToDate(let date): return "On. Last checked \(date.formatted(date: .omitted, time: .shortened))."
         }

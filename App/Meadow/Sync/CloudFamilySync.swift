@@ -6,11 +6,16 @@ import MeadowEngine
 /// `FamilyRecord`. Only the record's kind is a plain field and each record is named by a hash of its id; everything else is in one sealed
 /// payload set through `encryptedValues` (`FamilyWire`). Meadow runs no server: this talks only to the signed-in iCloud account.
 ///
+/// A family has one zone, owned by the grown-up who set it up. That grown-up reaches it through the private database; a grown-up
+/// on another Apple Account, who accepted an invite (a zone-wide read-write share), reaches the same zone through the shared
+/// database. `joining` is the owner's zone as the invite named it, and it makes this object a participant: it never saves the zone
+/// and it keeps its own state file, since a sync engine's state belongs to one database.
+///
 /// `CKSyncEngine` needs iOS 17, so the app builds this object only there and leaves older systems device-only.
 @available(iOS 17, *)
 final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchecked Sendable {
     static let containerID = "iCloud.com.dgmolla.meadow"
-    static let zoneID = CKRecordZone.ID(zoneName: "MeadowFamily", ownerName: CKCurrentUserDefaultName)
+    static let ownZoneID = CKRecordZone.ID(zoneName: "MeadowFamily", ownerName: CKCurrentUserDefaultName)
     static let recordType = "FamilyRecord"
 
     let mode = FamilySyncMode.family
@@ -35,20 +40,25 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
     private var inbox: [FamilyRecord] = []
     private let file: URL
     private let container: CKContainer
+    let zoneID: CKRecordZone.ID
+    /// True when this device joined another Apple Account's family.
+    var isParticipant: Bool { zoneID != Self.ownZoneID }
     private var engine: CKSyncEngine!
 
     /// Called when the signed-in Apple Account signed out or changed, so the kids are never sent to an account nobody chose.
     var onAccountLost: (() -> Void)?
 
-    init(folder: URL = URL.applicationSupportDirectory) {
-        file = folder.appending(path: "family-cloud.json")
+    init(folder: URL = URL.applicationSupportDirectory, joining: CKRecordZone.ID? = nil) {
+        zoneID = joining ?? Self.ownZoneID
+        file = folder.appending(path: joining == nil ? "family-cloud.json" : "family-cloud-joined.json")
         container = CKContainer(identifier: Self.containerID)
         saved = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         super.init()
-        var config = CKSyncEngine.Configuration(database: container.privateCloudDatabase, stateSerialization: saved.state, delegate: self)
+        let database = joining == nil ? container.privateCloudDatabase : container.sharedCloudDatabase
+        var config = CKSyncEngine.Configuration(database: database, stateSerialization: saved.state, delegate: self)
         config.automaticallySync = true
         engine = CKSyncEngine(config)
-        if saved.state == nil { engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))]) }
+        if saved.state == nil, !isParticipant { engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))]) }
         Task { await reportAccount() }
     }
 
@@ -68,10 +78,36 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     // MARK: Removing the family's copy
 
-    /// Deletes the family's zone from iCloud, and with it every record Meadow keeps there. Kids stay on this device.
+    /// Deletes the family's zone from the owner's iCloud, and with it every record Meadow keeps there and the share that
+    /// reached other grown-ups. Kids stay on this device.
     static func removeCloudCopy() async throws {
-        do { _ = try await CKContainer(identifier: containerID).privateCloudDatabase.deleteRecordZone(withID: zoneID) }
+        do { _ = try await CKContainer(identifier: containerID).privateCloudDatabase.deleteRecordZone(withID: ownZoneID) }
         catch let error as CKError where error.code == .zoneNotFound { return }
+    }
+
+    /// A participant leaves by deleting the owner's zone from their own shared database, which removes only their access.
+    static func leave(zone: CKRecordZone.ID) async throws {
+        do { _ = try await CKContainer(identifier: containerID).sharedCloudDatabase.deleteRecordZone(withID: zone) }
+        catch let error as CKError where error.code == .zoneNotFound { return }
+    }
+
+    /// Accepts an invite so the owner's zone shows in this device's shared database.
+    static func accept(_ metadata: CKShare.Metadata) async throws {
+        _ = try await CKContainer(identifier: containerID).accept(metadata)
+    }
+
+    /// The share of the owner's zone, made on first use. Anyone invited gets read and write; nobody gets in by link alone.
+    static func familyShare() async throws -> (CKShare, CKContainer) {
+        let container = CKContainer(identifier: containerID)
+        let database = container.privateCloudDatabase
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: ownZoneID)
+        if let existing = try? await database.record(for: shareID) as? CKShare { return (existing, container) }
+        let share = CKShare(recordZoneID: ownZoneID)
+        share.publicPermission = .none
+        share[CKShare.SystemFieldKey.title] = "Meadow family"
+        let result = try await database.modifyRecords(saving: [share], deleting: [])
+        guard case .success(let record)? = result.saveResults[share.recordID], let saved = record as? CKShare else { throw CKError(.internalError) }
+        return (saved, container)
     }
 
     /// Forgets this device's sync state, for when sync is turned off.
@@ -94,10 +130,13 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
             @unknown default: break
             }
         case .fetchedDatabaseChanges(let changes):
-            if changes.deletions.contains(where: { $0.zoneID == Self.zoneID }) { onZoneRemoved?() }
+            if changes.deletions.contains(where: { $0.zoneID == zoneID }) { onZoneRemoved?() }
         case .fetchedRecordZoneChanges(let changes):
             var arrived = false
-            for modification in changes.modifications { arrived = ingest(modification.record, syncEngine: syncEngine) || arrived }
+            // A shared database holds every family this Apple Account ever accepted; only this device's family is read.
+            for modification in changes.modifications where modification.record.recordID.zoneID == zoneID {
+                arrived = ingest(modification.record, syncEngine: syncEngine) || arrived
+            }
             persist()
             if arrived { onIncoming?() }
         case .sentRecordZoneChanges(let sent):
@@ -112,6 +151,12 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
         default:
             break
         }
+    }
+
+    func nextFetchChangesOptions(_ context: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions {
+        var options = context.options
+        options.scope = .zoneIDs([zoneID])
+        return options
     }
 
     func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
@@ -154,7 +199,7 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     private func apply(_ changes: FamilyReplica.Changes, on syncEngine: CKSyncEngine? = nil) {
         let target = syncEngine ?? engine!
-        func id(_ name: String) -> CKRecord.ID { CKRecord.ID(recordName: name, zoneID: Self.zoneID) }
+        func id(_ name: String) -> CKRecord.ID { CKRecord.ID(recordName: name, zoneID: zoneID) }
         if !changes.save.isEmpty { target.state.add(pendingRecordZoneChanges: changes.save.map { .saveRecord(id($0)) }) }
         if !changes.delete.isEmpty {
             lock.lock(); for name in changes.delete { saved.systemFields[name] = nil }; lock.unlock()
@@ -185,10 +230,10 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
             syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
         case .zoneNotFound:
             lock.lock(); let savedBefore = saved.zoneSaved; lock.unlock()
-            if savedBefore {
-                onZoneRemoved?()   // this device had saved the zone, so another device removed it
+            if savedBefore || isParticipant {
+                onZoneRemoved?()   // this device had saved the zone, or only reads the owner's: either way it is gone
             } else {
-                syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
+                syncEngine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
                 syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
             }
         case .unknownItem:
@@ -205,8 +250,8 @@ final class CloudFamilySync: NSObject, FamilySync, CKSyncEngineDelegate, @unchec
 
     private func requeueEverything() {
         lock.lock(); let names = Array(saved.replica.latest.keys); lock.unlock()
-        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
-        engine.state.add(pendingRecordZoneChanges: names.map { .saveRecord(CKRecord.ID(recordName: $0, zoneID: Self.zoneID)) })
+        if !isParticipant { engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))]) }
+        engine.state.add(pendingRecordZoneChanges: names.map { .saveRecord(CKRecord.ID(recordName: $0, zoneID: zoneID)) })
     }
 
     private func reportAccount() async {

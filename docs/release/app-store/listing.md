@@ -172,9 +172,9 @@ Answer from Apple's own view of what the app does, and nothing more.
 | Required-reason APIs | UserDefaults, reason CA92.1 (the app's own saved settings). | Declared in the privacy manifest. |
 | Permission prompts | One: notifications. | Local reminders only. iCloud sync adds no prompt. No camera, microphone, location, contacts or photos. |
 
-Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage, or in the grown-up's own iCloud when they turn sync on: every value is encrypted there and only that Apple Account's devices can read it. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
+Why "Data Not Collected" is true: Apple counts data as collected only when it leaves the device in a way the developer or a partner can read it. Meadow's nickname, age guess and progress stay in the app's own storage, or in the grown-up's own iCloud when they turn sync on: every value is encrypted there and only that Apple Account's devices, and the Apple Accounts of grown-ups it invites through Apple's share sheet, can read it. The share sheet sends text only when a grown-up taps Share the week and picks a destination. Send feedback opens a mail in the grown-up's mail app to the support address; Meadow does not send it.
 
-Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The two share buttons are behind the grown-up question.
+Kids Category rules this meets: no third-party analytics or advertising, no links out of the app, and no purchases. The share buttons (Share the week, and Invite a grown-up while iCloud sync is on) are behind the grown-up question.
 
 Apple's own crash and usage reports come from Apple's systems, not from Meadow, and need no answer in the label.
 
@@ -199,7 +199,7 @@ No app preview video in the first version.
 
 Paste into the review notes field. The captain submits; no agent does.
 
-> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week opens the system share sheet with plain text; a grown-up chooses where it goes. Send feedback opens a mail to the support address, which the grown-up sends from their own mail app. Reminders are local notifications planned on the device. Meadow makes no network requests and has no analytics, ads or third-party SDKs.
+> No sign-in is required; there are no accounts. The grown-up area is behind a multiplication question a young child is unlikely to answer. Share the week opens the system share sheet with plain text; a grown-up chooses where it goes. Send feedback opens a mail to the support address, which the grown-up sends from their own mail app. Reminders are local notifications planned on the device. Meadow makes no network requests of its own: the only network path is iCloud sync, which is off until a grown-up turns it on, and Invite a grown-up, which opens Apple's share sheet so a grown-up can share the family's iCloud space with another Apple Account. Meadow has no analytics, ads or third-party SDKs.
 
 ## Words to avoid
 

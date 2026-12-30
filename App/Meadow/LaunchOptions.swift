@@ -7,6 +7,10 @@ struct LaunchOptions {
     var silent = false
     /// `-uitest-familysync`: the iCloud switch drives a stand-in that talks to nothing, since a simulator has no iCloud account (UI tests only).
     var standInSync = false
+    /// `-uitest-familyinvite`: a stand-in invite opens once the app is up, since a simulator cannot open a real iCloud share link (UI tests only).
+    var standInInvite = false
+    /// `-uitest-joinfails`: joining the stand-in invite fails, as it does with no connection (UI tests only).
+    var standInJoinFails = false
     /// `-uitest-accountlost`: with the stand-in on, the stand-in reports the Apple Account gone a moment after it connects, as CloudKit does on sign-out.
     var standInAccountLost = false
     var seed: UInt64?
@@ -80,6 +84,8 @@ struct LaunchOptions {
         o.resetProfile = args.contains("-uitest-reset")
         o.silent = args.contains("-uitest-silent")
         o.standInSync = args.contains("-uitest-familysync")
+        o.standInInvite = args.contains("-uitest-familyinvite")
+        o.standInJoinFails = args.contains("-uitest-joinfails")
         o.standInAccountLost = args.contains("-uitest-accountlost")
         if let i = args.firstIndex(of: "-uitest-walkrate"), args.indices.contains(i + 1), let rate = Double(args[i + 1]), rate > 0 { o.walkRate = rate }
         else if o.silent { o.walkRate = 40 }
