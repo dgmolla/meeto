@@ -11,6 +11,9 @@ rt = [r for r in rt if r.get("isAvailable") and r["identifier"].startswith("com.
 if not rt:
     sys.exit("ui-tests: no iOS simulator runtime is installed")
 key = lambda r: tuple(int(x) for x in r["version"].split("."))
+# A runtime newer than the selected Xcode's simulator SDK (a beta image) cannot be driven by it.
+sdk = tuple(int(x) for x in subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip().split("."))
+rt = [r for r in rt if key(r) <= sdk] or sys.exit("ui-tests: no iOS runtime the selected Xcode supports")
 if phone == "se":
     runtime = min(rt, key=key)
     types = [d for d in dt if d["name"] == "iPhone SE (3rd generation)"]
@@ -39,7 +42,9 @@ classify() { # exit status, counts -> pass | tests-failed | no-tests | infra
   local status="$1" counts="${2:-}"
   if [ -z "$counts" ]; then [ "$status" -eq 0 ] && echo no-tests || echo infra; return; fi
   set -- $counts
-  local passed="$1" failed="$2"
+  local passed="${1:-}" failed="${2:-}"
+  # Counts that are not numbers are an unreadable result: fail closed, never pass.
+  case "$passed$failed" in *[!0-9]*|"") [ "$status" -eq 0 ] && echo no-tests || echo infra; return ;; esac
   if [ "$failed" -gt 0 ]; then echo tests-failed
   elif [ "$status" -ne 0 ]; then echo infra
   elif [ "$passed" -eq 0 ]; then echo no-tests

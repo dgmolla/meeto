@@ -58,7 +58,7 @@ What they do not have is the daily discipline and the parent loop.
 - `App/Meadow.xcodeproj`, scheme `Meadow`: the iPhone and iPad app and its UI tests.
 - `Packages/MeadowEngine`: the session engine (problems, tutor hints, rewards), tested on its own.
 
-Run `scripts/verify.sh` (CI runs it as the `Verify` check) and the UI tests below before a change is done. The script runs the secrets scan, the engine tests and a build-for-testing; it does not run the UI tests.
+Run `scripts/verify.sh` (CI runs it as the `Verify` check) and the UI tests below before a change is done. The script runs the secrets scan, the engine tests and a build-for-testing; it does not run the UI tests: CI runs those as two more checks, `scripts/verify.sh --ui se` and `--ui pro`.
 
 Shipping to TestFlight happens on GitHub: `.github/workflows/testflight.yml` runs `scripts/release/testflight.sh` after each merge to `main` passes its tests (try the script safely with `--dry-run --assume-latest-build N`; its tests are `scripts/release/test-*.sh`). The rules, the four release states and rollback are in `.claude/skills/meadow-release/SKILL.md`. Submitting for App Review and releasing stay with the captain.
 
