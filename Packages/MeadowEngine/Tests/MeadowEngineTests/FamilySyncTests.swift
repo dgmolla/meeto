@@ -192,6 +192,23 @@ final class FamilySyncTests: XCTestCase {
         }
     }
 
+    /// Records reach a phone in batches, so the batch that holds the flower of two days can arrive before the batch that
+    /// holds the first day.
+    func testAFlowerThatArrivesBeforeOneOfItsDaysDoesNotCountThatDayTwice() throws {
+        try a.edit(maya) { _ = $0.rewards.finishSession(on: day(0)) }
+        let afterOne = FamilyRecords.split(try a.kid(maya), now: at(5))
+        try a.edit(maya) { _ = $0.rewards.finishSession(on: day(1)) }
+        let afterTwo = FamilyRecords.split(try a.kid(maya), now: at(6))
+        let secondBatch = afterTwo.filter { [.kid, .growth].contains($0.kind) || $0.id.hasSuffix(Rewards.dayKey(day(1))) }
+        let firstBatch = afterOne.filter { $0.kind == .growth || $0.id.hasSuffix(Rewards.dayKey(day(0))) }
+        let first = FamilyMerge.apply(secondBatch, to: ProfileBook(), ledger: FamilyLedger(), now: at(10))
+        let own = FamilyRecords.split(try XCTUnwrap(first.book.profiles.first), previous: first.ledger.records, now: at(11))
+        let second = FamilyMerge.apply(firstBatch + own, to: first.book, ledger: first.ledger, now: at(12))
+        let rewards = try XCTUnwrap(second.book.profiles.first).rewards
+        XCTAssertEqual(rewards.finishedDays, [Rewards.dayKey(day(0)), Rewards.dayKey(day(1))])
+        XCTAssertEqual(rewards.bloomed * Rewards.flowerStages + rewards.flowerStage, 2)
+    }
+
     func testTheFlowerBloomsOnceWhenTheMergedDaysReachTheTop() throws {
         try a.edit(maya) { p in for n in 0..<3 { _ = p.rewards.finishSession(on: day(n)) } }
         try b.edit(maya) { p in for n in 2..<5 { _ = p.rewards.finishSession(on: day(n)) } }
