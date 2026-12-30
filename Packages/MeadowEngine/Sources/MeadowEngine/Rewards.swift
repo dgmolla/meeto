@@ -29,14 +29,19 @@ public struct EarnedSticker: Codable, Equatable {
     /// Names this one sticker on every device: random for a new sticker, so two devices that earn the same art on the
     /// same day keep two. A sticker stored before this field gets a name made from its words, the same on every device.
     public var uid: String
+    /// Its place among its day's stickers, set by `finishSession`; nil for one stored before this field.
+    public var placeInDay: Int?
 
-    public init(id: String, day: String, uid: String = UUID().uuidString) { self.id = id; self.day = day; self.uid = uid }
+    public init(id: String, day: String, uid: String = UUID().uuidString, placeInDay: Int? = nil) {
+        self.id = id; self.day = day; self.uid = uid; self.placeInDay = placeInDay
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         day = try c.decode(String.self, forKey: .day)
         uid = try c.decodeIfPresent(String.self, forKey: .uid) ?? LegacyName.of("sticker/\(day)/\(id)")
+        placeInDay = try c.decodeIfPresent(Int.self, forKey: .placeInDay)
     }
 }
 
@@ -136,7 +141,8 @@ public struct RewardBook: Codable, Equatable {
 
     public mutating func finishSession(on date: Date) -> Earned {
         let key = Rewards.dayKey(date)
-        let sticker = EarnedSticker(id: Rewards.stickerCatalog[stickers.count % Rewards.stickerCatalog.count], day: key)
+        let sticker = EarnedSticker(id: Rewards.stickerCatalog[stickers.count % Rewards.stickerCatalog.count], day: key,
+                                    placeInDay: stickers.nextPlace(on: key))
         stickers.append(sticker)
         var grew = false, bloomedNow = false
         if !finishedDays.contains(key) {

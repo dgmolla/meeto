@@ -11,9 +11,12 @@ public struct SessionLogEntry: Codable, Equatable {
     public var passedAlone: Bool
     /// Names this one session on every device: random for a new one, made from its words for one stored before this field.
     public var uid: String
-    public init(day: String, skillId: String, minutes: Int, problems: Int, firstTry: Int, passedAlone: Bool, uid: String = UUID().uuidString) {
+    /// Its place among its day's sessions, set by `ChildProfile.logSession`; nil for one stored before this field.
+    public var placeInDay: Int?
+    public init(day: String, skillId: String, minutes: Int, problems: Int, firstTry: Int, passedAlone: Bool, uid: String = UUID().uuidString,
+                placeInDay: Int? = nil) {
         self.day = day; self.skillId = skillId; self.minutes = minutes; self.problems = problems; self.firstTry = firstTry; self.passedAlone = passedAlone
-        self.uid = uid
+        self.uid = uid; self.placeInDay = placeInDay
     }
 
     public init(from decoder: Decoder) throws {
@@ -26,6 +29,17 @@ public struct SessionLogEntry: Codable, Equatable {
         passedAlone = try c.decode(Bool.self, forKey: .passedAlone)
         uid = try c.decodeIfPresent(String.self, forKey: .uid)
             ?? LegacyName.of("session/\(day)/\(skillId)/\(minutes)-\(problems)-\(firstTry)-\(passedAlone)")
+        placeInDay = try c.decodeIfPresent(Int.self, forKey: .placeInDay)
+    }
+}
+
+extension ChildProfile {
+    /// Adds a finished session after every other one of its day, and keeps the newest 200.
+    public mutating func logSession(_ entry: SessionLogEntry) {
+        var entry = entry
+        entry.placeInDay = sessionLog.nextPlace(on: entry.day)
+        sessionLog.append(entry)
+        if sessionLog.count > 200 { sessionLog.removeFirst(sessionLog.count - 200) }
     }
 }
 

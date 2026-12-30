@@ -166,7 +166,8 @@ public enum FamilyMerge {
     }
 
     /// A kid from merged records. Settings that stay on a device (`alertedDay`, `doneNotedDay`) are kept from `base`.
-    /// Lists are put in day order, so devices that merged the same records hold the same kid.
+    /// Lists are put in day order, and a day's sessions and stickers in their places in the day, so devices that merged the
+    /// same records hold the same kid as the device that made them.
     static func assemble(kidId: String, merged: [FamilyRecord], base: ChildProfile?) -> ChildProfile? {
         guard let kid = merged.compactMap({ r -> FamilyRecord.KidBody? in if case let .kid(b) = r.body { return b } else { return nil } }).first else { return nil }
         var p = base ?? ChildProfile(id: kidId, nickname: kid.nickname)
@@ -211,9 +212,32 @@ public enum FamilyMerge {
             (Rewards.date(fromDayKey: a) ?? .distantPast, a) < (Rewards.date(fromDayKey: b) ?? .distantPast, b)
         }
         p.rewards.finishedDays.sort(by: dayOrder); p.rewards.restDays.sort(by: dayOrder); p.loop.missedDays.sort(by: dayOrder)
-        p.sessionLog = sessions.sorted { (a, b) in a.1.day == b.1.day ? a.0 < b.0 : dayOrder(a.1.day, b.1.day) }.map(\.1)
-        p.rewards.stickers = stickers.sorted { a, b in a.1.day == b.1.day ? a.0 < b.0 : dayOrder(a.1.day, b.1.day) }.map(\.1)
+        // Two phones can give one day the same place, so the record id breaks the tie. One stored before places existed has
+        // none and sorts first, by its record id.
+        func listOrder<T: PlacedInDay>(_ a: (String, T), _ b: (String, T)) -> Bool {
+            guard a.1.day == b.1.day else { return dayOrder(a.1.day, b.1.day) }
+            return (a.1.placeInDay ?? -1, a.0) < (b.1.placeInDay ?? -1, b.0)
+        }
+        p.sessionLog = sessions.sorted(by: listOrder).map(\.1)
+        p.rewards.stickers = stickers.sorted(by: listOrder).map(\.1)
         if let latest = doneDays.sorted(by: { dayOrder($0.0, $1.0) }).last { p.loop.lastDoneDay = latest.0; p.loop.lastDoneSentence = latest.1 }
         return p
+    }
+}
+
+/// A session or a sticker, which every device lists by day and then by its place in the day (`FamilyMerge.assemble`).
+protocol PlacedInDay {
+    var day: String { get }
+    var placeInDay: Int? { get }
+}
+
+extension SessionLogEntry: PlacedInDay {}
+extension EarnedSticker: PlacedInDay {}
+
+extension Array where Element: PlacedInDay {
+    /// One more than the highest place held for `day`, not the day's count: a phone holding only part of another phone's
+    /// day would otherwise give a new one a place already taken, and the merge could sort it before an earlier one.
+    func nextPlace(on day: String) -> Int {
+        (lazy.filter { $0.day == day }.compactMap(\.placeInDay).max() ?? -1) + 1
     }
 }
