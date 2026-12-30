@@ -28,7 +28,7 @@ struct FamilyTab: View {
     var body: some View {
         GrownUpPage(title: "Family", titleID: "manageTitle", leading: nil, trailing: done) {
             SettingsGroup(header: cloudOn ? "Kids in your family" : "Kids on this device",
-                          footer: cloudOn ? (family.joined ? "Only a nickname and an age guess are kept, on this device and in the family's iCloud." : "Only a nickname and an age guess are kept, on this device and in your iCloud.")
+                          footer: cloudOn ? (family.joined ? "Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in the family's iCloud." : "Only a nickname, an age guess, progress and the plan, with any reward you write, are kept, on this device and in your iCloud.")
                                           : "Up to \(ProfileBook.maxProfiles) kids. Only a nickname and an age guess are kept, on this device.",
                           footerID: "kidsFooter") {
                 ForEach(Array(book.profiles.enumerated()), id: \.element.id) { index, p in
@@ -51,8 +51,8 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames and progress are kept in the iCloud of the grown-up who invited you, and every grown-up in the family can see and change them. Meadow has no server and cannot read them."
-                                         : "Keeps your kids' nicknames and progress in your own iCloud so your family's devices match. A grown-up you invite can see and change them there too. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
+            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames, age guesses, progress and the plan, with any reward you write, are kept in the iCloud of the grown-up who invited you, and every grown-up in the family can see and change them. Meadow has no server and cannot read them."
+                                         : "Keeps your kids' nicknames, age guesses, progress and the plan, with any reward you write, in your own iCloud so your family's devices match. A grown-up you invite can see and change them there too. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
                 Toggle(isOn: Binding(get: { family.isOn }, set: { family.set($0) })) {
                     Text("Sync with iCloud").roundedFont(17, .semibold)
                 }
