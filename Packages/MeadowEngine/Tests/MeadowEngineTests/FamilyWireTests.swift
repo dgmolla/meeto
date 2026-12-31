@@ -10,6 +10,7 @@ final class FamilyWireTests: XCTestCase {
         var book = ProfileBook()
         var p = try book.add(nickname: "Maya Rose", ageGuess: 7)
         _ = p.rewards.finishSession(on: t0)
+        p.logSession(SessionLogEntry(day: Rewards.dayKey(t0), skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true))
         p.records["count20"] = SkillRecord(state: .passedAlone, lastCheck: t0)
         return p
     }

@@ -412,6 +412,49 @@ final class FamilySyncTests: XCTestCase {
         }
     }
 
+    /// A phone lists a day's sessions in the order it finished them, so a phone that merged them must list them that way too,
+    /// whichever way their random uids sort.
+    func testOneDaysSessionsAndStickersShowInTheOrderTheirPhoneMadeThemOnEveryPhone() throws {
+        let today = Rewards.dayKey(day(0))
+        let first = "B6F1C2D4-7A35-4E1B-9C0D-2F8E6A1B3C51", second = "A1E7D9F0-3B62-4C8A-8E5F-7D0C4B2A9E16"   // sort against the order made
+        try a.edit(maya) { p in
+            _ = p.rewards.finishSession(on: day(0))
+            p.logSession(SessionLogEntry(day: today, skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true, uid: first))
+            _ = p.rewards.finishSession(on: day(0))
+            p.logSession(SessionLogEntry(day: today, skillId: "parts5", minutes: 12, problems: 12, firstTry: 9, passedAlone: false, uid: second))
+            p.rewards.stickers[0].uid = first; p.rewards.stickers[1].uid = second
+        }
+        exchange(at(10))
+        for d in [a!, b!] {
+            XCTAssertEqual(try d.kid(maya).sessionLog.map(\.uid), [first, second])
+            XCTAssertEqual(try d.kid(maya).rewards.stickers.map(\.uid), [first, second])
+        }
+    }
+
+    /// Records arrive in batches, so a phone can hold the second of another phone's sessions of a day without the first. A
+    /// session it then finishes that day comes after both, on both phones.
+    func testASessionFinishedOnAPartlyArrivedDayComesAfterItOnEveryPhone() throws {
+        let today = Rewards.dayKey(day(0))
+        let bFirst = "C4A8E2B6-1D3F-4A7C-9B5E-0F2D8C6A4E13", bSecond = "B2D6F0A4-8C1E-4B3D-A7F9-5E0C2A8D6B47"
+        let aOwn = "A9C3E7B1-5F2D-4E8A-B6C0-3D7F1A5E9C82"   // sorts before both of b's
+        try b.edit(maya) { p in
+            p.logSession(SessionLogEntry(day: today, skillId: "count20", minutes: 8, problems: 12, firstTry: 10, passedAlone: true, uid: bFirst))
+            p.logSession(SessionLogEntry(day: today, skillId: "parts5", minutes: 12, problems: 12, firstTry: 9, passedAlone: false, uid: bSecond))
+        }
+        b.save(at(10))
+        func isBFirst(_ r: FamilyRecord) -> Bool { if case let .session(e) = r.body { return e.uid == bFirst } else { return false } }
+        let held = (hub.inboxes["a"] ?? []).filter(isBFirst)
+        hub.inboxes["a"] = (hub.inboxes["a"] ?? []).filter { !isBFirst($0) }
+        a.save(at(20))
+        XCTAssertEqual(try a.kid(maya).sessionLog.map(\.uid), [bSecond])
+        try a.edit(maya) { p in
+            p.logSession(SessionLogEntry(day: today, skillId: "add10", minutes: 6, problems: 12, firstTry: 11, passedAlone: true, uid: aOwn))
+        }
+        hub.inboxes["a", default: []] += held
+        exchange(at(30))
+        for d in [a!, b!] { XCTAssertEqual(try d.kid(maya).sessionLog.map(\.uid), [bFirst, bSecond, aOwn]) }
+    }
+
     func testKidsMergedIntoAnEmptyBookLeaveOneSelected() throws {
         let c = Device("c", hub: hub)
         hub.inboxes["c"] = FamilyRecords.split(try a.kid(maya), now: at(0))   // what a joining phone is sent

@@ -3,8 +3,8 @@ import XCTest
 
 /// Two or three phones each make random edits, their records reach each other in random orders with repeats, and once
 /// every record has been delivered the rules FamilySyncTests names must hold for every seed: the same book on every
-/// phone, nothing a phone recorded lost or invented, a removed kid still removed, and the later edit winning a kid's
-/// name and age, a plan, a skill check, a placement and a streak.
+/// phone, a day's sessions and stickers in the same order included, nothing a phone recorded lost or invented, a removed
+/// kid still removed, and the later edit winning a kid's name and age, a plan, a skill check, a placement and a streak.
 ///
 /// A history is plain data drawn from the seed alone, and kids are picked by the minute they were added, never by their
 /// random ids, so a failing seed replays exactly. A failure prints the seed and the shortest history that still fails.
@@ -126,9 +126,9 @@ final class FamilySyncSimulationTests: XCTestCase {
                 }
             case .session:
                 edit { p in
-                    let uid = "s\(op.t)"
-                    p.sessionLog.append(SessionLogEntry(day: Rewards.dayKey(Self.dayDate(minute: op.t)), skillId: "count20", minutes: 5 + Int(op.r % 9),
-                                                        problems: 12, firstTry: 6 + Int(op.r % 6), passedAlone: op.r % 2 == 0, uid: uid))
+                    let uid = "s" + String(op.r, radix: 36)   // random like the app's, so a day's uids do not sort in the order they were made
+                    p.logSession(SessionLogEntry(day: Rewards.dayKey(Self.dayDate(minute: op.t)), skillId: "count20", minutes: 5 + Int(op.r % 9),
+                                                 problems: 12, firstTry: 6 + Int(op.r % 6), passedAlone: op.r % 2 == 0, uid: uid))
                     truth.sessions[p.id, default: []].insert(uid)
                 }
             case .finish:
@@ -204,16 +204,8 @@ final class FamilySyncSimulationTests: XCTestCase {
         var out: [String] = []
         if !settled { out.append("the phones were still sending records after ten rounds") }
         let alive = truth.added.subtracting(truth.removed)
-        // Two sessions or stickers of one day sit in the order the phone made them on that phone and in uid order on a phone
-        // that merged them, so only their order within a day is set aside. Every other difference fails.
-        func byId(_ b: ProfileBook) -> [String: ChildProfile] {
-            Dictionary(uniqueKeysWithValues: b.profiles.map { p in
-                var q = p
-                q.sessionLog.sort { ($0.day, $0.uid) < ($1.day, $1.uid) }
-                q.rewards.stickers.sort { ($0.day, $0.uid) < ($1.day, $1.uid) }
-                return (p.id, q)
-            })
-        }
+        // Whole kids, the order of a day's sessions and stickers included.
+        func byId(_ b: ProfileBook) -> [String: ChildProfile] { Dictionary(uniqueKeysWithValues: b.profiles.map { ($0.id, $0) }) }
         let first = byId(books[0])
         for (n, b) in books.enumerated() where n > 0 && byId(b) != first { out.append("phone \(n) ends with a different book from phone 0") }
         for (n, b) in books.enumerated() {
