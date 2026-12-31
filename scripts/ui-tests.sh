@@ -3,15 +3,16 @@
 # on the oldest iOS runtime installed) or `pro` (the newest iPhone Pro on the newest runtime the selected Xcode supports).
 # scripts/verify.sh --ui <se|pro> calls it. Every review-capture test skips itself without
 # MEADOW_SCREENSHOT_DIR, so none runs. It fails when any test fails, and when no test passed.
-# Optional: UI_TEST_TIMEOUT_SECONDS (default 1500) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
-# (default 240) one simulator boot, UI_RESULTS_DIR (default .build/ui-results). Two attempts at their
-# worst take 2 x (240 + 1500) s, which has to fit the workflow job's timeout.
+# Optional: UI_TEST_TIMEOUT_SECONDS (default 5100: the suite needs about 60 minutes on a GitHub runner) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
+# (default 240) one simulator boot, UI_RESULTS_DIR (default .build/ui-results). A run the limit stops
+# fails with no retry; a retry after another infrastructure fault has only what is left of the
+# workflow job's 100 minutes, and the job's own limit then fails it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 PHONE="${1:?usage: ui-tests.sh se|pro}"
-TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-1500}"
+TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-5100}"
 BOOT_TIMEOUT="${UI_BOOT_TIMEOUT_SECONDS:-240}"
 RESULTS="${UI_RESULTS_DIR:-$ROOT/.build/ui-results}"
 DERIVED="${DERIVED_DATA_PATH:-$ROOT/.build/ui-derived}"
