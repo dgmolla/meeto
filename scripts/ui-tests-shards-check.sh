@@ -5,7 +5,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/ui-tests-lib.sh"
-classes="$(grep -hE '^(final )?class [A-Za-z0-9_]+ *: *XCTestCase' "$ROOT"/App/MeadowUITests/*.swift | sed -E 's/^(final )?class ([A-Za-z0-9_]+).*/\2/' | sort)"
+# Attributes and modifiers may come before `class` (`@MainActor final class`, `public final class`).
+classes="$(grep -hE '^[[:space:]]*(@[A-Za-z]+[[:space:]]+)*((public|internal|open|final)[[:space:]]+)*class [A-Za-z0-9_]+[[:space:]]*:[^{]*XCTestCase' "$ROOT"/App/MeadowUITests/*.swift | sed -E 's/.*class ([A-Za-z0-9_]+).*/\1/' | sort)"
 listed="$(grep -vE '^(#|$)' "$ROOT/scripts/ui-test-shards.txt" | awk '{print $1}' | sort)"
 status=0
 if [ "$classes" != "$listed" ]; then
