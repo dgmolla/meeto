@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
 # Runs the app's UI tests (App/MeadowUITests) on one simulator phone: `se` (iPhone SE, 3rd generation,
 # on the oldest iOS runtime installed) or `pro` (the newest iPhone Pro on the newest runtime the selected Xcode supports).
-# scripts/verify.sh --ui <se|pro> calls it. Every review-capture test skips itself without
+# scripts/verify.sh --ui <se|pro> <shard> calls it; the test classes are split over four shards in
+# scripts/ui-test-shards.txt, one CI job each. Every review-capture test skips itself without
 # MEADOW_SCREENSHOT_DIR, so none runs. It fails when any test fails, and when no test passed.
-# Optional: UI_TEST_TIMEOUT_SECONDS (default 5100: the suite needs about 60 minutes on a GitHub runner) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
+# Optional: UI_TEST_TIMEOUT_SECONDS (default 2400: a shard takes about 25 minutes on a GitHub runner) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
 # (default 240) one simulator boot, UI_RESULTS_DIR (default .build/ui-results). A run the limit stops
 # fails with no retry; a retry after another infrastructure fault has only what is left of the
-# workflow job's 100 minutes, and the job's own limit then fails it.
+# workflow job's 75 minutes, and the job's own limit then fails it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-PHONE="${1:?usage: ui-tests.sh se|pro}"
-TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-5100}"
+PHONE="${1:?usage: ui-tests.sh se|pro <shard 1-4>}"
+SHARD="${2:?usage: ui-tests.sh se|pro <shard 1-4>}"
+TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-2400}"
 BOOT_TIMEOUT="${UI_BOOT_TIMEOUT_SECONDS:-240}"
 RESULTS="${UI_RESULTS_DIR:-$ROOT/.build/ui-results}"
 DERIVED="${DERIVED_DATA_PATH:-$ROOT/.build/ui-derived}"
@@ -21,8 +23,11 @@ mkdir -p "$RESULTS"
 source "$ROOT/scripts/ui-tests-lib.sh"
 source "$ROOT/scripts/timeout-lib.sh"
 
+SHARD_ARGS=($(shard_args "$SHARD"))
+[ "${#SHARD_ARGS[@]}" -gt 0 ] || { echo "ui-tests: no test class is on shard $SHARD" >&2; exit 1; }
+
 read -r RUNTIME TYPE VERSION NAME < <(pick_device)
-printf 'ui-tests: %s on iOS %s\n' "$NAME" "$VERSION"
+printf 'ui-tests: %s on iOS %s, shard %s: %s\n' "$NAME" "$VERSION" "$SHARD" "${SHARD_ARGS[*]#-only-testing:MeadowUITests/}"
 
 SIM=""
 cleanup() { [ -z "$SIM" ] || { xcrun simctl shutdown "$SIM" 2>/dev/null || true; xcrun simctl delete "$SIM" 2>/dev/null || true; }; }
@@ -44,7 +49,7 @@ run_once() { # attempt number; leaves the result at $RESULTS/attempt-N.xcresult
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$DERIVED" \
         -resultBundlePath "$result" \
-        -only-testing:MeadowUITests \
+        "${SHARD_ARGS[@]}" \
         CODE_SIGNING_ALLOWED=NO \
       || status=$?
   else

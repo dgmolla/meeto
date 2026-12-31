@@ -41,7 +41,7 @@ The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHA
 
 ## The workflow
 
-The TestFlight workflow runs after the Test workflow finishes on `main`, and its gate job proceeds only when that whole workflow succeeded (so the two `UI tests` checks did too; a manual dispatch skips that condition), and on request (`workflow_dispatch` on `main`). Upload jobs share one queue and a run in progress is never cancelled. GitHub cancels a waiting upload job when a newer one joins, so only the newest waiting `main` builds; a run cancelled that way needs no rerun.
+The TestFlight workflow runs after the Test workflow finishes on `main`, and its gate job proceeds only when that whole workflow succeeded (so the eight `UI tests` checks did too; a manual dispatch skips that condition), and on request (`workflow_dispatch` on `main`). Upload jobs share one queue and a run in progress is never cancelled. GitHub cancels a waiting upload job when a newer one joins, so only the newest waiting `main` builds; a run cancelled that way needs no rerun.
 
 1. `scripts/release/gate.sh` lets a run upload only when its commit is still the head of `main`, its `Verify` check passed, and something other than a build record (receipts and `CURRENT_PROJECT_VERSION` lines) changed since the last uploaded build.
 2. The upload job installs a pinned `asc` 7.0.0, and `scripts/release/runner-signing.sh` puts the distribution certificate in a throwaway keychain and fetches the `Meadow App Store` profile.

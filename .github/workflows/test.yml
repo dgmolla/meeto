@@ -24,15 +24,18 @@ jobs:
       - name: Run the gate
         run: scripts/verify.sh
 
-  # The app's UI tests on two phones, as checks of their own so the Verify check the TestFlight
-  # gate reads keeps its meaning. A failed one fails the Test workflow, which the gate needs to succeed.
+  # The app's UI tests on two phones, in four shards each (scripts/ui-test-shards.txt), as checks of their
+  # own so the Verify check the TestFlight gate reads keeps its meaning. A failed one fails the Test
+  # workflow, which the gate needs to succeed.
   UI-tests:
-    name: UI tests (${{ matrix.label }})
+    name: UI tests (${{ matrix.label }}, shard ${{ matrix.shard }} of 4)
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
+        phone: [se, pro]
+        shard: [1, 2, 3, 4]
         include:
           - phone: se
             label: iPhone SE, oldest iOS
@@ -45,11 +48,11 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
       - name: Run the UI tests
-        run: scripts/verify.sh --ui ${{ matrix.phone }}
+        run: scripts/verify.sh --ui ${{ matrix.phone }} ${{ matrix.shard }}
       - name: Keep the result bundles of a failed run
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-results-${{ matrix.phone }}
+          name: ui-results-${{ matrix.phone }}-${{ matrix.shard }}
           path: .build/ui-results
           retention-days: 7

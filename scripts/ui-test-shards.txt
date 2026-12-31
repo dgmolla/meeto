@@ -1,0 +1,28 @@
+# Which of the four shards runs each UI test class (scripts/ui-tests.sh <phone> <shard>).
+# Weights were each class's seconds on a GitHub runner (StepUITests and WalkthroughUITests estimated:
+# they had not finished in a measured run), balanced so every shard takes about 25 minutes.
+# scripts/ui-tests-shards-check.sh fails when a test class is missing here, so none goes unrun.
+PlacementUITests 1
+QuestionClarityUITests 1
+SessionFlowTests 1
+SessionLayoutUITests 1
+DotPicturesUITests 2
+FamilyInviteUITests 2
+FamilySyncSwitchUITests 2
+GuideBeeTests 2
+ReportsUITests 2
+RewardArtTests 2
+StatusBarUITests 2
+WalkthroughUITests 2
+FadeUITests 3
+MeadowScrollTests 3
+OnboardingUITests 3
+ParentLoopUITests 3
+ProgressUITests 3
+RewardsUITests 3
+ArrivalReadUITests 4
+BarEdgeUITests 4
+GateLayoutUITests 4
+HomeUITests 4
+ProfilesTests 4
+StepUITests 4

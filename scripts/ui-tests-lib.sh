@@ -55,3 +55,11 @@ classify() { # exit status, counts -> pass | tests-failed | no-tests | infra | t
 }
 
 
+
+UI_SHARDS=4
+
+# Prints one -only-testing argument per class on shard $1.
+shard_args() {
+  local root; root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  grep -vE '^(#|$)' "$root/scripts/ui-test-shards.txt" | awk -v s="$1" '$2 == s { print "-only-testing:MeadowUITests/" $1 }'
+}

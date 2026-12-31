@@ -3,9 +3,8 @@
 # CI runs this same script; run it locally before you call a change done.
 # Optional: BUILD_TIMEOUT_SECONDS (default 1200) bounds the app build.
 #
-# `scripts/verify.sh --ui se` or `--ui pro` runs the app's UI tests on that phone instead (see
-# scripts/ui-tests.sh); CI runs both beside the plain run, as separate checks, so they take
-# their own runners' minutes in parallel.
+# `scripts/verify.sh --ui se 2` or `--ui pro 3` runs one of four shards of the app's UI tests on that
+# phone instead (see scripts/ui-tests.sh); CI runs all eight beside the plain run, as separate checks.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,7 +12,7 @@ cd "$ROOT"
 BUILD_TIMEOUT_SECONDS="${BUILD_TIMEOUT_SECONDS:-1200}"
 
 if [ "${1:-}" = "--ui" ]; then
-  exec scripts/ui-tests.sh "${2:?usage: verify.sh --ui se|pro}"
+  exec scripts/ui-tests.sh "${2:?usage: verify.sh --ui se|pro <shard>}" "${3:?usage: verify.sh --ui se|pro <shard>}"
 fi
 
 step() { printf '\n==> %s\n' "$1"; }
@@ -53,6 +52,7 @@ echo "clean"
 
 step "UI test result rules"
 scripts/ui-tests-classify-test.sh
+scripts/ui-tests-shards-check.sh
 
 step "Engine tests (swift test)"
 (cd Packages/MeadowEngine && swift test)
