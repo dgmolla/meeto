@@ -2,7 +2,7 @@ import XCTest
 
 /// MDW-186 piece 3: iCloud sync is a grown-up's choice behind the gate and starts off, says in words what it does, and
 /// can be removed. A simulator has no iCloud account, so the tests that turn it on launch with `-uitest-familysync`,
-/// which connects a stand-in that carries nothing anywhere.
+/// which connects a stand-in that carries nothing anywhere, except the one about that missing account, which runs the real sync.
 final class FamilySyncSwitchUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -133,5 +133,22 @@ final class FamilySyncSwitchUITests: XCTestCase {
         XCTAssertFalse(app.buttons["icloudRemove"].exists, "no iCloud copy is managed once the account is gone")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(app.buttons["family-open-Maya"].exists, "the kid stays on this device")
+    }
+
+    /// A grown-up who turned sync on with no Apple Account was told it was on and checked: the sync engine still says its first
+    /// fetch finished after that fetch failed for want of an account. This turns on the real iCloud sync, which on a new
+    /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and reads the line once the
+    /// first fetch is over.
+    func testWithNoAppleAccountTheStatusStillAsksToSignInOnceTheFirstFetchIsOver() {
+        launch()
+        openFamily()
+        turnOn()
+        XCTAssertTrue(app.descendants(matching: .any)["icloudFetchesDone"].waitForExistence(timeout: 30), "the first fetch finished")
+        XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Sign in to iCloud in the Settings app to sync.")
+        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1", "sync stays on, to start once a grown-up signs in")
+        reveal(app.staticTexts["icloudStatus"])
+        TapTarget.save(app, "no-account-icloud-section")
+        // Off discards the sync engine's saved state, so the next run starts its first fetch from nothing too.
+        app.switches["icloudSwitch"].coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 }

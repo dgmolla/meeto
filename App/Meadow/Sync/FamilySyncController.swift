@@ -18,6 +18,10 @@ final class FamilySyncController: ObservableObject {
     struct Invite { var metadata: CKShare.Metadata? }
 
     @Published private(set) var status: FamilySyncStatus = .off
+    #if DEBUG
+    /// How many iCloud fetches have finished with their status set, shown to UI tests as `icloudFetchesDone`.
+    @Published private(set) var fetchesFinished = 0
+    #endif
     @Published var invite: Invite?
     /// What the share sheet is shown for: the family's share and its container, ready once the owner asks to invite.
     @Published var sharePrompt: SharePrompt?
@@ -180,6 +184,9 @@ final class FamilySyncController: ObservableObject {
         sync.onStatus = { [weak self] s in Task { @MainActor in self?.status = s } }
         sync.onIncoming = { [weak self] in Task { @MainActor in self?.onNews() } }
         sync.onZoneRemoved = { [weak self] in Task { @MainActor in self?.disconnect(forgetFamily: true) } }
+        #if DEBUG
+        sync.onFetchFinished = { [weak self] in Task { @MainActor in self?.fetchesFinished += 1 } }
+        #endif
         cloud = sync
         keeper.sync = sync
         status = .starting
