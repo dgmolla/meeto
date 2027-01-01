@@ -30,7 +30,7 @@ final class ReleaseBuildUITests: XCTestCase {
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
         if toggle.value as? String == "0" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
-        XCTAssertEqual(toggle.value as? String, "1")
+        Shown.waitForValue("1", of: toggle, "sync is on")
         let remove = app.buttons["icloudRemove"]
         reveal(remove)
         TapTarget.save(app, "release-icloud-section")

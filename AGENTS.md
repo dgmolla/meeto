@@ -114,11 +114,11 @@ A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Mead
 
 `exists` and then `label` are two queries, and the next card can take the element away between them: on GitHub's runners a step gave way to a one-tap card after `stepPrompt` read present, and the label read failed the test instead of reading it gone. Read an element the next card can take away in one query, with `Shown.label`.
 
-`isHittable`, or a `hittable` predicate, asked of an element still off screen can fail the test with "Activation point invalid" instead of reading false, as a flower did before the meadow scrolled to today on a GitHub runner: ask it only once the element's frame is inside the window.
+`isHittable`, or a `hittable` predicate, asked of an element still off screen can fail the test with "Activation point invalid" instead of reading false, as a flower did before the meadow scrolled to today on a GitHub runner: ask it only once the element's frame is inside the window, as `Shown.waitInView` does.
 
 Three wrong answers pause the grown-ups gate for 15 s, and on GitHub's runners reading the paused gate at the largest text size took longer than that, so the gate went back to a question mid-read: a test that reads the paused gate launches with `-uitest-gatepause`.
 
-A switch can still read its old value right after a tap that landed on it, as the family sync switch did on a GitHub runner: wait for the value the tap leads to, as `FamilyInviteUITests.waitForValue` does.
+A switch can still read its old value right after a tap that landed on it, as the family sync switch did on a GitHub runner: wait for the value the tap leads to, as `Shown.waitForValue` does.
 
 ## How to work
 

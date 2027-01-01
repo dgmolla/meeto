@@ -111,12 +111,7 @@ final class HomeUITests: XCTestCase {
         for (id, name, state) in [("add10", "Adding to 10", "passedAlone"), ("sub10", "Taking away", "current"), ("add20", "Adding to 20", nil)] {
             let flower = app.buttons["flower-\(id)"].firstMatch
             XCTAssertTrue(flower.waitForExistence(timeout: 5), id)
-            // `hittable` asked of a flower still off screen, before the meadow had scrolled to today's flower on a GitHub runner, failed
-            // the test instead of reading false, so it is asked only once the flower's frame is inside the window.
-            let window = app.windows.firstMatch.frame
-            let inView = NSPredicate { _, _ in window.contains(flower.frame) && flower.isHittable }
-            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: inView, object: nil)], timeout: 10), .completed,
-                           "\(id) is in view: \(flower.frame) in \(window)")
+            Shown.waitInView(flower, of: app, "\(id) is in view")
             if let state { XCTAssertEqual(flower.value as? String, state, id) }
             XCTAssertLessThan(flower.frame.maxY, cardTop, "\(name)'s marker ends above the day card")
             let drawn = ScreenText.lines(in: flower, of: app).joined(separator: " ")
@@ -134,8 +129,7 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(flower.label, "Hundreds, tens and ones")
         XCTAssertTrue(app.buttons["homeStart"].waitForExistence(timeout: 3))
         // On a small screen today's flower starts below the fold; the meadow scrolls it into view a moment after it appears.
-        let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: flower)
-        XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 3), .completed, "today's flower is in view")
+        Shown.waitInView(flower, of: app, "today's flower is in view")
         // The pill is the flower's lowest part, so its lines are the last ones read; the bee beside the bud may read as stray marks above them.
         let drawn = ScreenText.lines(in: flower, of: app).joined(separator: " ")
         XCTAssertTrue(drawn.hasSuffix("Hundreds, tens and ones"), "the whole name is drawn, nothing cut; read: \(drawn)")
