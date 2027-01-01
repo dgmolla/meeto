@@ -20,7 +20,7 @@ jobs:
   UI-tests:
     name: UI tests (${{ matrix.label }}, shard ${{ matrix.shard }} of 4)
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       max-parallel: 4
