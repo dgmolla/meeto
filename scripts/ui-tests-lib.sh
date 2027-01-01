@@ -36,10 +36,21 @@ print(d.get("passedTests", 0), d.get("failedTests", 0), d.get("skippedTests", 0)
 ' 2>/dev/null || true
 }
 
-# A failure counts as infrastructure only when no test failed: the run ended without a readable
-# result, or with none failed. A test that failed is the app's or the test's, and is never retried.
-classify() { # exit status, counts -> pass | tests-failed | no-tests | infra | timed-out
-  local status="$1" counts="${2:-}"
+# Prints 1 when the xcodebuild log holds failed-test lines and every one is the test runner failing to
+# attach to the app ("Failed to get background assertion"), which says nothing about the app or the test.
+attach_only() { # log path
+  python3 -I - "$1" <<'PY'
+import re, sys
+lines = [l for l in open(sys.argv[1], errors="replace") if re.search(r": error: -\[", l)]
+print(1 if lines and all("Failed to get background assertion for target app" in l for l in lines) else 0)
+PY
+}
+
+# A failure counts as infrastructure when no test failed (the run ended without a readable result, or with
+# none failed) or when every failed test failed only because the runner could not attach to the app. Any other
+# failed test is the app's or the test's, and is never retried.
+classify() { # exit status, counts, attach-only flag -> pass | tests-failed | no-tests | infra | timed-out
+  local status="$1" counts="${2:-}" attach="${3:-0}"
   # run_with_timeout ends the run with SIGTERM or SIGKILL, which leaves no readable result, so a test
   # that had already failed would look like infrastructure and pass on the retry.
   case "$status" in 143|137) echo timed-out; return ;; esac
@@ -48,7 +59,7 @@ classify() { # exit status, counts -> pass | tests-failed | no-tests | infra | t
   local passed="${1:-}" failed="${2:-}"
   # Counts that are not numbers are an unreadable result: fail closed, never pass.
   case "$passed$failed" in *[!0-9]*|"") [ "$status" -eq 0 ] && echo no-tests || echo infra; return ;; esac
-  if [ "$failed" -gt 0 ]; then echo tests-failed
+  if [ "$failed" -gt 0 ]; then [ "$attach" = 1 ] && echo infra || echo tests-failed
   elif [ "$status" -ne 0 ]; then echo infra
   elif [ "$passed" -eq 0 ]; then echo no-tests
   else echo pass; fi

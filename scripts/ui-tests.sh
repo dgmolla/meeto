@@ -52,7 +52,7 @@ run_once() { # attempt number; leaves the result at $RESULTS/attempt-N.xcresult
         -destination "platform=iOS Simulator,id=$SIM" \
         -derivedDataPath "$DERIVED" \
         -resultBundlePath "$result" \
-        "${SHARD_ARGS[@]}" \
+        "${SHARD_ARGS[@]}" 2>&1 | tee "$RESULTS/attempt-$n.log" \
       || status=$?
   else
     status=1 # a boot that timed out is infrastructure, not the test run's own time limit
@@ -60,16 +60,18 @@ run_once() { # attempt number; leaves the result at $RESULTS/attempt-N.xcresult
   fi
   LAST_STATUS=$status
   LAST_COUNTS="$(read_counts "$result")"
+  LAST_ATTACH=0
+  [ ! -f "$RESULTS/attempt-$n.log" ] || LAST_ATTACH="$(attach_only "$RESULTS/attempt-$n.log")"
 }
 
-LAST_STATUS=0 LAST_COUNTS=""
+LAST_STATUS=0 LAST_COUNTS="" LAST_ATTACH=0
 for attempt in 1 2; do
   run_once "$attempt"
-  verdict="$(classify "$LAST_STATUS" "$LAST_COUNTS")"
+  verdict="$(classify "$LAST_STATUS" "$LAST_COUNTS" "$LAST_ATTACH")"
   printf 'ui-tests: attempt %s: %s (exit %s, passed/failed/skipped: %s)\n' "$attempt" "$verdict" "$LAST_STATUS" "${LAST_COUNTS:-unreadable}"
   case "$verdict" in
     pass) exit 0 ;;
-    infra) [ "$attempt" -eq 1 ] && echo "ui-tests: the run ended with no failed test; one retry on a fresh simulator" && continue ;;
+    infra) [ "$attempt" -eq 1 ] && echo "ui-tests: no test failed for the app or the test (the runner or simulator failed); one retry on a fresh simulator" && continue ;;
   esac
   break
 done

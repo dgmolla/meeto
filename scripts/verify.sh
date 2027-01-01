@@ -4,7 +4,7 @@
 # Optional: BUILD_TIMEOUT_SECONDS (default 1200) bounds the app build.
 #
 # `scripts/verify.sh --ui se 2` or `--ui pro 3` runs one of four shards of the app's UI tests on that
-# phone instead (see scripts/ui-tests.sh); CI runs all eight beside the plain run, as separate checks.
+# phone instead (see scripts/ui-tests.sh); CI runs all eight beside the plain run, as separate checks in their own workflow.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
