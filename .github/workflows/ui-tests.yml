@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 130
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 3
       matrix:
         phone: [se, pro]
         shard: [1, 2, 3, 4]
