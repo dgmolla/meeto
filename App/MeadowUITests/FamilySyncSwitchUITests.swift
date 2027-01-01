@@ -28,11 +28,15 @@ final class FamilySyncSwitchUITests: XCTestCase {
         TapTarget.scrollOnScreen(element, coveredBy: app.tabBars.firstMatch, in: app)
     }
 
-    func turnOn() {
+    func tapSwitch() {
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "1")
+    }
+
+    func turnOn() {
+        tapSwitch()
+        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1")
     }
 
     func testTheICloudSwitchIsOffWithAPlainStatusAndNoRemoveRowUntilAGrownUpTurnsItOn() {
@@ -124,7 +128,10 @@ final class FamilySyncSwitchUITests: XCTestCase {
     func testSyncTurnsItselfOffWhenTheAppleAccountIsGoneAndSaysWhy() {
         launch(standIn: true, accountLost: true)
         openFamily()
-        turnOn()
+        // Not turnOn(): the stand-in loses the account 1.5 s after sync connects, and on GitHub's macOS runners the switch was
+        // read about 1.9 s after the tap, already off. The sign-in line below can only follow a connect, so it shows the tap
+        // turned sync on.
+        tapSwitch()
         let status = app.staticTexts["icloudStatus"]
         let gone = NSPredicate(format: "label == %@", "Sign in to iCloud in the Settings app to sync.")
         expectation(for: gone, evaluatedWith: status)
@@ -138,7 +145,8 @@ final class FamilySyncSwitchUITests: XCTestCase {
     /// A grown-up who turned sync on with no Apple Account was told it was on and checked: the sync engine still says its first
     /// fetch finished after that fetch failed for want of an account. This turns on the real iCloud sync, which on a new
     /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and reads the line once the
-    /// first fetch is over.
+    /// first fetch is over. It needs a build that carries the iCloud entitlement: built with `CODE_SIGNING_ALLOWED=NO`, the app
+    /// has none, and CloudKit stops it at the switch tap.
     func testWithNoAppleAccountTheStatusStillAsksToSignInOnceTheFirstFetchIsOver() {
         launch()
         openFamily()

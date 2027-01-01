@@ -106,6 +106,10 @@ Never drop a form's focus in the same tap that replaces the form: the keyboard's
 
 `CKSyncEngine` posts `didFetchChanges` after a failed fetch too, and the event carries no error: with no Apple Account it followed the account check and turned "Sign in to iCloud" into "On. Last checked", so `CloudFamilySync` reads the account again before it says sync is up to date. The UI test of that runs the real sync, which reaches nothing only on a new simulator with no Apple Account, and waits for the debug element `icloudFetchesDone` before it reads the line.
 
+A build with `CODE_SIGNING_ALLOWED=NO` carries no entitlements, and CloudKit stops an app without its iCloud entitlement as soon as sync turns on (a breakpoint trap, logged as "your process must have a com.apple.developer.icloud-services entitlement"), so the real-sync UI test read "Application is not running" after the switch tap. Run UI tests with the simulator's own signing (Sign to Run Locally, which uses no provisioning profile); `verify.sh`'s unsigned build-for-testing only proves the code compiles.
+
+A stand-in that changes state on a timer races any read of the state before it: `-uitest-accountlost` turns sync off 1.5 s after it connects, and on GitHub's macOS runners the account-gone test read the switch about 1.9 s after the tap and found it off. Wait for the state the timer leads to, never read the one it replaces.
+
 A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Meadow stays in front, so a Send feedback test that waited for the app to go to the background failed on every simulator run and merged unrun. A UI test sees such a press by a debug marker set in `openURL`'s completion, as Send feedback's `feedbackMailHanded` does.
 
 ## How to work
