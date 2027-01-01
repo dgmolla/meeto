@@ -151,8 +151,16 @@ final class FamilySyncSwitchUITests: XCTestCase {
         launch()
         openFamily()
         turnOn()
-        XCTAssertTrue(app.descendants(matching: .any)["icloudFetchesDone"].waitForExistence(timeout: 30), "the first fetch finished")
-        XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Sign in to iCloud in the Settings app to sync.")
+        let status = app.staticTexts["icloudStatus"]
+        if #available(iOS 26.5, *) {
+            XCTAssertTrue(app.descendants(matching: .any)["icloudFetchesDone"].waitForExistence(timeout: 30), "the first fetch finished")
+        } else {
+            // On iOS 26.2 the sync engine logged that it skipped the account update and made no fetch in 30 s, so no fetch ends
+            // and the line is the account check's. The fetch was seen on iOS 26.5, within a second on GitHub's runners.
+            expectation(for: NSPredicate(format: "label == %@", "Sign in to iCloud in the Settings app to sync."), evaluatedWith: status)
+            waitForExpectations(timeout: 30)
+        }
+        XCTAssertEqual(status.label, "Sign in to iCloud in the Settings app to sync.")
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1", "sync stays on, to start once a grown-up signs in")
         reveal(app.staticTexts["icloudStatus"])
         TapTarget.save(app, "no-account-icloud-section")
