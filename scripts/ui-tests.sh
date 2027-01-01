@@ -4,7 +4,7 @@
 # scripts/verify.sh --ui <se|pro> <shard> calls it; the test classes are split over four shards in
 # scripts/ui-test-shards.txt, one CI job each. Every review-capture test skips itself without
 # MEADOW_SCREENSHOT_DIR, so none runs. It fails when any test fails, and when no test passed.
-# Optional: UI_TEST_TIMEOUT_SECONDS (default 2400: a shard takes about 25 minutes on a GitHub runner) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
+# Optional: UI_TEST_TIMEOUT_SECONDS (default 3000: a shard took 21 to 39 minutes on a GitHub runner) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
 # (default 240) one simulator boot, UI_RESULTS_DIR (default .build/ui-results). A run the limit stops
 # fails with no retry; a retry after another infrastructure fault has only what is left of the
 # workflow job's 75 minutes, and the job's own limit then fails it.
@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 PHONE="${1:?usage: ui-tests.sh se|pro <shard 1-4>}"
 SHARD="${2:?usage: ui-tests.sh se|pro <shard 1-4>}"
-TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-2400}"
+TIMEOUT="${UI_TEST_TIMEOUT_SECONDS:-3000}"
 BOOT_TIMEOUT="${UI_BOOT_TIMEOUT_SECONDS:-240}"
 RESULTS="${UI_RESULTS_DIR:-$ROOT/.build/ui-results}"
 DERIVED="${DERIVED_DATA_PATH:-$ROOT/.build/ui-derived}"
