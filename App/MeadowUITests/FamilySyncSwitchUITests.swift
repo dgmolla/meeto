@@ -28,11 +28,15 @@ final class FamilySyncSwitchUITests: XCTestCase {
         TapTarget.scrollOnScreen(element, coveredBy: app.tabBars.firstMatch, in: app)
     }
 
-    func turnOn() {
+    func tapSwitch() {
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "1")
+    }
+
+    func turnOn() {
+        tapSwitch()
+        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1")
     }
 
     func testTheICloudSwitchIsOffWithAPlainStatusAndNoRemoveRowUntilAGrownUpTurnsItOn() {
@@ -124,7 +128,10 @@ final class FamilySyncSwitchUITests: XCTestCase {
     func testSyncTurnsItselfOffWhenTheAppleAccountIsGoneAndSaysWhy() {
         launch(standIn: true, accountLost: true)
         openFamily()
-        turnOn()
+        // Not turnOn(): the stand-in loses the account 1.5 s after sync connects, and on GitHub's macOS runners the switch was
+        // read about 1.9 s after the tap, already off. The sign-in line below can only follow a connect, so it shows the tap
+        // turned sync on.
+        tapSwitch()
         let status = app.staticTexts["icloudStatus"]
         let gone = NSPredicate(format: "label == %@", "Sign in to iCloud in the Settings app to sync.")
         expectation(for: gone, evaluatedWith: status)
@@ -137,14 +144,24 @@ final class FamilySyncSwitchUITests: XCTestCase {
 
     /// A grown-up who turned sync on with no Apple Account was told it was on and checked: the sync engine still says its first
     /// fetch finished after that fetch failed for want of an account. This turns on the real iCloud sync, which on a new
-    /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and reads the line once the
-    /// first fetch is over.
+    /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and from iOS 26.5 reads the line
+    /// once the first fetch is over; below that, where iOS 26.2's engine made no first fetch, it reads the account check's line.
+    /// It needs a build that carries the iCloud entitlement: built with `CODE_SIGNING_ALLOWED=NO`, the app has none, and
+    /// CloudKit stops it at the switch tap.
     func testWithNoAppleAccountTheStatusStillAsksToSignInOnceTheFirstFetchIsOver() {
         launch()
         openFamily()
         turnOn()
-        XCTAssertTrue(app.descendants(matching: .any)["icloudFetchesDone"].waitForExistence(timeout: 30), "the first fetch finished")
-        XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Sign in to iCloud in the Settings app to sync.")
+        let status = app.staticTexts["icloudStatus"]
+        if #available(iOS 26.5, *) {
+            XCTAssertTrue(app.descendants(matching: .any)["icloudFetchesDone"].waitForExistence(timeout: 30), "the first fetch finished")
+        } else {
+            // On iOS 26.2 the sync engine logged that it skipped the account update and made no fetch in 30 s, so no fetch ends
+            // and the line is the account check's. The fetch was seen on iOS 26.5, within a second on GitHub's runners.
+            expectation(for: NSPredicate(format: "label == %@", "Sign in to iCloud in the Settings app to sync."), evaluatedWith: status)
+            waitForExpectations(timeout: 30)
+        }
+        XCTAssertEqual(status.label, "Sign in to iCloud in the Settings app to sync.")
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1", "sync stays on, to start once a grown-up signs in")
         reveal(app.staticTexts["icloudStatus"])
         TapTarget.save(app, "no-account-icloud-section")
