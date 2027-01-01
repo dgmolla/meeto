@@ -37,7 +37,7 @@ final class FadeUITests: XCTestCase {
                     }
                     XCTAssertEqual(CueHold.cues(app).count, cues, "a slipped step plays no cue")
                 }
-                let moved = NSPredicate { _, _ in !self.app.staticTexts["teachPrompt"].exists || self.app.staticTexts["teachPrompt"].label != prompt }
+                let moved = NSPredicate { _, _ in Shown.label(self.app.staticTexts["teachPrompt"]) != prompt }
                 XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 8), .completed, "one tap answers the step")
             }
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }

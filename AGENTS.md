@@ -112,6 +112,14 @@ A stand-in that changes state on a timer races any read of the state before it: 
 
 A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Meadow stays in front, so a Send feedback test that waited for the app to go to the background failed on every simulator run and merged unrun. A UI test sees such a press by a debug marker set in `openURL`'s completion, as Send feedback's `feedbackMailHanded` does.
 
+`exists` and then `label` are two queries, and the next card can take the element away between them: on GitHub's runners a step gave way to a one-tap card after `stepPrompt` read present, and the label read failed the test instead of reading it gone. Read an element the next card can take away in one query, with `Shown.label`.
+
+`isHittable`, or a `hittable` predicate, asked of an element still off screen can fail the test with "Activation point invalid" instead of reading false, as a flower did before the meadow scrolled to today on a GitHub runner: ask it only once the element's frame is inside the window.
+
+Three wrong answers pause the grown-ups gate for 15 s, and on GitHub's runners reading the paused gate at the largest text size took longer than that, so the gate went back to a question mid-read: a test that reads the paused gate launches with `-uitest-gatepause`.
+
+A switch can still read its old value right after a tap that landed on it, as the family sync switch did on a GitHub runner: wait for the value the tap leads to, as `FamilyInviteUITests.waitForValue` does.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
@@ -125,7 +133,7 @@ A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Mead
 - A list the sync merge rebuilds sorts by something its records carry that the phone making them already follows, never by a random uid: sorted by uid, a phone that merged one day's two sessions listed them the other way round from the phone that finished them. A day's sessions and stickers sort by `placeInDay`, and a new one takes `nextPlace` (one more than the highest place held, not the count), so a phone holding only part of another phone's day still puts its own last.
 
 - A walkthrough plays on its own clock, and its caption is not on screen while the page holds on the child's step: a UI test waits for `walkPause`, then `WalkWait.forTheEnd`, never for `walkCaption` or a Next button. A silent launch runs the clock 40 times faster; `-uitest-walkrate 1` plays in real time for a test that looks at a moment of it.
-- A UI test that reads a label at every beat (the big number counting up) runs the walkthrough's clock slower than real time, such as `-uitest-walkrate 0.25`: one label read can take as long as a beat, and at full speed the poll missed the first number.
+- A UI test that reads a label at every beat (the big number counting up) runs the walkthrough's clock slower than real time, such as `-uitest-walkrate 0.25`: one label read can take as long as a beat, and at full speed the poll missed the first number. Even then a poll sees only the beats it lands on: on a GitHub runner one read took 2.4 s and the first crossed-off reading was 4 ones, so such a test checks the order it sees, and the engine tests own each beat (`WalkBlocksTests`).
 
 ## Review points
 

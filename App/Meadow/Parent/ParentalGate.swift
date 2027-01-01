@@ -14,7 +14,7 @@ struct ParentalGate: View {
     @State private var lockedUntil: Date?
     /// Placeholders: three wrong answers pause the gate for 15 seconds. Tuned with real families.
     private let maxWrong = 3
-    private let lockSeconds: TimeInterval = 15
+    private let lockSeconds: TimeInterval = LaunchOptions.current.gatePauseSeconds ?? 15
     private var locked: Bool { lockedUntil.map { $0 > Date() } ?? false }
 
     var body: some View {
