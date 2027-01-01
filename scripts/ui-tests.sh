@@ -10,6 +10,9 @@
 # workflow job's 75 minutes, and the job's own limit then fails it.
 set -euo pipefail
 
+# The test run is signed as Xcode signs a simulator build by itself (no profile needed): CODE_SIGNING_ALLOWED=NO
+# strips the iCloud entitlement, and CloudKit then traps the app. verify.sh's build-for-testing stays unsigned.
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 PHONE="${1:?usage: ui-tests.sh se|pro <shard 1-4>}"
@@ -50,7 +53,6 @@ run_once() { # attempt number; leaves the result at $RESULTS/attempt-N.xcresult
         -derivedDataPath "$DERIVED" \
         -resultBundlePath "$result" \
         "${SHARD_ARGS[@]}" \
-        CODE_SIGNING_ALLOWED=NO \
       || status=$?
   else
     status=1 # a boot that timed out is infrastructure, not the test run's own time limit

@@ -26,3 +26,4 @@ GateLayoutUITests 4
 HomeUITests 4
 ProfilesTests 4
 StepUITests 4
+ReleaseBuildUITests 1
