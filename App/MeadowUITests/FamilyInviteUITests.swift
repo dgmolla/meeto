@@ -20,6 +20,9 @@ final class FamilyInviteUITests: XCTestCase {
     }
 
     func openFamily() {
+        // The wait for an alert to close is here, not after Join in joinTheFamily, because a failed join opens a second alert.
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 20), "no alert covers the meadow")
+        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: firstScreen), "the meadow is drawn")
         app.buttons["homeGrownUps"].tap()
         FirstRun.passGate(app)
         XCTAssertTrue(app.tabBars.buttons["Family"].waitForExistence(timeout: 5))
@@ -36,6 +39,13 @@ final class FamilyInviteUITests: XCTestCase {
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         Shown.waitForValue("1", of: toggle, "the tap turned sync on")
+    }
+
+    /// Taps an alert's button and waits for the alert to close, so the next tap cannot land on it while it is still closing, as the
+    /// Grown-ups tap landed on a closing gate on a GitHub runner.
+    func answer(_ button: String) {
+        app.alerts.buttons[button].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 20), "\(button) closes the alert")
     }
 
     func joinTheFamily() {
@@ -150,7 +160,7 @@ final class FamilyInviteUITests: XCTestCase {
         let leave = app.buttons["familyLeave"]
         reveal(leave)
         leave.tap()
-        app.alerts.buttons["Leave"].tap()
+        answer("Leave")
         XCTAssertTrue(app.staticTexts["icloudStatus"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["familyLeave"].exists)
         XCTAssertEqual(toggle.value as? String, "0")
@@ -166,10 +176,10 @@ final class FamilyInviteUITests: XCTestCase {
         reveal(leave)
         leave.tap()
         XCTAssertTrue(app.alerts["Leave this family?"].waitForExistence(timeout: 3))
-        app.alerts.buttons["Cancel"].tap()
+        answer("Cancel")
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1", "cancelling leaves the device in the family")
         leave.tap()
-        app.alerts.buttons["Leave"].tap()
+        answer("Leave")
         XCTAssertTrue(app.staticTexts["icloudStatus"].waitForExistence(timeout: 3))
         XCTAssertEqual(app.staticTexts["icloudStatus"].label, "Off. Kids stay on this device only.")
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0")
