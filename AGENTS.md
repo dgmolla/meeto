@@ -96,6 +96,8 @@ On a grown-up tab page, a UI test that must land an element on screen moves the 
 
 `typeText` can return before the app has taken in every key: on a busy iPhone SE the nickname field still read "Maria Gu" as Save was tapped, and that tap saved nothing. Type with `TypedText.enter`, which waits until the field's value equals the typed text before the test taps Save or anything else.
 
+A tap can also fill nothing: on a GitHub iPhone SE runner one of eleven taps on a tap question's dots left its dot empty, though XCTest sent it like the others, and the answer came out one short. Tap each dot until it reads Filled, as `SessionFlowTests.fill` does, and never tap a dot that already reads Filled, which empties it.
+
 On iOS 17, on-device text recognition read nothing in a crop as tight as a short word at the smallest text size (the quiet hours "to"), yet read the same pixels with a margin around them: `ScreenText` frames each crop in its own background before reading, so keep that border.
 
 On iOS 17.5, `tap()` on an answer tile with only its top edge above the open talk-through touched the sheet at the tile's center and pressed nothing, though `isHittable` read true; iOS 26.5 pressed it. Drag a covered one-tap answer above the sheet before touching it, as `SessionFlowTests.press` does with `TapTarget.scrollOnScreen`, which counts what sits under the sheet as off screen. A step's tiles rest above the sheet and need no drag; `StepUITests` checks that with `TapTarget.isShown`.
