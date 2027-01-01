@@ -7,11 +7,12 @@ import XCTest
 final class FamilyInviteUITests: XCTestCase {
     var app: XCUIApplication!
 
-    func launch(invite: Bool, sync: Bool = true, joinFails: Bool = false) {
+    func launch(invite: Bool, sync: Bool = true, joinFails: Bool = false, noInvites: Bool = false) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
             + (sync ? ["-uitest-familysync"] : []) + (invite ? ["-uitest-familyinvite"] : []) + (joinFails ? ["-uitest-joinfails"] : [])
+            + (noInvites ? ["-uitest-noinvites"] : [])
         app.launch()
     }
 
@@ -61,6 +62,21 @@ final class FamilyInviteUITests: XCTestCase {
         XCTAssertFalse(app.alerts["Join this family?"].exists)
         openFamily()
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0", "cancelling the gate joined nothing")
+        XCTAssertFalse(app.buttons["familyLeave"].exists)
+    }
+
+    /// Until a lawyer's COPPA read, a TestFlight or App Store build has family invites off (`ReleaseBuildUITests` sees that in a
+    /// Release build), so an invite link it opens joins nothing: no gate and no question come up. `-uitest-noinvites` turns
+    /// invites off in this debug build as a release build has them.
+    func testABuildWithInvitesOffDropsAnOpenedInviteBeforeTheGate() {
+        launch(invite: true, noInvites: true)
+        XCTAssertFalse(app.buttons["gateCancel"].waitForExistence(timeout: 5), "no gate opens for the invite")
+        XCTAssertFalse(app.alerts["Join this family?"].exists)
+        XCTAssertTrue(app.buttons["homeGrownUps"].exists, "the meadow is in front")
+        openFamily()
+        let toggle = app.switches["icloudSwitch"]
+        reveal(toggle)
+        XCTAssertEqual(toggle.value as? String, "0", "nothing joined")
         XCTAssertFalse(app.buttons["familyLeave"].exists)
     }
 

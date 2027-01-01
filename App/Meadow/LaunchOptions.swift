@@ -11,6 +11,9 @@ struct LaunchOptions {
     var standInInvite = false
     /// `-uitest-joinfails`: joining the stand-in invite fails, as it does with no connection (UI tests only).
     var standInJoinFails = false
+    /// `-uitest-noinvites`: family invites are off, as in a release build (`FamilyInvites.available`), so a UI test can open an
+    /// invite in a build that has them off (UI tests only).
+    var noInvites = false
     /// `-uitest-accountlost`: with the stand-in on, the stand-in reports the Apple Account gone a moment after it connects, as CloudKit does on sign-out.
     var standInAccountLost = false
     var seed: UInt64?
@@ -86,6 +89,7 @@ struct LaunchOptions {
         o.standInSync = args.contains("-uitest-familysync")
         o.standInInvite = args.contains("-uitest-familyinvite")
         o.standInJoinFails = args.contains("-uitest-joinfails")
+        o.noInvites = args.contains("-uitest-noinvites")
         o.standInAccountLost = args.contains("-uitest-accountlost")
         if let i = args.firstIndex(of: "-uitest-walkrate"), args.indices.contains(i + 1), let rate = Double(args[i + 1]), rate > 0 { o.walkRate = rate }
         else if o.silent { o.walkRate = 40 }

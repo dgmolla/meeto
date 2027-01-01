@@ -51,8 +51,7 @@ struct FamilyTab: View {
                     SettingsText(text: "That is the most kids for one device.", id: "profilesFull", weight: .medium).foregroundColor(Theme.muted)
                 }
             }
-            SettingsGroup(header: "iCloud", footer: family.joined ? "You joined another grown-up's family. Your kids' nicknames, age guesses, progress and the plan, with any reward you write, are kept in the iCloud of the grown-up who invited you, and every grown-up in the family can see and change them. Meadow has no server and cannot read them."
-                                         : "Keeps your kids' nicknames, age guesses, progress and the plan, with any reward you write, in your own iCloud so your family's devices match. A grown-up you invite can see and change them there too. Meadow has no server and cannot read them.", footerID: "icloudFooter") {
+            SettingsGroup(header: "iCloud", footer: icloudFooter, footerID: "icloudFooter") {
                 Toggle(isOn: Binding(get: { family.isOn }, set: { family.set($0) })) {
                     Text("Sync with iCloud").roundedFont(17, .semibold)
                 }
@@ -75,9 +74,11 @@ struct FamilyTab: View {
                     SettingsRow(title: family.leaving ? "Leaving…" : "Leave this family…", titleColor: .red, id: "familyLeave") { confirmingLeave = true }
                     if let error = family.removeError { SettingsText(text: error, id: "familyLeaveError", weight: .medium).foregroundColor(Theme.muted) }
                 } else if cloudOn {
-                    RowDivider()
-                    SettingsRow(title: family.preparingInvite ? "Getting the invite ready…" : "Invite a grown-up…", subtitle: "They need an iPhone or iPad with iOS 17 or later.", chevron: true, id: "familyInvite") { family.prepareInvite() }
-                    if let error = family.inviteError { SettingsText(text: error, id: "familyInviteError", weight: .medium).foregroundColor(Theme.muted) }
+                    if FamilyInvites.available {
+                        RowDivider()
+                        SettingsRow(title: family.preparingInvite ? "Getting the invite ready…" : "Invite a grown-up…", subtitle: "They need an iPhone or iPad with iOS 17 or later.", chevron: true, id: "familyInvite") { family.prepareInvite() }
+                        if let error = family.inviteError { SettingsText(text: error, id: "familyInviteError", weight: .medium).foregroundColor(Theme.muted) }
+                    }
                     RowDivider()
                     SettingsRow(title: family.removing ? "Removing…" : "Remove Meadow's copy from iCloud…", titleColor: .red, id: "icloudRemove") { confirmingCloudRemoval = true }
                     if let error = family.removeError { SettingsText(text: error, id: "icloudRemoveError", weight: .medium).foregroundColor(Theme.muted) }
@@ -121,8 +122,7 @@ struct FamilyTab: View {
             }
             SettingsGroup(header: "Privacy") {
                 if cloudOn {
-                    SettingsRow(title: family.joined ? "On this device and in your family's iCloud" : "On this device and in your iCloud", subtitle: family.joined ? "No Meadow account. Your kids' records are kept in the iCloud of the grown-up who invited you, which Meadow cannot read. Only grown-ups they invited can reach them."
-                                                                                                                                                               : "No Meadow account. Your kids' records are kept in your iCloud, which Meadow cannot read. Grown-ups you invite can reach them too.", id: "privacyNote")
+                    SettingsRow(title: family.joined ? "On this device and in your family's iCloud" : "On this device and in your iCloud", subtitle: cloudPrivacy, id: "privacyNote")
                 } else {
                     SettingsRow(title: "On this device only", subtitle: "No account. Meadow itself sends nothing. Only what a grown-up chooses to share leaves this device.", id: "privacyNote")
                 }
@@ -132,8 +132,7 @@ struct FamilyTab: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { onRemove(kid) }
         } message: { _ in
-            Text(cloudOn ? "Their progress and streak will be deleted on this device, in iCloud and on every device in your family, including grown-ups you invited. This cannot be undone."
-                         : "Their progress and streak on this device will be deleted. This cannot be undone.")
+            Text(cloudOn ? removeKidWarning : "Their progress and streak on this device will be deleted. This cannot be undone.")
         }
         .alert("Leave this family?", isPresented: $confirmingLeave) {
             Button("Cancel", role: .cancel) {}
@@ -148,8 +147,26 @@ struct FamilyTab: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { family.removeCloudCopy() }
         } message: {
-            Text("Sync turns off for everyone you invited too. Your kids stay on this device, and other devices keep what they have but stop matching.")
+            Text(FamilyInvites.available ? "Sync turns off for everyone you invited too. Your kids stay on this device, and other devices keep what they have but stop matching."
+                                         : "Sync turns off. Your kids stay on this device, and other devices keep what they have but stop matching.")
         }
+    }
+
+    private var icloudFooter: String {
+        if family.joined { return "You joined another grown-up's family. Your kids' nicknames, age guesses, progress and the plan, with any reward you write, are kept in the iCloud of the grown-up who invited you, and every grown-up in the family can see and change them. Meadow has no server and cannot read them." }
+        return FamilyInvites.available ? "Keeps your kids' nicknames, age guesses, progress and the plan, with any reward you write, in your own iCloud so your family's devices match. A grown-up you invite can see and change them there too. Meadow has no server and cannot read them."
+                                       : "Keeps your kids' nicknames, age guesses, progress and the plan, with any reward you write, in your own iCloud so your family's devices on this Apple Account match. Meadow has no server and cannot read them."
+    }
+
+    private var cloudPrivacy: String {
+        if family.joined { return "No Meadow account. Your kids' records are kept in the iCloud of the grown-up who invited you, which Meadow cannot read. Only grown-ups they invited can reach them." }
+        return FamilyInvites.available ? "No Meadow account. Your kids' records are kept in your iCloud, which Meadow cannot read. Grown-ups you invite can reach them too."
+                                       : "No Meadow account. Your kids' records are kept in your own iCloud, which Meadow cannot read. Only what a grown-up chooses to share goes anywhere else."
+    }
+
+    private var removeKidWarning: String {
+        FamilyInvites.available ? "Their progress and streak will be deleted on this device, in iCloud and on every device in your family, including grown-ups you invited. This cannot be undone."
+                                : "Their progress and streak will be deleted on this device, your other devices and your iCloud. This cannot be undone."
     }
 
     private var addForm: some View {

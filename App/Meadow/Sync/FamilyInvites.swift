@@ -1,6 +1,22 @@
 import CloudKit
 import SwiftUI
 
+/// Until a lawyer's COPPA read (issue #41), only a debug build can invite a grown-up on another Apple Account or join a family
+/// from an invite: a TestFlight or App Store build (the Release configuration) shares no kids with another Apple Account, and
+/// its words name no invited grown-up. Turning this on for families waits for that read.
+///
+/// `CKSharingSupported` stays in the one Info.plist for every build, so a release build still opens an invite link a debug
+/// build sent, and drops it in `FamilySyncController.hold` before any gate or question.
+enum FamilyInvites {
+    static var available: Bool {
+        #if DEBUG
+        return !LaunchOptions.current.noInvites
+        #else
+        return false
+        #endif
+    }
+}
+
 /// Where an opened invite link arrives. iOS hands the invite to the scene delegate, which may run before any SwiftUI view
 /// exists (the link opened a closed app), so the invite waits here until `RootView` takes it.
 @MainActor

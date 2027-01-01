@@ -128,7 +128,7 @@ struct RootView: View {
             family.onNews = { if session == nil, placement == nil { keeper.refresh(&book, notifier: notifier, now: AppClock.now) } }
             family.start(keeper: keeper)
             #if DEBUG
-            if options.standInInvite { family.invite = FamilySyncController.Invite(metadata: nil) }
+            if options.standInInvite { family.hold(FamilySyncController.Invite(metadata: nil)) }
             #endif
             // Open days are reconciled and the reminders re-planned each time the app opens.
             if options.moreKids, book.profiles.count == 1 {
