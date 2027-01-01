@@ -6,6 +6,9 @@ import XCTest
 /// Apple's share sheet and a real second account are covered only on real devices.
 final class FamilyInviteUITests: XCTestCase {
     var app: XCUIApplication!
+    /// How long a test waits for the app's first screen after launch. On a GitHub runner the app still showed its blank launch screen
+    /// 28 s after launch, well after XCTest had found it idle, so a 5 s wait for the meadow or the invite's gate failed the test.
+    let firstScreen: TimeInterval = 60
 
     func launch(invite: Bool, sync: Bool = true, joinFails: Bool = false, noInvites: Bool = false) {
         continueAfterFailure = false
@@ -36,7 +39,7 @@ final class FamilyInviteUITests: XCTestCase {
     }
 
     func joinTheFamily() {
-        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: firstScreen))
         TapTarget.save(app, "invite-gate")
         FirstRun.passGate(app)
         XCTAssertTrue(app.alerts["Join this family?"].waitForExistence(timeout: 5))
@@ -57,8 +60,10 @@ final class FamilyInviteUITests: XCTestCase {
 
     func testAnInviteAsksAGrownUpFirstAndCancellingJoinsNothing() {
         launch(invite: true)
-        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5), "the gate comes before any question about the family")
+        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: firstScreen), "the gate comes before any question about the family")
         app.buttons["gateCancel"].tap()
+        // On a GitHub runner the cancelled gate stayed on screen for 7 s, and the Grown-ups tap and the gate's answer both landed on it.
+        XCTAssertTrue(app.buttons["gateCancel"].waitForNonExistence(timeout: 20), "cancelling closes the gate")
         XCTAssertFalse(app.alerts["Join this family?"].exists)
         openFamily()
         XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "0", "cancelling the gate joined nothing")
@@ -70,9 +75,10 @@ final class FamilyInviteUITests: XCTestCase {
     /// invites off in this debug build as a release build has them.
     func testABuildWithInvitesOffDropsAnOpenedInviteBeforeTheGate() {
         launch(invite: true, noInvites: true)
+        // The check for no gate starts once the meadow is drawn: a launch screen that lasts past the check would pass it unseen.
+        XCTAssertTrue(app.buttons["homeGrownUps"].waitForExistence(timeout: firstScreen), "the meadow is drawn")
         XCTAssertFalse(app.buttons["gateCancel"].waitForExistence(timeout: 5), "no gate opens for the invite")
         XCTAssertFalse(app.alerts["Join this family?"].exists)
-        XCTAssertTrue(app.buttons["homeGrownUps"].exists, "the meadow is in front")
         openFamily()
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
@@ -82,7 +88,7 @@ final class FamilyInviteUITests: XCTestCase {
 
     func testSayingNotNowToTheInviteJoinsNothing() {
         launch(invite: true)
-        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: firstScreen))
         FirstRun.passGate(app)
         XCTAssertTrue(app.alerts["Join this family?"].waitForExistence(timeout: 5))
         app.alerts.buttons["Not now"].tap()

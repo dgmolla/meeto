@@ -120,6 +120,8 @@ Three wrong answers pause the grown-ups gate for 15 s, and on GitHub's runners r
 
 A switch can still read its old value right after a tap that landed on it, as the family sync switch did on a GitHub runner: wait for the value the tap leads to, as `Shown.waitForValue` does.
 
+On a busy GitHub runner the app showed its blank launch screen 28 s after launch, after XCTest had found it idle, and a gate stayed on screen 7 s after its Cancel was tapped, so the next taps landed on the gate. Give the wait for the first screen a long timeout (`FamilyInviteUITests.firstScreen`). Wait for a closed screen to go before tapping what was under it. Start a check that something does not appear only once the app has drawn.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
