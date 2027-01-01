@@ -35,6 +35,14 @@ final class FamilyInviteUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1")
     }
 
+    /// Waits up to 5 s for the switch to read `value`. On a GitHub runner a tap that landed on the switch still read the old value
+    /// right after it, so the test waits for the value the tap leads to rather than reading the one it replaces.
+    func waitForValue(_ value: String, of toggle: XCUIElement, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        let reads = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
+        XCTAssertEqual(XCTWaiter().wait(for: [reads], timeout: 5), .completed, "\(message); it reads \((toggle.value as? String) ?? "nothing")",
+                       file: file, line: line)
+    }
+
     func joinTheFamily() {
         XCTAssertTrue(app.buttons["gateCancel"].waitForExistence(timeout: 5))
         TapTarget.save(app, "invite-gate")
@@ -113,10 +121,10 @@ final class FamilyInviteUITests: XCTestCase {
         let toggle = app.switches["icloudSwitch"]
         reveal(toggle)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "0")
+        waitForValue("0", of: toggle, "the tap turned sync off")
         XCTAssertTrue(app.buttons["familyLeave"].exists, "a joined device can leave without turning sync on first")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "1")
+        waitForValue("1", of: toggle, "the tap turned sync on again")
         XCTAssertTrue(app.buttons["familyLeave"].waitForExistence(timeout: 3), "still in the family")
         XCTAssertFalse(app.buttons["familyInvite"].exists, "not the owner of a new family")
     }

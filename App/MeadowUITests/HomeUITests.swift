@@ -111,8 +111,12 @@ final class HomeUITests: XCTestCase {
         for (id, name, state) in [("add10", "Adding to 10", "passedAlone"), ("sub10", "Taking away", "current"), ("add20", "Adding to 20", nil)] {
             let flower = app.buttons["flower-\(id)"].firstMatch
             XCTAssertTrue(flower.waitForExistence(timeout: 5), id)
-            let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: flower)
-            XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 3), .completed, "\(id) is in view")
+            // `hittable` asked of a flower still off screen, before the meadow had scrolled to today's flower on a GitHub runner, failed
+            // the test instead of reading false, so it is asked only once the flower's frame is inside the window.
+            let window = app.windows.firstMatch.frame
+            let inView = NSPredicate { _, _ in window.contains(flower.frame) && flower.isHittable }
+            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: inView, object: nil)], timeout: 10), .completed,
+                           "\(id) is in view: \(flower.frame) in \(window)")
             if let state { XCTAssertEqual(flower.value as? String, state, id) }
             XCTAssertLessThan(flower.frame.maxY, cardTop, "\(name)'s marker ends above the day card")
             let drawn = ScreenText.lines(in: flower, of: app).joined(separator: " ")

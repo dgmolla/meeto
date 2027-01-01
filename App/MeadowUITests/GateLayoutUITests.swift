@@ -10,11 +10,11 @@ final class GateLayoutUITests: XCTestCase {
     /// The largest system text size; the gate caps it at its own largest allowed size.
     static let largestTextSize = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
-    func launch(noProfiles: Bool) {
+    func launch(noProfiles: Bool, extra: [String] = []) {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-uitest-silent", "-uitest-seed", "5"]
-            + (noProfiles ? ["-uitest-noprofiles"] : []) + Self.largestTextSize
+            + (noProfiles ? ["-uitest-noprofiles"] : []) + Self.largestTextSize + extra
         app.launch()
     }
 
@@ -33,7 +33,8 @@ final class GateLayoutUITests: XCTestCase {
 
     /// A wrong answer adds a line, and a third adds the pause line; neither may cut the gate or push it out of reach.
     func testAtTheLargestTextSizeTheGateStaysWholeAfterWrongAnswers() {
-        launch(noProfiles: false)
+        // Reading the paused gate took longer than its 15 s pause on GitHub's runners, and the gate went back to a question mid-read.
+        launch(noProfiles: false, extra: ["-uitest-gatepause", "600"])
         app.buttons["homeGrownUps"].tap()
         pressAWrongChoice()
         let tryAgain = "Not quite. Here is a new one."
