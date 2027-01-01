@@ -30,7 +30,7 @@ final class StepUITests: XCTestCase {
             app.buttons["stepChoice-\(index)"].tap()
             let end = Date().addingTimeInterval(2)
             while Date() < end {
-                if !prompt.exists || prompt.label != old || app.staticTexts["equation"].label != item { return slipped }
+                if Shown.label(prompt) != old || Shown.label(app.staticTexts["equation"]) != item { return slipped }
                 usleep(100_000)
             }
             XCTAssertTrue(app.otherElements["tutorSheet"].exists, "a tile that did not move on gets Bee's line")

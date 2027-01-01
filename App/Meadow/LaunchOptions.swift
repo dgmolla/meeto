@@ -69,6 +69,9 @@ struct LaunchOptions {
     var holdSeconds: Double?
     /// `-uitest-settle <seconds>`: how long a card waits before it reads itself, so a test can tap a right answer before the read starts (UI tests only).
     var settleSeconds: Double?
+    /// `-uitest-gatepause <seconds>`: how long three wrong answers pause the grown-ups gate, so a test that reads the paused gate at the largest text
+    /// size finishes before the pause ends; on GitHub's runners that read took longer than the real 15 s (UI tests only).
+    var gatePauseSeconds: Double?
     /// `-uitest-nolessons`: act as if the bundled lessons did not load, to reach the calm fallback screen (UI tests only).
     var noLessons = false
 
@@ -113,6 +116,7 @@ struct LaunchOptions {
         o.moreKids = args.contains("-uitest-kids")
         if let i = args.firstIndex(of: "-uitest-hold"), i + 1 < args.count { o.holdSeconds = Double(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-settle"), i + 1 < args.count { o.settleSeconds = Double(args[i + 1]) }
+        if let i = args.firstIndex(of: "-uitest-gatepause"), i + 1 < args.count { o.gatePauseSeconds = Double(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-fadelevel"), i + 1 < args.count { o.fadeLevel = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-passed"), i + 1 < args.count { o.passedCount = Int(args[i + 1]) }
         if let i = args.firstIndex(of: "-uitest-scroll"), i + 1 < args.count { o.meadowScroll = args[i + 1] }

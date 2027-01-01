@@ -37,8 +37,11 @@ final class FadeUITests: XCTestCase {
                     }
                     XCTAssertEqual(CueHold.cues(app).count, cues, "a slipped step plays no cue")
                 }
-                let moved = NSPredicate { _, _ in !self.app.staticTexts["teachPrompt"].exists || self.app.staticTexts["teachPrompt"].label != prompt }
-                XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 8), .completed, "one tap answers the step")
+                // The wait looks for the old prompt by its words rather than reading the prompt. On a GitHub runner a read of the
+                // prompt just after it had gone retried, and then the test process stalled for 16 s, past an 8 s deadline, though the
+                // step had moved on 3 s after the tap. The 30 s covers the 3 s hold and such a stall.
+                let asked = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "teachPrompt", prompt)).firstMatch
+                XCTAssertTrue(asked.waitForNonExistence(timeout: 30), "one tap answers the step")
             }
             if app.buttons["walkPause"].exists && !app.buttons["teachDone"].exists && !app.buttons["teachNextExample"].exists { WalkWait.forTheEnd(app); continue }
             if app.buttons["teachNextExample"].exists || app.buttons["teachDone"].exists { break }

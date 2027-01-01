@@ -96,6 +96,8 @@ On a grown-up tab page, a UI test that must land an element on screen moves the 
 
 `typeText` can return before the app has taken in every key: on a busy iPhone SE the nickname field still read "Maria Gu" as Save was tapped, and that tap saved nothing. Type with `TypedText.enter`, which waits until the field's value equals the typed text before the test taps Save or anything else.
 
+A tap can also fill nothing: on a GitHub iPhone SE runner one of eleven taps on a tap question's dots left its dot empty, though XCTest sent it like the others, and the answer came out one short. Tap each dot until it reads Filled, as `SessionFlowTests.fill` does, and never tap a dot that already reads Filled, which empties it.
+
 On iOS 17, on-device text recognition read nothing in a crop as tight as a short word at the smallest text size (the quiet hours "to"), yet read the same pixels with a margin around them: `ScreenText` frames each crop in its own background before reading, so keep that border.
 
 On iOS 17.5, `tap()` on an answer tile with only its top edge above the open talk-through touched the sheet at the tile's center and pressed nothing, though `isHittable` read true; iOS 26.5 pressed it. Drag a covered one-tap answer above the sheet before touching it, as `SessionFlowTests.press` does with `TapTarget.scrollOnScreen`, which counts what sits under the sheet as off screen. A step's tiles rest above the sheet and need no drag; `StepUITests` checks that with `TapTarget.isShown`.
@@ -112,6 +114,16 @@ A stand-in that changes state on a timer races any read of the state before it: 
 
 A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Meadow stays in front, so a Send feedback test that waited for the app to go to the background failed on every simulator run and merged unrun. A UI test sees such a press by a debug marker set in `openURL`'s completion, as Send feedback's `feedbackMailHanded` does.
 
+`exists` and then `label` are two queries, and the next card can take the element away between them: on GitHub's runners a step gave way to a one-tap card after `stepPrompt` read present, and the label read failed the test instead of reading it gone. Read an element the next card can take away in one query, with `Shown.label`. To wait until it changes, wait for the old one to go, matched by its identifier and its words (`waitForNonExistence`), as `FadeUITests.play` does: on a GitHub runner a read of the prompt just after it had gone retried, the test then stalled 16 s, and the wait timed out past its deadline though the step had moved on.
+
+`isHittable`, or a `hittable` predicate, asked of an element still off screen can fail the test with "Activation point invalid" instead of reading false, as a flower did before the meadow scrolled to today on a GitHub runner: ask it only once the element's frame is inside the window, as `Shown.waitInView` does.
+
+Three wrong answers pause the grown-ups gate for 15 s, and on GitHub's runners reading the paused gate at the largest text size took longer than that, so the gate went back to a question mid-read: a test that reads the paused gate launches with `-uitest-gatepause`.
+
+A switch can still read its old value right after a tap that landed on it, as the family sync switch did on a GitHub runner: wait for the value the tap leads to, as `Shown.waitForValue` does.
+
+On a busy GitHub runner the app showed its blank launch screen 28 s after launch, after XCTest had found it idle, and a gate stayed on screen 7 s after its Cancel was tapped, so the next taps landed on the gate. Give the wait for the first screen a long timeout (`FamilyInviteUITests.firstScreen`). Wait for a closed screen to go before tapping what was under it. Start a check that something does not appear only once the app has drawn.
+
 ## How to work
 
 - One pull request per slice, small enough to review on its own, from fresh `main`.
@@ -125,7 +137,7 @@ A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Mead
 - A list the sync merge rebuilds sorts by something its records carry that the phone making them already follows, never by a random uid: sorted by uid, a phone that merged one day's two sessions listed them the other way round from the phone that finished them. A day's sessions and stickers sort by `placeInDay`, and a new one takes `nextPlace` (one more than the highest place held, not the count), so a phone holding only part of another phone's day still puts its own last.
 
 - A walkthrough plays on its own clock, and its caption is not on screen while the page holds on the child's step: a UI test waits for `walkPause`, then `WalkWait.forTheEnd`, never for `walkCaption` or a Next button. A silent launch runs the clock 40 times faster; `-uitest-walkrate 1` plays in real time for a test that looks at a moment of it.
-- A UI test that reads a label at every beat (the big number counting up) runs the walkthrough's clock slower than real time, such as `-uitest-walkrate 0.25`: one label read can take as long as a beat, and at full speed the poll missed the first number.
+- A UI test that reads a label at every beat (the big number counting up) runs the walkthrough's clock slower than real time, such as `-uitest-walkrate 0.25`: one label read can take as long as a beat, and at full speed the poll missed the first number. Even then a poll sees only the beats it lands on: on a GitHub runner one read took 2.4 s and the first crossed-off reading was 4 ones, so such a test checks the order it sees, and the engine tests own each beat (`WalkBlocksTests`).
 
 ## Review points
 

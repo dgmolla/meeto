@@ -220,9 +220,9 @@ final class ProfilesTests: XCTestCase {
         XCTAssertTrue(sounds.waitForExistence(timeout: 3))
         XCTAssertEqual(sounds.value as? String, "1", "on by default")
         sounds.tap()
-        XCTAssertEqual(sounds.value as? String, "0")
+        Shown.waitForValue("0", of: sounds, "the tap turned sounds off")
         sounds.tap()
-        XCTAssertEqual(sounds.value as? String, "1")
+        Shown.waitForValue("1", of: sounds, "the tap turned sounds on again")
     }
 
     /// The timeline's times read whole at the largest size the grown-up pages allow.
