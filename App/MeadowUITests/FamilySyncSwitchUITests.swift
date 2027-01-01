@@ -144,9 +144,10 @@ final class FamilySyncSwitchUITests: XCTestCase {
 
     /// A grown-up who turned sync on with no Apple Account was told it was on and checked: the sync engine still says its first
     /// fetch finished after that fetch failed for want of an account. This turns on the real iCloud sync, which on a new
-    /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and reads the line once the
-    /// first fetch is over. It needs a build that carries the iCloud entitlement: built with `CODE_SIGNING_ALLOWED=NO`, the app
-    /// has none, and CloudKit stops it at the switch tap.
+    /// simulator (AGENTS.md, Build and test) has no Apple Account and reaches no iCloud server, and from iOS 26.5 reads the line
+    /// once the first fetch is over; below that, where iOS 26.2's engine made no first fetch, it reads the account check's line.
+    /// It needs a build that carries the iCloud entitlement: built with `CODE_SIGNING_ALLOWED=NO`, the app has none, and
+    /// CloudKit stops it at the switch tap.
     func testWithNoAppleAccountTheStatusStillAsksToSignInOnceTheFirstFetchIsOver() {
         launch()
         openFamily()
