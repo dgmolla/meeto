@@ -1,6 +1,6 @@
 # Which of the four shards runs each UI test class (scripts/ui-tests.sh <phone> <shard>).
 # Weights were each class's seconds on a GitHub runner (StepUITests and WalkthroughUITests estimated:
-# they had not finished in a measured run), balanced by those times; a shard took 21 to 39 minutes on a GitHub runner, inside the 3000 s run limit.
+# they had not finished in a measured run), balanced by those times; a shard took 21 to 46 minutes on a GitHub runner, inside the 3600 s run limit.
 # scripts/ui-tests-shards-check.sh fails when a test class is missing here, so none goes unrun.
 PlacementUITests 1
 QuestionClarityUITests 1
