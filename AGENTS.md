@@ -112,7 +112,7 @@ A stand-in that changes state on a timer races any read of the state before it: 
 
 A simulator has no Mail app: `openURL` with a `mailto:` URL fails there and Meadow stays in front, so a Send feedback test that waited for the app to go to the background failed on every simulator run and merged unrun. A UI test sees such a press by a debug marker set in `openURL`'s completion, as Send feedback's `feedbackMailHanded` does.
 
-`exists` and then `label` are two queries, and the next card can take the element away between them: on GitHub's runners a step gave way to a one-tap card after `stepPrompt` read present, and the label read failed the test instead of reading it gone. Read an element the next card can take away in one query, with `Shown.label`.
+`exists` and then `label` are two queries, and the next card can take the element away between them: on GitHub's runners a step gave way to a one-tap card after `stepPrompt` read present, and the label read failed the test instead of reading it gone. Read an element the next card can take away in one query, with `Shown.label`. To wait until it changes, wait for the old one to go, matched by its identifier and its words (`waitForNonExistence`), as `FadeUITests.play` does: on a GitHub runner a read of the prompt just after it had gone retried, the test then stalled 16 s, and the wait timed out past its deadline though the step had moved on.
 
 `isHittable`, or a `hittable` predicate, asked of an element still off screen can fail the test with "Activation point invalid" instead of reading false, as a flower did before the meadow scrolled to today on a GitHub runner: ask it only once the element's frame is inside the window, as `Shown.waitInView` does.
 
