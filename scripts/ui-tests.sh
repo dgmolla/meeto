@@ -4,10 +4,10 @@
 # scripts/verify.sh --ui <se|pro> <shard> calls it; the test classes are split over four shards in
 # scripts/ui-test-shards.txt, one CI job each. Every review-capture test skips itself without
 # MEADOW_SCREENSHOT_DIR, so none runs. It fails when any test fails, and when no test passed.
-# Optional: UI_TEST_TIMEOUT_SECONDS (default 3600: a shard took 21 to 46 minutes on a GitHub runner, and one attempt plus the build must fit the 75-minute job) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
+# Optional: UI_TEST_TIMEOUT_SECONDS (default 3600: a shard took 21 to 46 minutes on a GitHub runner, and the two attempts must fit the 120-minute job) bounds one run of the tests, UI_BOOT_TIMEOUT_SECONDS
 # (default 240) one simulator boot, UI_RESULTS_DIR (default .build/ui-results). A run the limit stops
-# fails with no retry; a retry after another infrastructure fault has only what is left of the
-# workflow job's 75 minutes, and the job's own limit then fails it.
+# fails with no retry; a retry after another infrastructure fault must still fit the workflow job's
+# 120 minutes, which holds two attempts of the 3600 s limit with little to spare.
 set -euo pipefail
 
 # The test run is signed as Xcode signs a simulator build by itself (no profile needed): CODE_SIGNING_ALLOWED=NO

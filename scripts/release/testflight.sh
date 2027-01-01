@@ -121,8 +121,10 @@ checks_state() {
   python3 -I -c '
 import json, sys
 own = sys.argv[1]
+# The UI tests workflow reports and blocks nothing, so its eight "UI tests (...)" checks, pending or red, never hold an upload.
 runs = [r for r in json.load(sys.stdin).get("check_runs", [])
-        if not (own and r.get("name") == own and (r.get("app") or {}).get("slug") == "github-actions")]
+        if not (own and r.get("name") == own and (r.get("app") or {}).get("slug") == "github-actions")
+        and not r.get("name", "").startswith("UI tests (")]
 if not runs:
     print("none"); sys.exit()
 state = "ok"

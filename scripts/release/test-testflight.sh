@@ -118,6 +118,10 @@ expect_eq "repo 2, ASC latest 2 (next 3) bumps to 3" "$(target_build_number 3 2)
 expect_eq "tag name" "$(tag_name 0.1 3)" "build/0.1-3"
 expect_eq "checks failing" "$(echo '{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}' | checks_state)" failing
 expect_eq "checks pending" "$(echo '{"check_runs":[{"status":"queued"}]}' | checks_state)" pending
+expect_eq "UI tests pending do not hold an upload" "$(echo '{"check_runs":[{"name":"Verify","status":"completed","conclusion":"success"},{"name":"UI tests (iPhone SE, oldest iOS, shard 1 of 4)","status":"in_progress"}]}' | checks_state)" ok
+expect_eq "UI tests failing do not hold an upload" "$(echo '{"check_runs":[{"name":"Verify","status":"completed","conclusion":"success"},{"name":"UI tests (iPhone Pro, newest iOS, shard 4 of 4)","status":"completed","conclusion":"failure"}]}' | checks_state)" ok
+expect_eq "a failing Verify still holds an upload" "$(echo '{"check_runs":[{"name":"Verify","status":"completed","conclusion":"failure"},{"name":"UI tests (iPhone SE, oldest iOS, shard 1 of 4)","status":"completed","conclusion":"success"}]}' | checks_state)" failing
+expect_eq "only UI tests reported is none" "$(echo '{"check_runs":[{"name":"UI tests (iPhone SE, oldest iOS, shard 1 of 4)","status":"queued"}]}' | checks_state)" none
 expect_eq "checks none" "$(echo '{"check_runs":[]}' | checks_state)" none
 r="$(receipt_json 0.1 3 abc build/0.1-3 sha B-1 VALID Internal already-set 2026-12-02T00:00:00Z "Xcode 26.0" "asc 7.0.0")"
 expect_eq "receipt keys" "$(printf '%s' "$r" | python3 -I -c 'import json,sys;print(",".join(json.load(sys.stdin)))')" \
