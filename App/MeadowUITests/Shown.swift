@@ -17,6 +17,20 @@ enum Shown {
                        "\(message) (the switch should read \(value); it reads \((toggle.value as? String) ?? "nothing"))", file: file, line: line)
     }
 
+    /// Taps a switch until it reads `value`: on a GitHub runner on iOS 26.2 one tap sometimes turned nothing, and the test then read the
+    /// old value for the whole wait (SE shard 2, FamilySyncSwitchUITests). It taps again only after a full wait, when the switch still
+    /// reads the old value, so a tap that registered late is never undone by a second one.
+    static func tapUntil(_ value: String, of toggle: XCUIElement, attempts: Int = 3, _ message: String, tap: () -> Void,
+                         file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 1..<max(attempts, 1) {
+            tap()
+            let reads = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: toggle)
+            if XCTWaiter().wait(for: [reads], timeout: 5) == .completed { return }
+        }
+        tap()
+        waitForValue(value, of: toggle, message, file: file, line: line)
+    }
+
     /// Waits until the element is wholly inside the window and can be touched. `hittable` asked of an element still off screen, such as
     /// a flower before the meadow had scrolled to today on a GitHub runner, failed the test instead of reading false, so it is asked
     /// only once the element's frame is inside the window.
