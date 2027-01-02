@@ -1,0 +1,49 @@
+name: UI tests
+
+# The app's UI tests on two phones, four shards each (scripts/ui-test-shards.txt), as a workflow of its own: it
+# reports on every pull request but is not part of the Test workflow, so the Verify check the TestFlight gate
+# reads, and the Test workflow its upload waits for, keep their meaning. Move the jobs back into test.yml to
+# make them block once the tests are steady.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  UI-tests:
+    name: UI tests (${{ matrix.label }}, shard ${{ matrix.shard }} of 4)
+    runs-on: macos-26
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        phone: [se, pro]
+        shard: [1, 2, 3, 4]
+        include:
+          - phone: se
+            label: iPhone SE, oldest iOS
+          - phone: pro
+            label: iPhone Pro, newest iOS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Run the UI tests
+        run: scripts/verify.sh --ui ${{ matrix.phone }} ${{ matrix.shard }}
+      - name: Keep the result bundles of a failed run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-results-${{ matrix.phone }}-${{ matrix.shard }}
+          path: .build/ui-results
+          retention-days: 7

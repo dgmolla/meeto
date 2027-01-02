@@ -41,7 +41,7 @@ The keychain check and the first asc call each have a time limit (`MEADOW_KEYCHA
 
 ## The workflow
 
-The TestFlight workflow runs after the Test workflow finishes on `main`, and on request (`workflow_dispatch` on `main`). Upload jobs share one queue and a run in progress is never cancelled. GitHub cancels a waiting upload job when a newer one joins, so only the newest waiting `main` builds; a run cancelled that way needs no rerun.
+The TestFlight workflow runs after the Test workflow finishes on `main`, and its gate job proceeds only when that whole workflow succeeded (the eight `UI tests` checks are a separate workflow and do not hold an upload; a manual dispatch skips that condition), and on request (`workflow_dispatch` on `main`). Upload jobs share one queue and a run in progress is never cancelled. GitHub cancels a waiting upload job when a newer one joins, so only the newest waiting `main` builds; a run cancelled that way needs no rerun.
 
 1. `scripts/release/gate.sh` lets a run upload only when its commit is still the head of `main`, its `Verify` check passed, and something other than a build record (receipts and `CURRENT_PROJECT_VERSION` lines) changed since the last uploaded build.
 2. The upload job installs a pinned `asc` 7.0.0, and `scripts/release/runner-signing.sh` puts the distribution certificate in a throwaway keychain and fetches the `Meadow App Store` profile.
@@ -55,7 +55,7 @@ After a successful run, open `chore(release): record build N` from `release/buil
 
 A real run, in order, stopping at the first failure:
 
-1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD; the runner's signing keychain (`MEADOW_SIGNING_KEYCHAIN`, which has no default) is readable, checked with a time limit.
+1. **Safety checks:** clean tracked tree; HEAD equal to `origin/main` on any branch or detached (a task's working copy need not have a local `main`); `scripts/verify.sh` passes; GitHub reports no failing or pending checks for HEAD (the `UI tests (...)` checks of the separate UI tests workflow are left out: they report and block nothing); the runner's signing keychain (`MEADOW_SIGNING_KEYCHAIN`, which has no default) is readable, checked with a time limit.
 2. **Build number:** the larger of App Store Connect's next number and the project's `CURRENT_PROJECT_VERSION`. Never reused, never lowered. If it is above the project's value, the script commits only those lines on a local branch `release/build-N`; it never pushes to `main`.
 3. **Tag** `build/<version>-<build>`; refused if the tag exists on origin at a different commit. Pushed only after the upload succeeds.
 4. **Archive and export** with manual Release signing in a generated `signing.xcconfig` and `ExportOptions.plist` under `build/`, never committed. The xcconfig resolves the profile only for the app's bundle id, so the `MeadowEngine` package target keeps its own settings. It checks afterwards that tracked files are unchanged.

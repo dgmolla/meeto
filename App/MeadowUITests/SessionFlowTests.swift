@@ -30,7 +30,7 @@ final class SessionFlowTests: XCTestCase {
     func answerCorrectly(waitHold: Bool = true) {
         guard let answer = correctAnswer() else { return XCTFail("no equation on screen") }
         if app.buttons["checkTapped"].exists {
-            for slot in 0..<answer { press(app.otherElements["slot-\(slot)"].firstMatch) }
+            for slot in 0..<answer { fill(app.otherElements["slot-\(slot)"].firstMatch) }
             press(app.buttons["checkTapped"])
         } else {
             let tile = app.buttons["\(answer)"]
@@ -38,6 +38,19 @@ final class SessionFlowTests: XCTestCase {
             press(tile)
         }
         if waitHold { CueHold.waitOut(app) }
+    }
+
+    /// Taps a dot of a tap question until it reads filled, at most three times. On a GitHub iPhone SE runner one of eleven taps
+    /// on the dots filled nothing, though XCTest sent it like the others, so the count came out one short and the session took
+    /// the wrong path. A dot is tapped again only after it has read empty for 5 s, so a tap the app took is never undone, and a
+    /// dot already filled by an earlier try is left as it is.
+    func fill(_ dot: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<3 {
+            if dot.label == "Filled" { return }
+            press(dot, file: file, line: line)
+            if dot.wait(for: \.label, toEqual: "Filled", timeout: 5) { return }
+        }
+        XCTFail("three taps left \(dot.identifier) empty", file: file, line: line)
     }
 
     /// Presses an answer the way a finger does. While the talk-through is open the problem scrolls above it and its answers

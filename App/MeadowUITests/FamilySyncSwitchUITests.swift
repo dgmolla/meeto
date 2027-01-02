@@ -35,8 +35,7 @@ final class FamilySyncSwitchUITests: XCTestCase {
     }
 
     func turnOn() {
-        tapSwitch()
-        XCTAssertEqual(app.switches["icloudSwitch"].value as? String, "1")
+        Shown.tapUntil("1", of: app.switches["icloudSwitch"], "the tap turned sync on") { tapSwitch() }
     }
 
     func testTheICloudSwitchIsOffWithAPlainStatusAndNoRemoveRowUntilAGrownUpTurnsItOn() {

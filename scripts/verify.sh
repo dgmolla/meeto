@@ -2,38 +2,22 @@
 # The one gate command for Meadow: secrets scan, engine tests, app build-for-testing.
 # CI runs this same script; run it locally before you call a change done.
 # Optional: BUILD_TIMEOUT_SECONDS (default 1200) bounds the app build.
+#
+# `scripts/verify.sh --ui se 2` or `--ui pro 3` runs one of four shards of the app's UI tests on that
+# phone instead (see scripts/ui-tests.sh); CI runs all eight beside the plain run, as separate checks in their own workflow.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 BUILD_TIMEOUT_SECONDS="${BUILD_TIMEOUT_SECONDS:-1200}"
 
+if [ "${1:-}" = "--ui" ]; then
+  exec scripts/ui-tests.sh "${2:?usage: verify.sh --ui se|pro <shard>}" "${3:?usage: verify.sh --ui se|pro <shard>}"
+fi
+
 step() { printf '\n==> %s\n' "$1"; }
 
-# macOS ships no timeout(1). The watchdog signals only the one build process
-# (xcodebuild reaps its own children). Its sleeps have their output closed and
-# are killed with the watchdog, so a piped run never waits for a stray timer.
-run_with_timeout() {
-  local seconds="$1"; shift
-  "$@" &
-  local pid=$!
-  (
-    sleep "$seconds" </dev/null >/dev/null 2>&1 &
-    timer=$!
-    trap 'kill "$timer" 2>/dev/null; exit 0' TERM
-    wait "$timer"
-    echo "verify: timed out after ${seconds}s: $*" >&2
-    kill -TERM "$pid" 2>/dev/null
-    sleep 5 </dev/null >/dev/null 2>&1
-    kill -KILL "$pid" 2>/dev/null
-  ) &
-  local watchdog=$!
-  local status=0
-  wait "$pid" || status=$?
-  kill "$watchdog" 2>/dev/null || true
-  wait "$watchdog" 2>/dev/null || true
-  return "$status"
-}
+source "$ROOT/scripts/timeout-lib.sh"
 
 secrets_scan() {
   local failed=0
@@ -65,6 +49,10 @@ secrets_scan() {
 step "Secrets scan"
 secrets_scan
 echo "clean"
+
+step "UI test result rules"
+scripts/ui-tests-classify-test.sh
+scripts/ui-tests-shards-check.sh
 
 step "Engine tests (swift test)"
 (cd Packages/MeadowEngine && swift test)

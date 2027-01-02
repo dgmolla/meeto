@@ -88,15 +88,19 @@ final class WalkthroughUITests: XCTestCase {
         XCTAssertTrue(seen.last!.contains("1 new ten made"), "the new ten stays for the steps after: \(seen.last!)")
     }
 
-    /// A ten breaks into ten ones as Bee says to trade, and the ones that are taken away are crossed off one at a time, never all at once.
-    func testTakingAwayWithATradeBreaksATenThenCrossesTheOnesOffOneAtATime() {
+    /// A ten breaks into ten ones as Bee says to trade, and the ones that are taken away are crossed off over several pictures, never all at once.
+    /// `WalkBlocksTests` owns that the crossing starts at one and goes one by one: a poll sees only the pictures it lands on, and on a GitHub
+    /// runner one read took 2.4 s and the first reading was 4 ones.
+    func testTakingAwayWithATradeBreaksATenThenCrossesTheOnesOffNeverAllAtOnce() {
         launch(skill: "sub2r", rate: 0.25)
         let seen = blocksSeen()
         guard let way = seen.firstIndex(where: { $0.contains("ten new ones on the way") }) else { return XCTFail(seen.joined(separator: " | ")) }
         XCTAssertTrue(seen[(way + 1)...].contains { $0.contains("10 new ones made") && !$0.contains("on the way") }, seen.joined(separator: " | "))
         let crossed = seen.compactMap { $0.components(separatedBy: ", ").first { $0.hasSuffix("ones crossed off") || $0 == "1 one crossed off" } }
-        XCTAssertGreaterThanOrEqual(crossed.count, 2, "more than one ones block is crossed, one at a time: \(seen.joined(separator: " | "))")
-        XCTAssertTrue(crossed[0].hasPrefix("1 one"), crossed.joined(separator: ", "))
+        XCTAssertGreaterThanOrEqual(crossed.count, 2, "the ones are crossed over more than one picture: \(seen.joined(separator: " | "))")
+        let counts = crossed.compactMap { Int($0.prefix { $0.isNumber }) }
+        XCTAssertEqual(counts, counts.sorted(), "the crossed ones only count up: \(crossed.joined(separator: ", "))")
+        XCTAssertLessThan(counts.first ?? 0, counts.last ?? 0, "some ones are crossed before all of them: \(crossed.joined(separator: ", "))")
     }
 
     func testPauseHoldsThePageAndPlayCarriesOn() {
